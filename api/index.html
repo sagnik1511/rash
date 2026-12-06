@@ -667,6 +667,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#network-and-linear" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Network and Linear
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#optimizers" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1269,6 +1280,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../releases/0.0.0.17/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0.0.0.17
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -1383,6 +1421,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Activations
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#network-and-linear" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Network and Linear
       </span>
     </span>
   </a>
@@ -1655,7 +1704,7 @@
 </tr>
 <tr>
 <td>Inspect layout</td>
-<td><code>shape()</code>, <code>ndim()</code>, <code>rawData</code></td>
+<td><code>shape()</code>, <code>ndim()</code>, <code>size(axis)</code>, <code>rawData</code></td>
 </tr>
 <tr>
 <td>Fill existing storage</td>
@@ -1720,8 +1769,42 @@
 <span class="k">auto</span><span class="w"> </span><span class="n">probabilities</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">Softmax</span><span class="p">{}(</span><span class="n">logits</span><span class="p">);</span>
 </code></pre></div>
 <p>Sigmoid and Softmax avoid exponentiating large positive inputs. Softmax subtracts the largest logit of each slice and computes the coupled backward gradient without allocating a Jacobian matrix.</p>
+<h2 id="network-and-linear">Network and Linear<a class="headerlink" href="#network-and-linear" title="Permanent link">&para;</a></h2>
+<p>Derive from <code>rash::Network</code> and define <code>Tensor forwardImpl(Inputs inputs, bool train)</code>. <code>Inputs</code> is a <code>std::initializer_list&lt;Tensor&gt;</code>. Use ordinary tensor operations in the body, and pass <code>train</code> to child layers. A single-input layer can be called as <code>layer(input, train)</code>.</p>
+<table>
+<thead>
+<tr>
+<th>API</th>
+<th>Behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>model.forward({inputs}, true)</code></td>
+<td>Runs the forward pass and records operations that require gradients. Call <code>loss.backward()</code> explicitly to accumulate them.</td>
+</tr>
+<tr>
+<td><code>model.forward({inputs}, false)</code></td>
+<td>Runs inference with gradient recording disabled for the call and its child calls, then restores the caller's recording mode.</td>
+</tr>
+<tr>
+<td><code>addModule&lt;Layer&gt;(name, args...)</code></td>
+<td>In a subclass, constructs and owns a child layer and returns a reference to it. Reusing that reference in forward shares the layer's parameters.</td>
+</tr>
+<tr>
+<td><code>registerParameter(name, tensor)</code></td>
+<td>In a subclass, registers a trainable tensor owned by the layer. Built-in layers register their own parameters.</td>
+</tr>
+<tr>
+<td><code>parameters()</code>, <code>namedParameters()</code></td>
+<td>Collect trainable handles recursively in registration order. Shared tensors appear once, and names use the first registered path, such as <code>hidden.weight</code>.</td>
+</tr>
+</tbody>
+</table>
+<p><code>rash::Linear(inFeatures, outFeatures)</code> applies <code>input × weight + bias</code> over the last axis. It accepts one input of shape <code>{..., inFeatures}</code> and returns <code>{..., outFeatures}</code>. The layer initializes weights uniformly within ±1/√inFeatures and biases to zero. Pass a seeded random engine as the third constructor argument to set the draw sequence. <code>weight()</code> and <code>bias()</code> return shared tensor handles for inspection or initialization.</p>
+<p>See the <a href="../tutorials/04-training/">training tutorial</a> for a complete subclass and both forward modes.</p>
 <h2 id="optimizers">Optimizers<a class="headerlink" href="#optimizers" title="Permanent link">&para;</a></h2>
-<p>Construct an optimizer once with a list of trainable tensor handles. Each handle shares the parameter storage with your model. Listing two handles to the same tensor registers it once.</p>
+<p>Construct an optimizer once with an initializer list or vector of trainable tensor handles, such as <code>model.parameters()</code>. Each handle shares the parameter storage with your model. Listing two handles to the same tensor registers it once.</p>
 <table>
 <thead>
 <tr>

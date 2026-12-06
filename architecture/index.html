@@ -597,6 +597,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#network-forward-modes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Network forward modes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#reverse-mode-autograd" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1242,6 +1253,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../releases/0.0.0.17/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0.0.0.17
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -1315,6 +1353,17 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#network-forward-modes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Network forward modes
+      </span>
+    </span>
+  </a>
   
 </li>
       
@@ -1396,6 +1445,10 @@
 <td>Owning row-major storage, shape operations, elementwise arithmetic, reductions, and CBLAS dispatch.</td>
 </tr>
 <tr>
+<td><code>rash/nn/network.hpp</code>, <code>rash/nn/linear.hpp</code></td>
+<td>Named child layers, parameter discovery, and forward modes.</td>
+</tr>
+<tr>
 <td><code>rash/nn/activation.hpp</code></td>
 <td>The <a href="../api/#activations">activation interface and functions</a>.</td>
 </tr>
@@ -1446,6 +1499,9 @@
 </tbody>
 </table>
 <p>Regular 2D matmul dispatches directly to row-major <code>cblas_dgemm</code>. Batched matmul computes offsets into the two input buffers and calls GEMM for each batch. In backward, the matrix products for the two input gradients pass transpose flags to BLAS. An explicit transpose or permutation still creates an owning output. At the metadata level, <code>transpose()</code> swaps two axes and <code>T()</code> reverses the axes.</p>
+<h2 id="network-forward-modes">Network forward modes<a class="headerlink" href="#network-forward-modes" title="Permanent link">&para;</a></h2>
+<p>A network owns its child layers. Trainable layers own their parameter tensors and expose them through recursive registration. Intermediate tensors belong to each forward call and its autograd graph. The training loop builds a fresh graph, calls <code>loss.backward()</code>, and updates the registered parameters.</p>
+<p>An inference call scopes gradient recording to the current thread for the duration of forward. Standard tensor operations and activations skip graph construction inside that scope, including nested child calls. A layer's parameter handles retain their gradient-tracking flags for later training calls.</p>
 <h2 id="reverse-mode-autograd">Reverse-mode autograd<a class="headerlink" href="#reverse-mode-autograd" title="Permanent link">&para;</a></h2>
 <p>A differentiable result holds the operands its callback may need. Graph edges point from result to operand, including constant operands when their values matter. The callback receives its result node by reference, which avoids the former cycle where the callback kept its own result alive.</p>
 <p><img alt="Backward flow for a shared intermediate. Left and right each contribute one to the gradient of s. The callback for s runs once, with both contributions present, and its repeated x input adds two contributions to x." src="../diagrams/backward.svg" /></p>

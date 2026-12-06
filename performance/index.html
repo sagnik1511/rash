@@ -860,6 +860,34 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#network-forward-modes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Network forward modes
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Network forward modes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reproduce-the-network-comparison" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reproduce the network comparison
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1426,6 +1454,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../releases/0.0.0.17/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0.0.0.17
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -1703,6 +1758,34 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Reproduce the initialization comparison
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#network-forward-modes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Network forward modes
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Network forward modes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reproduce-the-network-comparison" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reproduce the network comparison
       </span>
     </span>
   </a>
@@ -2232,6 +2315,60 @@ git<span class="w"> </span>archive<span class="w"> </span>1de2a8d<span class="w"
 <span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>build/profile/init-inplace<span class="w"> </span>initialize-small
 </code></pre></div>
 <p>Use <code>initialize-large</code> for the larger tensors. Repeat with <code>-DRASH_BENCH_ALLOCATIONS</code> to count allocations.</p>
+<h2 id="network-forward-modes">Network forward modes<a class="headerlink" href="#network-forward-modes" title="Permanent link">&para;</a></h2>
+<p>The training comparison uses commit <code>f75620b</code> as the baseline. Both paths use grouped SGD, identical initial weights and inputs, and the same two-layer ANN for 30,000 steps. The second comparison runs the same module and fixed inputs for 30,000 prediction calls, first recording forward graphs and then using inference mode. It measures forward only.</p>
+<p>The builds ran on macOS arm64 with Apple Clang 21, C++20, <code>-O3 -DNDEBUG</code>, and OpenBLAS 0.3.29 with one thread. Each workload warms up. Timings are medians from seven runs per path with alternating order. Allocation counts come from separate instrumented builds that count C++ <code>operator new</code> calls.</p>
+<table>
+<thead>
+<tr>
+<th>Workload</th>
+<th>Mode</th>
+<th style="text-align: right;">Median time</th>
+<th style="text-align: right;">C++ allocation calls</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Training</td>
+<td>Manual tensor wiring</td>
+<td style="text-align: right;">411.53 ms</td>
+<td style="text-align: right;">1,650,043</td>
+</tr>
+<tr>
+<td>Training</td>
+<td>Network with Linear layers</td>
+<td style="text-align: right;">416.56 ms</td>
+<td style="text-align: right;">1,650,068</td>
+</tr>
+<tr>
+<td>Prediction</td>
+<td>Forward with graph recording</td>
+<td style="text-align: right;">218.26 ms</td>
+<td style="text-align: right;">750,046</td>
+</tr>
+<tr>
+<td>Prediction</td>
+<td>Forward in inference mode</td>
+<td style="text-align: right;">106.34 ms</td>
+<td style="text-align: right;">540,046</td>
+</tr>
+</tbody>
+</table>
+<p>Training loss checksums matched. The module build took about 1.2% longer at the median, with timing ranges of 402.92–414.73 ms for manual wiring and 414.23–420.72 ms for the module. For forward-only prediction, inference reduced median runtime by about 51% and saved 210,000 allocation calls with the same output checksum. Median resident memory stayed flat at the 1,000-, 10,000-, and 20,000-step samples for each path.</p>
+<h3 id="reproduce-the-network-comparison">Reproduce the network comparison<a class="headerlink" href="#reproduce-the-network-comparison" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>build/profile/network-base
+git<span class="w"> </span>archive<span class="w"> </span>f75620b<span class="w"> </span>rash<span class="w"> </span><span class="p">|</span><span class="w"> </span>tar<span class="w"> </span>-x<span class="w"> </span>-C<span class="w"> </span>build/profile/network-base
+<span class="nv">cxx</span><span class="o">=</span><span class="si">${</span><span class="nv">CXX</span><span class="k">:-</span><span class="nv">c</span><span class="p">++</span><span class="si">}</span>
+<span class="s2">"</span><span class="nv">$cxx</span><span class="s2">"</span><span class="w"> </span>-std<span class="o">=</span>c++20<span class="w"> </span>-O3<span class="w"> </span>-DNDEBUG<span class="w"> </span>-DRASH_BENCH_GROUPED_SGD<span class="w"> </span>-Ibuild/profile/network-base<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>benchmarks/profile.cpp<span class="w"> </span><span class="k">$(</span>pkg-config<span class="w"> </span>--cflags-only-I<span class="w"> </span>--libs<span class="w"> </span>openblas<span class="k">)</span><span class="w"> </span>-o<span class="w"> </span>build/profile/network-before
+<span class="s2">"</span><span class="nv">$cxx</span><span class="s2">"</span><span class="w"> </span>-std<span class="o">=</span>c++20<span class="w"> </span>-O3<span class="w"> </span>-DNDEBUG<span class="w"> </span>-DRASH_BENCH_NETWORK<span class="w"> </span>-I.<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>benchmarks/profile.cpp<span class="w"> </span><span class="k">$(</span>pkg-config<span class="w"> </span>--cflags-only-I<span class="w"> </span>--libs<span class="w"> </span>openblas<span class="k">)</span><span class="w"> </span>-o<span class="w"> </span>build/profile/network-after
+<span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>build/profile/network-before<span class="w"> </span>training
+<span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>build/profile/network-after<span class="w"> </span>training
+<span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>build/profile/network-after<span class="w"> </span>network-forward-train
+<span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>build/profile/network-after<span class="w"> </span>network-forward-eval
+</code></pre></div>
+<p>Repeat with <code>-DRASH_BENCH_ALLOCATIONS</code> on both builds for allocation counts. The workloads report resident memory checkpoints on macOS.</p>
 
 
 

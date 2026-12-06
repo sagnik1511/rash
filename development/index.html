@@ -659,6 +659,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#run-just-the-network-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Run just the network tests
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#run-just-the-optimizer-tests" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1258,6 +1269,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../releases/0.0.0.17/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0.0.0.17
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -1317,6 +1355,17 @@
   
     <nav class="md-nav" aria-label="Configure and test">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#run-just-the-network-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Run just the network tests
+      </span>
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#run-just-the-optimizer-tests" class="md-nav__link">
@@ -1412,7 +1461,7 @@ cmake<span class="w"> </span>--build<span class="w"> </span>build/cpp17<span cla
 ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/cpp17<span class="w"> </span>--output-on-failure
 </code></pre></div>
 <p>Use a separate build directory to change compiler or language mode. Set <code>CXX=g++</code>, <code>CXX=clang++</code>, or an explicit compiler path before configuring. For the C++20 check, use <code>-B build/cpp20 -DCMAKE_CXX_STANDARD=20</code>. On macOS, see the <a href="../quickstart/#macos">OpenBLAS and GCC setup</a>.</p>
-<p>CTest runs four standalone examples, three tensor test suites, an optimizer suite, and a two-source-file header integration test. The ANN smoke test uses 20,000 steps. You can pass a different positive step count to the ANN executable. CTest runs plotting demos in separate directories under <code>test-runs/</code>, where they write <code>data.dat</code> and <code>plot.gnu</code>. They also generate <code>plot.png</code> when <code>gnuplot</code> is installed.</p>
+<p>CTest runs four standalone examples, three tensor test suites, an optimizer suite, a network suite, and a two-source-file header integration test. The ANN smoke test uses 20,000 steps. You can pass a different positive step count to the ANN executable. CTest runs plotting demos in separate directories under <code>test-runs/</code>, where they write <code>data.dat</code> and <code>plot.gnu</code>. They also generate <code>plot.png</code> when <code>gnuplot</code> is installed.</p>
 <table>
 <thead>
 <tr>
@@ -1438,6 +1487,10 @@ ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/cpp17<span 
 <td><code>optimizerTests</code> checks gradient retention, aliased parameters, momentum, Adam bias correction, and invalid settings.</td>
 </tr>
 <tr>
+<td>Network modules and forward modes</td>
+<td><code>networkTests</code> checks shapes, shared parameters, scoped inference, repeated training, and graph lifetime.</td>
+</tr>
+<tr>
 <td>Headers and build integration</td>
 <td><code>headerLink</code>. It includes public headers in separate source files and links both into one executable.</td>
 </tr>
@@ -1451,6 +1504,10 @@ ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/cpp17<span 
 </tr>
 </tbody>
 </table>
+<h3 id="run-just-the-network-tests">Run just the network tests<a class="headerlink" href="#run-just-the-network-tests" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>cmake<span class="w"> </span>--build<span class="w"> </span>build/cpp17<span class="w"> </span>--target<span class="w"> </span>networkTests
+ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/cpp17<span class="w"> </span>-L<span class="w"> </span><span class="s1">'^network$'</span><span class="w"> </span>--output-on-failure
+</code></pre></div>
 <h3 id="run-just-the-optimizer-tests">Run just the optimizer tests<a class="headerlink" href="#run-just-the-optimizer-tests" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code>cmake<span class="w"> </span>--build<span class="w"> </span>build/cpp17<span class="w"> </span>--target<span class="w"> </span>optimizerTests
 ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/cpp17<span class="w"> </span>-L<span class="w"> </span><span class="s1">'^optimizer$'</span><span class="w"> </span>--output-on-failure
@@ -1475,7 +1532,7 @@ ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/sanitized<s
 <h2 id="release-verification">Release verification<a class="headerlink" href="#release-verification" title="Permanent link">&para;</a></h2>
 <ol>
 <li>Run CTest in both the C++17 baseline and C++20 modes, and the sanitizer pass. Check the language mode and compiler in each build directory.</li>
-<li>Run the Docker test image if Docker is available. On GitHub, the C++ workflow checks Linux GCC and Clang, macOS Apple Clang, the tensor and optimizer suites on Windows UCRT64, and both language modes in the Ubuntu Docker image. Record which checks ran locally and which are awaiting CI.</li>
+<li>Run the Docker test image if Docker is available. On GitHub, the C++ workflow checks Linux GCC and Clang, macOS Apple Clang, the tensor, optimizer, and network suites on Windows UCRT64, and both language modes in the Ubuntu Docker image. Record which checks ran locally and which are awaiting CI.</li>
 <li>Build the docs in strict mode and verify the release page from the site navigation.</li>
 <li>Add or update the <a href="../releases/">release record</a> with changes, compatibility, verified checks, and any remaining rollout gates. Use a four-part version and record the actual implementation commit and date when available.</li>
 </ol>

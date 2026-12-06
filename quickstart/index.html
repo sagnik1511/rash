@@ -1269,6 +1269,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../releases/0.0.0.17/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0.0.0.17
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -1501,7 +1528,7 @@ cmake<span class="w"> </span>--build<span class="w"> </span>build/cpp17<span cla
 <span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>./build/cpp17/aSimpleANNNetwork<span class="w"> </span><span class="m">20000</span>
 </code></pre></div>
 <p>CMake defaults to C++17. For a C++20 build, configure a fresh directory with <code>-B build/cpp20 -DCMAKE_CXX_STANDARD=20</code>.</p>
-<p>The example trains a two-layer network to approximate <code>sin(x)</code> using <a href="../api/#optimizers">SGD</a> over the full dataset. It prints the sum of squared errors every 1,000 steps and at the final step. Pass a positive iteration count for a short smoke run, or omit it to use the default configured in <code>tests/aSimpleANNNetwork.cpp</code>. Weight initialization and data order are randomized.</p>
+<p>The example trains a two-layer <a href="../api/#network-and-linear">network</a> to approximate <code>sin(x)</code> using <a href="../api/#optimizers">SGD</a> over the full dataset. It prints the sum of squared errors every 1,000 steps and at the final step. Pass a positive iteration count for a short smoke run, or omit it to use the default configured in <code>tests/aSimpleANNNetwork.cpp</code>. Weight initialization and data order are randomized.</p>
 <p><img alt="One ANN step. The code reuses inputs and parameters, clears parameter gradients, runs the forward pass, backpropagates from squared errors, and updates the parameters." src="../diagrams/training-loop.svg" /></p>
 <h2 id="use-rash-in-your-own-program">Use RASH in your own program<a class="headerlink" href="#use-rash-in-your-own-program" title="Permanent link">&para;</a></h2>
 <p>Include <code>rash/rash.hpp</code>. For a direct build, add the repository root to your include search path and link OpenBLAS. With CMake, you can add the checkout via <code>add_subdirectory(path/to/rash)</code> and link your executable with <code>target_link_libraries(my_app PRIVATE RASH::rash)</code>.</p>
