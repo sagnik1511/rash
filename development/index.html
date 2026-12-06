@@ -628,6 +628,45 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Configure and test">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#run-just-the-optimizer-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Run just the optimizer tests
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#run-just-the-tensor-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Run just the tensor tests
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#performance-check-before-handoff" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Performance check before handoff
+      </span>
+    </span>
+  </a>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1084,6 +1123,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../releases/0.0.0.13/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0.0.0.13
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -1137,6 +1203,45 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Configure and test
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Configure and test">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#run-just-the-optimizer-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Run just the optimizer tests
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#run-just-the-tensor-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Run just the tensor tests
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#performance-check-before-handoff" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Performance check before handoff
       </span>
     </span>
   </a>
@@ -1199,7 +1304,7 @@ cmake<span class="w"> </span>--build<span class="w"> </span>build/cpp17<span cla
 ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/cpp17<span class="w"> </span>--output-on-failure
 </code></pre></div>
 <p>Use a separate build directory to change compiler or language mode. Set <code>CXX=g++</code>, <code>CXX=clang++</code>, or an explicit compiler path before configuring. For the C++20 check, use <code>-B build/cpp20 -DCMAKE_CXX_STANDARD=20</code>. On macOS, see the <a href="../quickstart/#macos">OpenBLAS and GCC setup</a>.</p>
-<p>CTest runs the five standalone examples or regressions plus a two-source-file header integration test. The ANN smoke test uses 20,000 steps. You can pass a different positive step count to the ANN executable. CTest runs plotting demos in separate directories under <code>test-runs/</code>, where they write <code>data.dat</code> and <code>plot.gnu</code>. They also generate <code>plot.png</code> when <code>gnuplot</code> is installed.</p>
+<p>CTest runs four standalone examples, three tensor test suites, an optimizer suite, and a two-source-file header integration test. The ANN smoke test uses 20,000 steps. You can pass a different positive step count to the ANN executable. CTest runs plotting demos in separate directories under <code>test-runs/</code>, where they write <code>data.dat</code> and <code>plot.gnu</code>. They also generate <code>plot.png</code> when <code>gnuplot</code> is installed.</p>
 <table>
 <thead>
 <tr>
@@ -1210,15 +1315,19 @@ ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/cpp17<span 
 <tbody>
 <tr>
 <td>Graph ownership, branching, or accumulation</td>
-<td><code>tensorRegression</code> and <code>aBitMoreComplexFunction</code>. Check abandoned outputs, repeated operands, and expected derivatives.</td>
+<td><code>tensorTests</code> and <code>tensorRegression</code>. Check one-shot backward, fresh graph accumulation, abandoned outputs, and repeated operands.</td>
 </tr>
 <tr>
 <td>Layout, reductions, broadcasting, or BLAS</td>
-<td><code>tensorRegression</code> and <code>fairlyEasyMatmulOperationWithTensorMeta</code>. Check shapes, values, and invalid-input paths.</td>
+<td><code>tensorMetaTests</code> and <code>tensorRegression</code>. Check shapes, values, invalid inputs, and empty or independently broadcast batches.</td>
 </tr>
 <tr>
 <td>Activation or training-step behavior</td>
-<td><code>tensorRegression</code> and <code>aSimpleANNNetwork</code>. ANN completion is a smoke test with randomized initialization.</td>
+<td><code>tensorTests</code>, <code>tensorRegression</code>, and <code>aSimpleANNNetwork</code>. ANN completion is a smoke test with randomized initialization.</td>
+</tr>
+<tr>
+<td>Optimizer updates and state</td>
+<td><code>optimizerTests</code> checks gradient retention, aliased parameters, momentum, Adam bias correction, and invalid settings.</td>
 </tr>
 <tr>
 <td>Headers and build integration</td>
@@ -1234,16 +1343,31 @@ ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/cpp17<span 
 </tr>
 </tbody>
 </table>
+<h3 id="run-just-the-optimizer-tests">Run just the optimizer tests<a class="headerlink" href="#run-just-the-optimizer-tests" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>cmake<span class="w"> </span>--build<span class="w"> </span>build/cpp17<span class="w"> </span>--target<span class="w"> </span>optimizerTests
+ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/cpp17<span class="w"> </span>-L<span class="w"> </span><span class="s1">'^optimizer$'</span><span class="w"> </span>--output-on-failure
+</code></pre></div>
+<h3 id="run-just-the-tensor-tests">Run just the tensor tests<a class="headerlink" href="#run-just-the-tensor-tests" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/cpp17<span class="w"> </span>-L<span class="w"> </span><span class="s1">'^tensor$'</span><span class="w"> </span>--output-on-failure
+</code></pre></div>
+<p><code>tensorMetaTests</code> tests storage and numerical operations directly. <code>tensorTests</code> checks the public tensor API and compares analytical gradients with central finite differences for composed arithmetic, batched matmul, and Softmax. The numerical checks use fixed inputs and nonuniform output weights to exercise backward beyond the all-ones seed. <code>tensorRegression</code> preserves earlier named regressions, including graph lifetime, activation behavior, and in-place parameter updates.</p>
+<p>For a single-file build, use <a href="../quickstart/#compile-one-source-file">the Makefile</a>:</p>
+<div class="highlight"><pre><span></span><code>make<span class="w"> </span>tests/tensorMetaTests.cpp<span class="w"> </span>tests/tensorTests.cpp
+<span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>./build/bin/tensorMetaTests
+<span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>./build/bin/tensorTests
+</code></pre></div>
 <p>For a sanitizer pass on a Clang setup that supports AddressSanitizer and UndefinedBehaviorSanitizer:</p>
 <div class="highlight"><pre><span></span><code><span class="nv">CXX</span><span class="o">=</span>clang++<span class="w"> </span>cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build/sanitized<span class="w"> </span>-DCMAKE_BUILD_TYPE<span class="o">=</span>Debug<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-DCMAKE_CXX_FLAGS<span class="o">=</span><span class="s2">"-O1 -g -fsanitize=address,undefined"</span>
-cmake<span class="w"> </span>--build<span class="w"> </span>build/sanitized<span class="w"> </span>--target<span class="w"> </span>tensorRegression
-ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/sanitized<span class="w"> </span>-R<span class="w"> </span><span class="s1">'^tensorRegression$'</span><span class="w"> </span>--output-on-failure
+cmake<span class="w"> </span>--build<span class="w"> </span>build/sanitized<span class="w"> </span>--target<span class="w"> </span>tensorMetaTests<span class="w"> </span>tensorTests<span class="w"> </span>tensorRegression
+ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/sanitized<span class="w"> </span>-L<span class="w"> </span><span class="s1">'^tensor$'</span><span class="w"> </span>--output-on-failure
 </code></pre></div>
+<h2 id="performance-check-before-handoff">Performance check before handoff<a class="headerlink" href="#performance-check-before-handoff" title="Permanent link">&para;</a></h2>
+<p>Run one <code>rash-opz</code> pass after each completed development change. Pick a workload that exercises the affected path and compare it with the pre-change baseline under matching conditions. Check runtime and memory where the path can affect them, and record the results and reproduction steps. If the change has no measurable workload or the comparison is blocked, record the reason. See <a href="../performance/#record-optimization-results">Performance and memory</a>.</p>
 <h2 id="release-verification">Release verification<a class="headerlink" href="#release-verification" title="Permanent link">&para;</a></h2>
 <ol>
 <li>Run CTest in both the C++17 baseline and C++20 modes, and the sanitizer pass. Check the language mode and compiler in each build directory.</li>
-<li>Run the Docker test image if Docker is available. On GitHub, the C++ workflow checks Linux GCC and Clang, macOS Apple Clang, and both language modes in the Ubuntu Docker image. Record which checks ran locally and which are awaiting CI.</li>
+<li>Run the Docker test image if Docker is available. On GitHub, the C++ workflow checks Linux GCC and Clang, macOS Apple Clang, the tensor and optimizer suites on Windows UCRT64, and both language modes in the Ubuntu Docker image. Record which checks ran locally and which are awaiting CI.</li>
 <li>Build the docs in strict mode and verify the release page from the site navigation.</li>
 <li>Add or update the <a href="../releases/">release record</a> with changes, compatibility, verified checks, and any remaining rollout gates. Use a four-part version and record the actual implementation commit and date when available.</li>
 </ol>

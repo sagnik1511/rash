@@ -5,12 +5,12 @@ digraph training {
         margin="0.16,0.10", color="#334b71", penwidth=1.2, fillcolor="#ffffff", fontcolor="#17243d"];
   edge [fontname="Helvetica", fontsize=10, color="#4b6388", fontcolor="#34476a", arrowsize=0.72];
 
-  setup [label="Prepare dataset and parameters once", fillcolor="#ddf2ec"];
-  zero [label="Clear parameter gradients"];
+  setup [label="Prepare dataset, parameters, and optimizer once", fillcolor="#ddf2ec"];
+  zero [label="optimizer.zeroGrad()"];
   forward [label="Forward\nDense, ReLU, dense", fillcolor="#dceaff"];
   loss [label="Square prediction errors"];
   backward [label="Backward\nSeed with ones and release graph edges", fillcolor="#fff1dd"];
-  update [label="Update parameter values", fillcolor="#ddf2ec"];
+  update [label="optimizer.step()\nUpdate parameter values", fillcolor="#ddf2ec"];
 
   setup -> zero -> forward -> loss -> backward -> update;
   update:e -> zero:e [label="next step", constraint=false];

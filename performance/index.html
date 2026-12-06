@@ -665,6 +665,34 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#optimizer-api-pass" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Optimizer API pass
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Optimizer API pass">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reproduce-the-optimizer-comparison" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reproduce the optimizer comparison
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1123,6 +1151,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../releases/0.0.0.13/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0.0.0.13
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -1232,6 +1287,34 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Reproduce the comparison
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#optimizer-api-pass" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Optimizer API pass
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Optimizer API pass">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reproduce-the-optimizer-comparison" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reproduce the optimizer comparison
       </span>
     </span>
   </a>
@@ -1451,6 +1534,56 @@ git<span class="w"> </span>archive<span class="w"> </span>6c8ec5e<span class="w"
 <span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>build/profile/after<span class="w"> </span>training
 </code></pre></div>
 <p>Use <code>broadcast</code>, <code>broadcast-gradient</code>, <code>reduce</code>, <code>matmul</code>, <code>softmax</code>, or <code>retention</code> to run the other workloads. Build separate binaries with <code>-DRASH_BENCH_ALLOCATIONS</code> for allocation counts. Use <code>training --phases</code> to collect phase timings. The retention workload reports RSS checkpoints on macOS. For local compiler setup, see <a href="../quickstart/#macos">macOS</a>.</p>
+<h2 id="optimizer-api-pass">Optimizer API pass<a class="headerlink" href="#optimizer-api-pass" title="Permanent link">&para;</a></h2>
+<p>This pass compared four direct <code>Tensor::applyGradient()</code> calls, as used in <code>b3fdb17</code>, with one grouped plain <code>SGD::step()</code> in the optimizer working tree. Both paths used the current headers, the same gradient clearing and update rules, and the deterministic two-layer ANN workload with 100 samples and 30,000 measured steps. The macOS arm64 build used Apple Clang 21, C++20, <code>-O3 -DNDEBUG</code>, and OpenBLAS 0.3.29 with one thread. Timing is the median of seven runs per mode with alternating order. Allocation counts come from separate instrumented builds and include setup for the measured run.</p>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th style="text-align: right;">Direct updates</th>
+<th style="text-align: right;">Grouped SGD</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Median training time</td>
+<td style="text-align: right;">415.65 ms</td>
+<td style="text-align: right;">416.43 ms</td>
+</tr>
+<tr>
+<td>Observed timing range</td>
+<td style="text-align: right;">407.91–421.52 ms</td>
+<td style="text-align: right;">415.76–449.46 ms</td>
+</tr>
+<tr>
+<td>C++ allocation calls</td>
+<td style="text-align: right;">1,650,036</td>
+<td style="text-align: right;">1,650,043</td>
+</tr>
+<tr>
+<td>Median RSS at 1,000, 10,000, and 20,000 steps</td>
+<td style="text-align: right;">2.52 MiB at each sample</td>
+<td style="text-align: right;">2.52 MiB at each sample</td>
+</tr>
+<tr>
+<td>Final loss checksum</td>
+<td style="text-align: right;">17.37187758945599</td>
+<td style="text-align: right;">17.37187758945599</td>
+</tr>
+</tbody>
+</table>
+<p>The median time difference was within run-to-run variation. The grouped API simplifies the training loop by clearing gradients and updating all parameters through two calls. Plain SGD still uses the existing in-place update for each parameter, with registration performed once. The seven extra allocations are a fixed setup cost in this workload. RSS stayed flat over the sampled steps. These measurements cover plain SGD. Momentum and Adam retain their own fixed-size state buffers. The C++17 optimizer and ANN tests passed after the profile.</p>
+<h3 id="reproduce-the-optimizer-comparison">Reproduce the optimizer comparison<a class="headerlink" href="#reproduce-the-optimizer-comparison" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>build/profile
+<span class="nv">cxx</span><span class="o">=</span><span class="si">${</span><span class="nv">CXX</span><span class="k">:-</span><span class="nv">c</span><span class="p">++</span><span class="si">}</span>
+<span class="s2">"</span><span class="nv">$cxx</span><span class="s2">"</span><span class="w"> </span>-std<span class="o">=</span>c++20<span class="w"> </span>-O3<span class="w"> </span>-DNDEBUG<span class="w"> </span>-I.<span class="w"> </span>benchmarks/profile.cpp<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="k">$(</span>pkg-config<span class="w"> </span>--cflags-only-I<span class="w"> </span>--libs<span class="w"> </span>openblas<span class="k">)</span><span class="w"> </span>-o<span class="w"> </span>build/profile/direct
+<span class="s2">"</span><span class="nv">$cxx</span><span class="s2">"</span><span class="w"> </span>-std<span class="o">=</span>c++20<span class="w"> </span>-O3<span class="w"> </span>-DNDEBUG<span class="w"> </span>-DRASH_BENCH_GROUPED_SGD<span class="w"> </span>-I.<span class="w"> </span>benchmarks/profile.cpp<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="k">$(</span>pkg-config<span class="w"> </span>--cflags-only-I<span class="w"> </span>--libs<span class="w"> </span>openblas<span class="k">)</span><span class="w"> </span>-o<span class="w"> </span>build/profile/grouped
+<span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>build/profile/direct<span class="w"> </span>training
+<span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>build/profile/grouped<span class="w"> </span>training
+</code></pre></div>
+<p>Repeat with <code>-DRASH_BENCH_ALLOCATIONS</code> on both builds to count allocations. The training workload reports RSS checkpoints on macOS.</p>
 
 
 

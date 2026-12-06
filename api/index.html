@@ -600,6 +600,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#optimizers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Optimizers
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1084,6 +1095,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../releases/0.0.0.13/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0.0.0.13
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -1159,6 +1197,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Activations
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#optimizers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Optimizers
       </span>
     </span>
   </a>
@@ -1311,6 +1360,36 @@
 <span class="k">auto</span><span class="w"> </span><span class="n">probabilities</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">Softmax</span><span class="p">{}(</span><span class="n">logits</span><span class="p">);</span>
 </code></pre></div>
 <p>Sigmoid and Softmax avoid exponentiating large positive inputs. Softmax subtracts the largest logit of each slice and computes the coupled backward gradient without allocating a Jacobian matrix.</p>
+<h2 id="optimizers">Optimizers<a class="headerlink" href="#optimizers" title="Permanent link">&para;</a></h2>
+<p>Construct an optimizer once with a list of trainable tensor handles. Each handle shares the parameter storage with your model. Listing two handles to the same tensor registers it once.</p>
+<table>
+<thead>
+<tr>
+<th>Optimizer</th>
+<th>Update</th>
+<th>Persistent state per parameter element</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rash::SGD({parameters}, learningRate = 0.01, momentum = 0.0)</code></td>
+<td>Subtracts the gradient times the learning rate. With momentum, it first computes the new velocity as <code>momentum * velocity + gradient</code> and uses velocity for the update.</td>
+<td>None with zero momentum, one double otherwise</td>
+</tr>
+<tr>
+<td><code>rash::Adam({parameters}, learningRate = 0.001, beta1 = 0.9, beta2 = 0.999, epsilon = 1e-8)</code></td>
+<td>Tracks moving averages of the gradient and its square. It corrects their initial bias, then divides the corrected first moment by the square root of the corrected second moment plus epsilon.</td>
+<td>Two doubles, plus two beta powers per tensor</td>
+</tr>
+</tbody>
+</table>
+<p>The learning rate and Adam epsilon must be finite and positive. Momentum and the Adam beta values must be in <code>[0, 1)</code>. Passing a tensor with gradient tracking disabled or an invalid option throws <code>std::invalid_argument</code>.</p>
+<ul>
+<li><code>optimizer.zeroGrad()</code> clears the registered tensors' stored gradients and preserves optimizer history.</li>
+<li><code>optimizer.step()</code> applies the stored gradients to the registered tensors in place, outside the autograd graph. The gradients remain available for inspection and can accumulate across multiple backward passes before a step.</li>
+<li>A parameter with no stored gradient is skipped. After a gradient has been stored, a zero gradient still counts as an update, so existing momentum or Adam history can continue to move that parameter.</li>
+</ul>
+<p>Use <code>zeroGrad()</code>, run the forward pass and <code>backward()</code>, then call <code>step()</code>. See the <a href="../tutorials/04-training/">training tutorial</a> for a complete example.</p>
 
 
 
