@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <limits>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -121,6 +123,49 @@ void rejectsInvalidFiles() {
     }
 }
 
+void transformAudio() {
+    using namespace rash::data;
+    const Audio clip{4, 4, 2, {0, 10, 2, 12, 4, 14, 6, 16}};
+    const auto crop = cropAudio(clip, 1, 2);
+    require(crop.frames == 2 && crop.sampleRate == 4 && crop.channels == 2 &&
+                crop.samples == std::vector<double>{2, 12, 4, 14}, "Crop should use frame offsets");
+    require(cropAudio(clip, 4, 0).samples.empty(), "An empty crop should stay empty");
+    require(padAudio(crop, 3, -1).samples == std::vector<double>{2, 12, 4, 14, -1, -1},
+            "Padding should append complete frames");
+    require(shiftAudio(crop, 1).samples == std::vector<double>{0, 0, 2, 12}, "Wrong positive shift");
+    require(shiftAudio(crop, -1).samples == std::vector<double>{4, 14, 0, 0}, "Wrong negative shift");
+    require(shiftAudio(crop, (std::numeric_limits<std::ptrdiff_t>::min)(), 5).samples ==
+                std::vector<double>(4, 5), "Large negative shift should fill every frame");
+    require(gainAudio(crop, 0.5).samples == std::vector<double>{1, 6, 2, 7}, "Incorrect gain");
+
+    const auto lower = resampleAudio(clip, 2);
+    require(lower.frames == 2 && lower.sampleRate == 2 && lower.channels == 2 &&
+                lower.samples == std::vector<double>{1, 11, 5, 15}, "Downsampling mixed channels or skipped averaging");
+    const auto fractional = resampleAudio(Audio{3, 3, 1, {1, 2, 3}}, 2);
+    require(fractional.frames == 2 && std::abs(fractional.samples[0] - 4.0 / 3) < 1e-12 &&
+                std::abs(fractional.samples[1] - 8.0 / 3) < 1e-12,
+            "Nonintegral downsampling should use partial input frames");
+    const auto higher = resampleAudio(crop, 8);
+    require(higher.frames == 4 && higher.sampleRate == 8 &&
+                higher.samples == std::vector<double>{2, 12, 3, 13, 4, 14, 4, 14},
+            "Upsampling should interpolate within each channel");
+    const auto lowest = resampleAudio(clip, 1);
+    require(lowest.frames == 1 && lowest.samples == std::vector<double>{3, 13}, "Wrong full-window average");
+    require(resampleAudio(Audio{4, 0, 2, {}}, 8).frames == 0, "Empty audio should stay empty when resampled");
+    std::mt19937 first(17), second(17);
+    const auto unchangedEngine = first;
+    require(addAudioNoise(crop, 0, first).samples == crop.samples && first == unchangedEngine,
+            "Zero noise should leave the engine state alone");
+    const auto noisy = addAudioNoise(crop, 0.1, first);
+    require(noisy.samples != crop.samples && noisy.samples == addAudioNoise(crop, 0.1, second).samples,
+            "Seeded noise should be reproducible");
+    expectError<std::out_of_range>([&] { cropAudio(crop, 1, 2); }, "Accepted an invalid crop");
+    expectError<std::invalid_argument>([&] { padAudio(crop, 1); }, "Padding shortened the clip");
+    expectError<std::invalid_argument>([&] { resampleAudio(crop, 0); }, "Accepted a zero sample rate");
+    expectError<std::invalid_argument>([&] { gainAudio(crop, -1.0); }, "Accepted negative gain");
+    expectError<std::invalid_argument>([&] { addAudioNoise(crop, -1.0, first); }, "Accepted negative deviation");
+}
+
 } // namespace
 
 int main() {
@@ -130,5 +175,6 @@ int main() {
         {"Buffered PCM24", reads24AcrossBufferBoundaries},
         {"Empty PCM", readsEmptyAudio},
         {"Invalid WAV", rejectsInvalidFiles},
+        {"Audio preprocessing and augmentation", transformAudio},
     });
 }

@@ -163,3 +163,72 @@ make batch_audio.cpp \
 ```
 
 Choose a common sample rate, clip length, and channel count for training. Apply resampling, cropping, or padding in `fetch_item()` when the files differ. The loader checks matching sample shapes within each batch. The sample rate stays file metadata and is available before converting each clip.
+
+## Prepare and augment samples
+
+Call the transforms inside `fetch_item()` to prepare a sample before batching. Use fixed output sizes in both training and evaluation. Apply random transforms only for training.
+
+The program below reads a PGM or PPM image, a PCM WAV clip, and the first line of a text file. It produces a 64 × 64 image, 4,000 audio frames at 16 kHz, and eight words. The optional `train` argument enables augmentation with a seeded engine.
+
+```cpp
+#include "rash/data/audio.hpp"
+#include "rash/data/image.hpp"
+#include "rash/data/text.hpp"
+
+#include <iostream>
+#include <random>
+#include <string_view>
+#include <utility>
+
+int main(int argc, char** argv) {
+    if (argc < 4 || argc > 5) return 1;
+    const bool train = argc == 5 && std::string_view(argv[4]) == "train";
+    std::mt19937 engine(42);
+
+    auto image = rash::data::resizeImage(rash::data::readImage(argv[1]), 64, 64);
+    if (train && std::bernoulli_distribution(0.5)(engine)) {
+        image = rash::data::flipImage(std::move(image));
+    }
+
+    auto clip = rash::data::resampleAudio(rash::data::readWav(argv[2]), 16000);
+    if (clip.frames > 4000) clip = rash::data::cropAudio(clip, 0, 4000);
+    if (clip.frames < 4000) clip = rash::data::padAudio(std::move(clip), 4000);
+    if (train) clip = rash::data::addAudioNoise(std::move(clip), 0.01, engine);
+
+    rash::data::TextReader reader(argv[3]);
+    const auto line = reader.next();
+    if (!line) return 1;
+    auto words = rash::data::splitWords(rash::data::normalizeText(*line, true));
+    if (train) words = rash::data::dropWords(std::move(words), 0.1, engine);
+    words = rash::data::resizeWords(std::move(words), 8);
+
+    std::cout << image.channels << " x " << image.height << " x " << image.width << '\n';
+    std::cout << clip.frames << " frames at " << clip.sampleRate << " Hz\n";
+    std::cout << words.size() << " tokens\n";
+}
+```
+
+Save the program as `augment_sample.cpp` and run it with your own files.
+
+```sh
+make augment_sample.cpp
+./build/bin/augment_sample sample.ppm clip.wav notes.txt train
+```
+
+### Image transforms
+
+![The same arrow after nearest and bilinear resizing, cropping, horizontal and vertical flips, expanded and fixed-canvas rotation, and a brightness and contrast adjustment.](../diagrams/augment-image.svg)
+
+Each panel starts from the original image, and sizes are shown as height × width. Nearest-neighbor selects an existing pixel. Bilinear blends neighboring pixels. Apply the same geometry with nearest-neighbor sampling to segmentation masks so class values stay intact. Rotation can expand the canvas or crop to the original size. Pixels beyond the source use the fill value.
+
+### Audio transforms
+
+![Waveforms show the original clip, cropping and padding, a time shift, downsampled points, half gain, and Gaussian noise.](../diagrams/augment-audio.svg)
+
+The dashed line is the original waveform wherever it is overlaid. Cropping removes frames and padding appends silence. A positive shift delays the signal while keeping the clip length. The resampling panel zooms in on a two-millisecond window so you can see the larger spacing between samples at 4 kHz. Gain changes amplitude. Noise introduces variation, including in silent portions of the clip.
+
+### Text transforms
+
+![A raw line becomes four normalized words. Separate examples drop a word, swap adjacent words, truncate the list, and add a padding token.](../diagrams/augment-text.svg)
+
+The illustrated token deletion and swap are example outcomes. In a training pipeline, choose any random text changes before padding or truncating to the target length. Then map the resulting tokens to IDs before building a tensor. [Transform API](../api.md#dataset-transforms)

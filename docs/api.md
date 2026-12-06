@@ -198,6 +198,24 @@ The optional `readAudio()` function uses FFmpeg 5.1 or newer for MP3 and M4A. Th
 
 Each image call decodes a single image and each audio call decodes an entire clip. CSV fields and text are kept as strings. Each reader reports file or format errors with an exception. See the [file-loading tutorial](tutorials/07-dataset-files.md) for using the readers inside `fetch_item`.
 
+### Dataset transforms
+
+Apply transforms inside `fetch_item()` after decoding a sample. The functions live in `rash::data` and use the same headers as their file readers.
+
+| Data | Function | Behavior |
+| --- | --- | --- |
+| Image | `resizeImage(image, height, width, method = Bilinear)` | Resamples pixel centers. Choose `ImageInterpolation::Nearest` for masks or discrete values. |
+| Image | `rotateImage(image, degrees, expand = true, fill = 0, method = Bilinear)` | Rotates counterclockwise for positive angles. A fixed canvas is useful when every sample must have the same shape. |
+| Image | `cropImage(image, top, left, height, width)`, `flipImage(image, horizontal = true, vertical = false)` | Crops an in-bounds rectangle or mirrors the selected axes. |
+| Image | `adjustImage(image, brightness, contrast = 1)` | Adds brightness in byte units, scales contrast around 127.5, and clips the result to 0–255. |
+| Audio | `resampleAudio(clip, sampleRate)` | Converts sample rate per channel. Uses linear interpolation when upsampling and a weighted box average when downsampling. |
+| Audio | `cropAudio(clip, startFrame, frames)`, `padAudio(clip, frames, fill = 0)`, `shiftAudio(clip, offset, fill = 0)` | Operates on whole interleaved frames. Padding extends the end. Positive shifts delay the signal and keep the original frame count. |
+| Audio | `gainAudio(clip, gain)`, `addAudioNoise(clip, standardDeviation, engine)` | Scales amplitude or adds Gaussian noise to the samples. Amplitudes remain doubles with no clipping step. |
+| Text | `normalizeText(text, lowercase = false)`, `splitWords(text)`, `joinWords(words)` | Normalizes ASCII whitespace, optionally lowercases ASCII letters, or splits and joins whitespace-delimited tokens. UTF-8 bytes in each token are preserved. |
+| Text | `resizeWords(words, size, padding = "<pad>")`, `dropWords(words, probability, engine)`, `swapAdjacentWords(words, engine)` | Truncates or pads a token list, drops tokens independently, or swaps one randomly selected adjacent pair. |
+
+Images stay in `C × H × W` order. Audio stays interleaved as `{frames, channels}`. Configure augmentation inside the dataset so the same reader can supply training and evaluation samples. [Runnable preprocessing and augmentation example](tutorials/07-dataset-files.md#prepare-and-augment-samples) · [Image examples](tutorials/07-dataset-files.md#image-transforms) · [Audio waveforms](tutorials/07-dataset-files.md#audio-transforms) · [Text examples](tutorials/07-dataset-files.md#text-transforms)
+
 ## Network and Linear
 
 Derive from `rash::Network` and define `Tensor forwardImpl(Inputs inputs, bool train)`. `Inputs` is a `std::initializer_list<Tensor>`. Use ordinary tensor operations in the body, and pass `train` to child layers. A single-input layer can be called as `layer(input, train)`.

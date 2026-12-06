@@ -501,3 +501,16 @@ A file-only executable that calls `readWav()` and `readImage()` was built agains
 | Consolidated headers | 529.59 ms | 38,848 bytes |
 
 Five alternating runs per version after warmup on macOS arm64 with Apple Clang 21, C++20, `-O3 -DNDEBUG`, and `-Wl,-dead_strip,-x`. To reproduce, include `rash/data/audio.hpp` and `rash/data/image.hpp` in one translation unit and call either reader based on a command-line argument. Compile once per run with the appropriate checkout on the include path. Both executables listed only libc++ and libSystem as dynamic dependencies. The timing ranges overlapped. This pass measured build time and binary size because the decoder code was moved without algorithm changes.
+
+## Dataset transform costs
+
+The nearest-neighbor resize fast path copies samples directly. The first implementation used the same interpolation arithmetic as bilinear resize, with both interpolation weights zero. Text normalization folds whitespace in one pass. Its comparison path splits the input into token strings and joins them with spaces.
+
+| Workload | Comparison wall time | Final wall time | Comparison / final peak RSS |
+| --- | ---: | ---: | ---: |
+| Resize 240 RGB images from 640 × 480 to 224 × 224 with nearest-neighbor sampling | 48.26 ms | 13.32 ms | 2.45 / 2.45 MiB |
+| Normalize a whitespace-heavy line 3,500 times | 96.39 ms | 67.57 ms | 2.64 / 2.28 MiB |
+
+Medians of five alternating runs per path after warmup, on macOS arm64 with Apple Clang 21, C++20, and `-O3 -DNDEBUG`. For the resize workload, fill a CHW image with bytes `(17 * index) % 256`. At iteration `i`, sum output pixel `(373 * i) % outputSize`. Both paths produced checksum 31006. For the text workload, build the line from 550 copies of `"   alpha\t beta\n gamma   "`, and at iteration `i` add the output length and byte `(17 * i) % outputSize`. Both paths produced checksum 33043600. Measure the loop with `std::chrono::steady_clock` and peak RSS with `getrusage(RUSAGE_SELF)` on macOS.
+
+For audio downsampling, computing each window's normalization factor once took a median 23.03 ms versus 23.74 ms for dividing every source weight by the window width. Peak RSS was 6.23 MiB versus 6.22 MiB and the timing ranges overlapped. The same build setup resampled five seconds of 48 kHz stereo to 16 kHz 64 times per run. Set source sample `j` to `j % 17` and sum output sample `(37 * iteration) % outputSize` after each conversion. Both paths produced approximately 516.666667.

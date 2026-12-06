@@ -4,6 +4,8 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <limits>
+#include <random>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -42,10 +44,36 @@ class Lines final : public rash::DataLoader<std::string> {
     rash::data::TextReader reader_;
 };
 
+void transformText() {
+    using namespace rash::data;
+    const std::string raw = " \tUTF-8\r\n\xc3\xa9   SAMPLE  ";
+    const auto normalized = normalizeText(raw, true);
+    check(normalized == "utf-8 \xc3\xa9 sample", "Normalize ASCII spaces and case without changing UTF-8");
+    const auto words = splitWords(raw);
+    check(words == std::vector<std::string>{"UTF-8", "\xc3\xa9", "SAMPLE"}, "Incorrect word splitting");
+    check(splitWords(" \t").empty() && normalizeText(" \t").empty(), "Whitespace-only text should be empty");
+    check(joinWords(words) == "UTF-8 \xc3\xa9 SAMPLE", "Wrong joined text");
+    check(resizeWords(words, 2) == std::vector<std::string>{"UTF-8", "\xc3\xa9"}, "Wrong truncated tokens");
+    check(resizeWords(words, 4, "0").back() == "0", "Wrong padding token");
+    std::mt19937 first(77), second(77);
+    check(dropWords(words, 0, first) == words && first == second, "Zero probability should preserve text and RNG");
+    check(dropWords(words, 1, first).empty(), "All tokens should be dropped");
+    check(dropWords(words, 0.5, first) == dropWords(words, 0.5, second), "Seeded word dropping differed");
+    check(swapAdjacentWords({"one", "two"}, first) == std::vector<std::string>{"two", "one"}, "Wrong adjacent swap");
+    bool rejected = false;
+    try {
+        dropWords(words, std::numeric_limits<double>::quiet_NaN(), first);
+    } catch (const std::invalid_argument&) {
+        rejected = true;
+    }
+    check(rejected, "Invalid word drop probability accepted");
+}
+
 }  // namespace
 
 int main() {
     try {
+        transformText();
         const Fixture file("rash-text-reader-test.txt");
         rash::data::TextReader reader(file.path);
         check(reader.next() == "first", "CRLF line");

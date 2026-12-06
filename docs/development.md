@@ -14,7 +14,7 @@ ctest --test-dir build/cpp17 --output-on-failure
 
 Use a separate build directory to change compiler or language mode. Set `CXX=g++`, `CXX=clang++`, or an explicit compiler path before configuring. For the C++20 check, use `-B build/cpp20 -DCMAKE_CXX_STANDARD=20`. On macOS, see the [OpenBLAS and GCC setup](quickstart.md#macos).
 
-CTest runs four standalone examples, three tensor test suites, an optimizer suite, a network suite, a data loader suite, four file-reader suites, and a two-source-file header integration test. The ANN smoke test uses 20,000 steps. You can pass a different positive step count to the ANN executable. CTest runs plotting demos in separate directories under `test-runs/`, where they write `data.dat` and `plot.gnu`. They also generate `plot.png` when `gnuplot` is installed.
+CTest runs four standalone examples, three tensor test suites, an optimizer suite, a network suite, a data loader suite, four file-reader suites with image, audio, and text transform checks, and a two-source-file header integration test. The ANN smoke test uses 20,000 steps. You can pass a different positive step count to the ANN executable. CTest runs plotting demos in separate directories under `test-runs/`, where they write `data.dat` and `plot.gnu`. They also generate `plot.png` when `gnuplot` is installed.
 
 Every test source directly includes at least one public RASH header. Use the narrow header for the API under test, such as `rash/tensor.hpp`, or use the umbrella header `rash/rash.hpp`. CMake checks the registered sources, including both files in the header integration test. The positional Makefile checks sources under `tests/` before compiling.
 
@@ -125,4 +125,13 @@ The tensor function plots share one Gnuplot source. Regenerate them from the rep
 
 ```sh
 gnuplot docs/diagrams/tensor-functions.gnuplot
+```
+
+The augmentation figures use example outputs from the RASH transform functions. Generate their inputs and rebuild the figures from the repository root.
+
+```sh
+mkdir -p build/augmentation
+c++ -std=c++17 -O2 -I. docs/diagrams/augmentation-examples.cpp -o build/augmentation/examples
+build/augmentation/examples
+gnuplot docs/diagrams/augmentation-audio.gnuplot
 ```

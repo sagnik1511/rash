@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 #include <string_view>
 #include <vector>
@@ -104,6 +105,48 @@ void rgbAcrossBlocks(Fixtures& fixtures) {
     }
 }
 
+void transformImages() {
+    using namespace rash::data;
+    const Image planes{2, 2, 2, {0, 40, 80, 120, 100, 140, 180, 220}};
+    const auto center = resizeImage(planes, 1, 1);
+    require(center.height == 1 && center.width == 1 && center.channels == 2 &&
+                center.pixels == std::vector<std::uint8_t>{60, 160},
+            "Bilinear resizing should average in each plane");
+    require(resizeImage(planes, 1, 1, ImageInterpolation::Nearest).pixels ==
+                std::vector<std::uint8_t>{120, 220}, "Nearest sampling chose the wrong pixels");
+    const auto scaled = resizeImage(Image{1, 2, 1, {0, 100}}, 1, 4);
+    require(scaled.pixels == std::vector<std::uint8_t>{0, 25, 75, 100},
+            "Resizing should sample pixel centers and replicate edges");
+    require(flipImage(planes).pixels == std::vector<std::uint8_t>{40, 0, 120, 80, 140, 100, 220, 180},
+            "Wrong horizontal flip");
+    require(flipImage(planes, false, true).pixels ==
+                std::vector<std::uint8_t>{80, 120, 0, 40, 180, 220, 100, 140},
+            "Wrong vertical flip");
+    require(cropImage(planes, 1, 0, 1, 2).pixels == std::vector<std::uint8_t>{80, 120, 180, 220},
+            "Crop should keep the channel planes separate");
+
+    const Image rectangle{2, 3, 1, {1, 2, 3, 4, 5, 6}};
+    const auto rotated = rotateImage(rectangle, 90.0);
+    require(rotated.width == 2 && rotated.height == 3 &&
+                rotated.pixels == std::vector<std::uint8_t>{3, 6, 2, 5, 1, 4},
+            "A quarter turn should rotate counterclockwise and swap dimensions");
+    require(rotateImage(rectangle, -90.0).pixels == std::vector<std::uint8_t>{4, 1, 5, 2, 6, 3},
+            "A negative rotation should turn clockwise");
+    const Image uniform{3, 3, 1, std::vector<std::uint8_t>(9, 200)};
+    const auto angled = rotateImage(uniform, 45.0, true, 8, ImageInterpolation::Nearest);
+    require(angled.width == 5 && angled.height == 5 && angled.pixels.front() == 8 &&
+                angled.pixels[12] == 200, "Expanded rotation should preserve the center and fill corners");
+    const auto fixed = rotateImage(rectangle, 45.0, false);
+    require(fixed.height == 2 && fixed.width == 3, "Fixed rotation canvas changed size");
+    require(adjustImage(planes, 100).pixels.back() == 255, "Brightness should clamp at 255");
+    require(adjustImage(planes, 0, 0).pixels == std::vector<std::uint8_t>(8, 128),
+            "Zero contrast should produce midpoint pixels");
+    expectError<std::invalid_argument>([&] { resizeImage(planes, 0, 1); }, "Accepted zero resize dimension");
+    expectError<std::out_of_range>([&] { cropImage(planes, 1, 1, 2, 2); }, "Accepted crop outside canvas");
+    expectError<std::invalid_argument>(
+        [&] { rotateImage(planes, std::numeric_limits<double>::infinity()); }, "Accepted infinite angle");
+}
+
 void invalidFiles(Fixtures& fixtures) {
     const auto empty = fixtures.write("rash-empty-test.pgm", "");
     const auto ascii = fixtures.write("rash-ascii-test.pgm", "P2\n1 1\n255\n0");
@@ -156,6 +199,7 @@ int main() {
         scaledRgb(fixtures);
         rgbAcrossBlocks(fixtures);
         invalidFiles(fixtures);
+        transformImages();
 #ifdef RASH_ENABLE_STB_IMAGE
         pngFile(fixtures);
 #endif
