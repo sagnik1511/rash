@@ -1,15 +1,18 @@
-// g++ --std=c++17 tests/matmul.cpp -o matmul -lopenblas -g
+// g++ -std=c++20 tests/fairlyEasyMatmulOperationWithTensorMeta.cpp -o matmul -lopenblas
 #include <iostream>
 
 #include "../rash/tensorMeta.hpp"
 
 int main() {
-    TensorMeta meta = TensorMeta({3});
-    TensorMeta newMeta = TensorMeta({1, 3, 4, 3, 1});
+    using rash::TensorMeta;
 
-    TensorMeta out = TensorMeta::matmul(meta, newMeta);
-    out.shape();
-    out.display();
+    const TensorMeta vector({1, 2, 3}, {3});
+    const TensorMeta batch(std::vector<double>(36, 1.0), {1, 3, 4, 3, 1});
+    const auto out = TensorMeta::matmul(vector, batch);
 
-    return 0;
+    if (out.shape() != std::vector<int>{1, 3, 4, 1} || out.rawData != std::vector<double>(12, 6.0)) {
+        std::cerr << "Unexpected result for vector-by-batched-matrix multiplication\n";
+        return 1;
+    }
+    std::cout << out << '\n';
 }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <iostream>
 #include <numeric>
 #include <vector>
@@ -7,8 +8,9 @@
 /**
  * @brief Generates a range of integers from startIndex to endIndex.
  */
-std::vector<int> arange(int startIndex, int endIndex) {
-    std::vector<int> v(endIndex - startIndex, 0);
+inline std::vector<int> arange(int startIndex, int endIndex) {
+    if (endIndex <= startIndex) return {};
+    std::vector<int> v(static_cast<std::size_t>(static_cast<long long>(endIndex) - startIndex));
     std::iota(v.begin(), v.end(), startIndex);
 
     return v;
@@ -17,10 +19,11 @@ std::vector<int> arange(int startIndex, int endIndex) {
 /**
  * @brief Prints a vector of integers.
  */
-void printVec(const std::vector<int>& vec) {
+inline void printVec(const std::vector<int>& vec) {
     std::cout << "[ ";
-    for (int i = 0; i < vec.size() - 1; i++) {
-        std::cout << vec[i] << ", ";
+    for (std::size_t i = 0; i < vec.size(); ++i) {
+        if (i != 0) std::cout << ", ";
+        std::cout << vec[i];
     }
-    std::cout << vec[vec.size() - 1] << " ]\n";
+    std::cout << " ]\n";
 }

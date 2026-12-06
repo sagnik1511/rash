@@ -3,11 +3,16 @@
 
 #include <algorithm>
 #include <cassert>
-#include <functional>
+#include <cmath>
+#include <cstddef>
+#include <initializer_list>
 #include <iostream>
-#include <map>
+#include <limits>
 #include <random>
 #include <set>
+#include <stdexcept>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 #include "utils.hpp"
@@ -21,26 +26,55 @@ namespace rash {
  * @brief A class to represent tensor data with various operations and transformations.
  */
 class TensorMeta {
-    int numel;
+    int numel = 0;
     std::vector<int> tensorSize;
+
+    static int checkedNumel(const std::vector<int>& shape) {
+        int nonzeroProduct = 1;
+        bool hasEmptyAxis = false;
+        for (int dim : shape) {
+            if (dim < 0) throw std::invalid_argument("Tensor dimensions must be nonnegative");
+            if (dim == 0) {
+                hasEmptyAxis = true;
+                continue;
+            }
+            if (nonzeroProduct > std::numeric_limits<int>::max() / dim) {
+                throw std::length_error("Tensor shape exceeds the range of int indexing");
+            }
+            nonzeroProduct *= dim;
+        }
+        return hasEmptyAxis ? 0 : nonzeroProduct;
+    }
+
+    static int normalizeAxis(int axis, int rank) {
+        if (axis < 0) axis += rank;
+        if (axis < 0 || axis >= rank) throw std::out_of_range("Tensor axis is out of range");
+        return axis;
+    }
+
+    static std::vector<int> sortedAxes(std::vector<int> axes, int rank) {
+        for (auto& axis : axes) axis = normalizeAxis(axis, rank);
+        std::sort(axes.rbegin(), axes.rend());
+        if (std::adjacent_find(axes.begin(), axes.end()) != axes.end()) {
+            throw std::invalid_argument("Tensor axes must be distinct");
+        }
+        return axes;
+    }
 
    public:
     std::vector<double> rawData;
 
-#pragma region DataDefinition
+    // Data definition
     /**
      * @brief Constructs a TensorMeta object with given data and shape.
      * @param data The raw data.
      * @param size The shape of the tensor.
      * @throws std::runtime_error if the data size does not match the tensor shape.
      */
-    TensorMeta(std::vector<double> data, std::vector<int> size) : tensorSize(size), rawData(data) {
-        numel = 1;
-        for (auto& dim : tensorSize) {
-            numel *= dim;
-        }
-        if (rawData.size() != numel) {
-            throw std::runtime_error("Data size mismatch with tensorSize!");
+    TensorMeta(std::vector<double> data, std::vector<int> size)
+        : numel(checkedNumel(size)), tensorSize(std::move(size)), rawData(std::move(data)) {
+        if (rawData.size() != static_cast<std::size_t>(numel)) {
+            throw std::runtime_error("Data size mismatch with tensorSize");
         }
     }
 
@@ -48,34 +82,24 @@ class TensorMeta {
      * @brief Constructs a scalar TensorMeta object.
      * @param data The scalar value.
      */
-    TensorMeta(double data) : tensorSize({1}), rawData({data}) { numel = 1; }
+    TensorMeta(double data) : numel(1), tensorSize({1}), rawData({data}) {}
 
     /**
-     * @brief Constructs a TensorMeta object with a given shape and initializes it with random values.
+     * @brief Constructs a zero-filled TensorMeta with a given shape.
      * @param size The shape of the tensor.
      */
-    TensorMeta(std::vector<int> size) : tensorSize(size) {
-        numel = 1;
+    TensorMeta(std::vector<int> size)
+        : numel(checkedNumel(size)), tensorSize(std::move(size)), rawData(numel, 0.0) {}
 
-        for (auto& dim : tensorSize) {
-            numel *= dim;
-        }
-        rawData.assign(numel, 0.0);
-    }
     /**
      * @brief Default constructor for TensorMeta.
      */
     TensorMeta() = default;
 
-    /**
-     * @brief Default destructor for TensorMeta.
-     */
-    ~TensorMeta() = default;
-
-    /**
-     * @brief Copy constructor for TensorMeta.
-     */
-    TensorMeta(const TensorMeta& other) : numel(other.numel), tensorSize(other.tensorSize), rawData(other.rawData) {}
+    TensorMeta(const TensorMeta&) = default;
+    TensorMeta& operator=(const TensorMeta&) = default;
+    TensorMeta(TensorMeta&&) noexcept = default;
+    TensorMeta& operator=(TensorMeta&&) noexcept = default;
 
     /**
      * @brief Fills the tensor with random values between 0 and 1.
@@ -105,7 +129,15 @@ class TensorMeta {
      */
     static void showRecursive(std::ostream& os, std::vector<int> shape, const std::vector<double>& flattenedData,
                               int startIdx = 0) {
-        if (shape.size() == 1) {
+        if (shape.empty()) {
+            if (flattenedData.empty()) {
+                os << "[]";
+            } else {
+                os << flattenedData[startIdx];
+            }
+        } else if (shape[0] == 0) {
+            os << "[]";
+        } else if (shape.size() == 1) {
             os << "[";
             for (int i = startIdx; i < startIdx + shape[0] - 1; i++) {
                 os << flattenedData[i] << " ,";
@@ -142,8 +174,6 @@ class TensorMeta {
         return os;
     }
 
-#pragma endregion
-
     /**
      * @brief Removes singleton dimensions from the tensor.
      * @param dims The dimensions to be squeezed.
@@ -151,10 +181,8 @@ class TensorMeta {
      */
     TensorMeta squeeze(std::vector<int> dims) const {
         std::vector<int> newSize(tensorSize);
-        std::sort(dims.begin(), dims.end(), std::greater<>());
-        for (auto& idx : dims) {
-            if (idx < ndim() && tensorSize[idx] == 1)
-                newSize.erase(newSize.begin() + idx);
+        for (const int axis : sortedAxes(std::move(dims), ndim())) {
+            if (tensorSize[axis] == 1) newSize.erase(newSize.begin() + axis);
         }
 
         return TensorMeta(rawData, newSize);
@@ -177,7 +205,7 @@ class TensorMeta {
      */
     TensorMeta unsqueeze(int dim = 0) const {
         std::vector<int> newSize(tensorSize);
-        newSize.insert(newSize.begin() + dim, 1);
+        newSize.insert(newSize.begin() + normalizeAxis(dim, ndim() + 1), 1);
         return TensorMeta(rawData, newSize);
     }
 
@@ -189,40 +217,19 @@ class TensorMeta {
      * @throws std::length_error if broadcasting is not possible.
      */
     static std::vector<int> fetchBroadcastedSize(const std::vector<int>& sz1, const std::vector<int>& sz2) {
-        if (!sz1.size() || !sz2.size()) {
-            throw std::length_error("Tensor should have atleats a dimension!");
-            std::exit(-1);
-        }
-
-        std::vector<int> curr(sz1.rbegin(), sz1.rend()), incm(sz2.rbegin(), sz2.rend());
-
-        int idx = 0;
-        int n = curr.size(), m = incm.size();
-        std::vector<int> finSize;
-        while (idx < n || idx < m) {
-            if (idx < n && idx < m) {
-                if (curr[idx] == 0 || incm[idx] == 0) {
-                    throw std::runtime_error("Size mismatch in Broadcasting");
-                    std::exit(-1);
-                } else if (curr[idx] == incm[idx]) {
-                    finSize.push_back(curr[idx]);
-                } else if (curr[idx] == 1) {
-                    finSize.push_back(incm[idx]);
-                } else if (incm[idx] == 1) {
-                    finSize.push_back(curr[idx]);
-                } else {
-                    throw std::length_error("Size mismatch in Broadcasting");
-                }
-            } else if (idx < n) {
-                finSize.push_back(curr[idx]);
-            } else if (idx < m) {
-                finSize.push_back(incm[idx]);
+        const auto leftRank = static_cast<int>(sz1.size());
+        const auto rightRank = static_cast<int>(sz2.size());
+        const int rank = std::max(leftRank, rightRank);
+        std::vector<int> result(rank);
+        for (int offset = 1; offset <= rank; ++offset) {
+            const int left = offset <= leftRank ? sz1[leftRank - offset] : 1;
+            const int right = offset <= rightRank ? sz2[rightRank - offset] : 1;
+            if (left != right && left != 1 && right != 1) {
+                throw std::length_error("Tensor shapes cannot be broadcast together");
             }
-            idx++;
+            result[rank - offset] = left == 1 ? right : left;
         }
-        std::reverse(finSize.begin(), finSize.end());
-
-        return finSize;
+        return result;
     }
 
     /**
@@ -240,7 +247,7 @@ class TensorMeta {
     static std::vector<int> fetchStride(const std::vector<int>& shape) {
         int currDimStride = 1;
         std::vector<int> stride(shape.size(), 0);
-        for (int idx = shape.size() - 1; idx >= 0; idx--) {
+        for (int idx = static_cast<int>(shape.size()) - 1; idx >= 0; idx--) {
             stride[idx] = currDimStride;
             currDimStride *= shape[idx];
         }
@@ -274,35 +281,101 @@ class TensorMeta {
      * @param op The operation function.
      * @return The resulting tensor after applying the operation.
      */
-    static TensorMeta broadcast(const TensorMeta& dat1, const TensorMeta& dat2,
-                                std::function<double(double, double)> op) {
+    template <typename Op>
+    static TensorMeta broadcast(const TensorMeta& dat1, const TensorMeta& dat2, Op op) {
+        if ((dat1.ndim() == 0 && dat1.numel == 0) || (dat2.ndim() == 0 && dat2.numel == 0)) {
+            throw std::invalid_argument("Cannot broadcast a default-constructed TensorMeta");
+        }
+        if (dat1.tensorSize == dat2.tensorSize) {
+            TensorMeta out(dat1.tensorSize);
+            std::transform(dat1.rawData.begin(), dat1.rawData.end(), dat2.rawData.begin(),
+                           out.rawData.begin(), op);
+            return out;
+        }
+        if (dat2.ndim() == 1 && dat2.tensorSize[0] == 1 && dat1.ndim() > 0) {
+            const double scalar = dat2.rawData[0];
+            return transform(dat1, [&op, scalar](double value) { return op(value, scalar); });
+        }
+        if (dat1.ndim() == 1 && dat1.tensorSize[0] == 1 && dat2.ndim() > 0) {
+            const double scalar = dat1.rawData[0];
+            return transform(dat2, [&op, scalar](double value) { return op(scalar, value); });
+        }
+
         TensorMeta out(fetchBroadcastedSize(dat1, dat2));
-
         std::vector<int> indices(out.ndim(), 0);
-
-        std::vector<int> stride1 = fetchStride(dat1);
-        std::vector<int> stride2 = fetchStride(dat2);
-        std::vector<int> strideOut = fetchStride(out);
-
+        const auto stride1 = broadcastStrides(dat1.tensorSize, out.ndim());
+        const auto stride2 = broadcastStrides(dat2.tensorSize, out.ndim());
+        int offset1 = 0;
+        int offset2 = 0;
         for (int idx = 0; idx < out.numel; ++idx) {
-            int idx1 = getIndex(indices, dat1.tensorSize, stride1);
-            int idx2 = getIndex(indices, dat2.tensorSize, stride2);
-
-            out.rawData[idx] = op(dat1.rawData[idx1], dat2.rawData[idx2]);
-
-            // Update indices for broadcasting
-            for (int dim = indices.size() - 1; dim >= 0; --dim) {
-                indices[dim]++;
-                if (indices[dim] < out.tensorSize[dim]) {
+            out.rawData[idx] = op(dat1.rawData[offset1], dat2.rawData[offset2]);
+            for (int dim = out.ndim() - 1; dim >= 0; --dim) {
+                if (++indices[dim] < out.tensorSize[dim]) {
+                    offset1 += stride1[dim];
+                    offset2 += stride2[dim];
                     break;
                 }
+                offset1 -= (out.tensorSize[dim] - 1) * stride1[dim];
+                offset2 -= (out.tensorSize[dim] - 1) * stride2[dim];
                 indices[dim] = 0;
             }
         }
-
         return out;
     }
 
+    template <typename Op>
+    static TensorMeta transform(const TensorMeta& meta, Op op) {
+        if (meta.ndim() == 0 && meta.numel == 0) return meta;
+        TensorMeta out(meta.tensorSize);
+        std::transform(meta.rawData.begin(), meta.rawData.end(), out.rawData.begin(), op);
+        return out;
+    }
+
+    // Add a broadcast gradient into this tensor, summing over the expanded axes.
+    void addBroadcastGradient(const TensorMeta& incoming) {
+        if (tensorSize == incoming.tensorSize) {
+            *this += incoming;
+            return;
+        }
+
+        const int rankOffset = incoming.ndim() - ndim();
+        if (rankOffset < 0) {
+            throw std::invalid_argument("Gradient rank is smaller than the target rank");
+        }
+        for (int dim = 0; dim < ndim(); ++dim) {
+            if (tensorSize[dim] != 1 && tensorSize[dim] != incoming.tensorSize[dim + rankOffset]) {
+                throw std::invalid_argument("Gradient shape cannot be reduced to the target shape");
+            }
+        }
+
+        const auto strides = broadcastStrides(tensorSize, incoming.ndim());
+        std::vector<int> indices(incoming.ndim(), 0);
+        int offset = 0;
+        for (double value : incoming.rawData) {
+            rawData[offset] += value;
+            for (int dim = incoming.ndim() - 1; dim >= 0; --dim) {
+                if (++indices[dim] < incoming.tensorSize[dim]) {
+                    offset += strides[dim];
+                    break;
+                }
+                offset -= (incoming.tensorSize[dim] - 1) * strides[dim];
+                indices[dim] = 0;
+            }
+        }
+    }
+
+   private:
+    static std::vector<int> broadcastStrides(const std::vector<int>& shape, int rank) {
+        std::vector<int> strides(rank, 0);
+        int stride = 1;
+        for (int dim = static_cast<int>(shape.size()) - 1, axis = rank - 1; dim >= 0; --dim, --axis) {
+            strides[axis] = shape[dim] == 1 ? 0 : stride;
+            stride *= shape[dim];
+        }
+        return strides;
+    }
+
+   public:
     /**
      * @brief Returns the number of dimensions of the tensor.
      * @return The number of dimensions.
@@ -313,9 +386,11 @@ class TensorMeta {
      * @brief Returns the shape of the tensor.
      * @return The shape of the tensor.
      */
-    std::vector<int> shape() { return tensorSize; }
+    std::vector<int> shape() const { return tensorSize; }
 
-#pragma region ArithMaticOperators
+    bool hasSameShape(const TensorMeta& other) const { return tensorSize == other.tensorSize; }
+
+    // Elementwise operators
 
     /**
      * @brief Computes the element-wise/broadcastabed addition of two tensors.
@@ -323,7 +398,7 @@ class TensorMeta {
      * @return A new tensor with the result of the addition.
      */
     TensorMeta operator+(const TensorMeta& other) const {
-        std::function<double(double, double)> op = [](double val1, double val2) { return val1 + val2; };
+        auto op = [](double val1, double val2) { return val1 + val2; };
         return TensorMeta::broadcast(*this, other, op);
     }
 
@@ -333,9 +408,7 @@ class TensorMeta {
      * @return A new tensor with the result of the addition.
      */
     TensorMeta operator+(double other) const {
-        std::function<double(double, double)> op = [](double val1, double val2) { return val1 + val2; };
-        TensorMeta otherMeta = TensorMeta({other}, {1});
-        return TensorMeta::broadcast(*this, otherMeta, op);
+        return transform(*this, [other](double value) { return value + other; });
     }
 
     /**
@@ -346,8 +419,12 @@ class TensorMeta {
      * @throws std::runtime_error if the shapes are not compatible.
      */
     TensorMeta& operator+=(const TensorMeta& other) {
-        std::function<double(double, double)> op = [](double val1, double val2) { return val1 + val2; };
-        *this = std::move(TensorMeta::broadcast(*this, other, op));
+        auto op = [](double val1, double val2) { return val1 + val2; };
+        if (tensorSize == other.tensorSize) {
+            std::transform(rawData.begin(), rawData.end(), other.rawData.begin(), rawData.begin(), op);
+        } else {
+            *this = TensorMeta::broadcast(*this, other, op);
+        }
         return *this;
     }
 
@@ -355,10 +432,8 @@ class TensorMeta {
      * @brief Computes the element-wise/broadcastabed negation of the tensor.
      * @return A new tensor with the result of the negation.
      */
-    TensorMeta operator-() {
-        TensorMeta other({0}, {1});
-        std::function<double(double, double)> op = [](double val1, double val2) { return val2 - val1; };
-        return TensorMeta::broadcast(*this, other, op);
+    TensorMeta operator-() const {
+        return transform(*this, [](double value) { return 0.0 - value; });
     }
 
     /**
@@ -367,7 +442,7 @@ class TensorMeta {
      * @return A new tensor with the result of the subtraction.
      */
     TensorMeta operator-(const TensorMeta& other) const {
-        std::function<double(double, double)> op = [](double val1, double val2) { return val1 - val2; };
+        auto op = [](double val1, double val2) { return val1 - val2; };
         return TensorMeta::broadcast(*this, other, op);
     }
 
@@ -378,9 +453,7 @@ class TensorMeta {
      * @throws std::runtime_error if the shapes are not compatible.
      */
     TensorMeta operator-(double other) const {
-        std::function<double(double, double)> op = [](double val1, double val2) { return val1 - val2; };
-        TensorMeta otherMeta = TensorMeta({other}, {1});
-        return TensorMeta::broadcast(*this, otherMeta, op);
+        return transform(*this, [other](double value) { return value - other; });
     }
 
     /**
@@ -391,8 +464,12 @@ class TensorMeta {
      * @throws std::runtime_error if the shapes are not compatible.
      */
     TensorMeta& operator-=(const TensorMeta& other) {
-        std::function<double(double, double)> op = [](double val1, double val2) { return val1 - val2; };
-        *this = std::move(TensorMeta::broadcast(*this, other, op));
+        auto op = [](double val1, double val2) { return val1 - val2; };
+        if (tensorSize == other.tensorSize) {
+            std::transform(rawData.begin(), rawData.end(), other.rawData.begin(), rawData.begin(), op);
+        } else {
+            *this = TensorMeta::broadcast(*this, other, op);
+        }
         return *this;
     }
 
@@ -402,7 +479,7 @@ class TensorMeta {
      * @return A new tensor with the result of the multiplication.
      */
     TensorMeta operator*(const TensorMeta& other) const {
-        std::function<double(double, double)> op = [](double val1, double val2) { return val1 * val2; };
+        auto op = [](double val1, double val2) { return val1 * val2; };
         return TensorMeta::broadcast(*this, other, op);
     }
 
@@ -412,13 +489,11 @@ class TensorMeta {
      * @return A new tensor with the result of the multiplication.
      */
     TensorMeta operator*(const double other) const {
-        std::function<double(double, double)> op = [](double val1, double val2) { return val1 * val2; };
-        TensorMeta otherMeta = TensorMeta(other);
-        return TensorMeta::broadcast(*this, otherMeta, op);
+        return transform(*this, [other](double value) { return value * other; });
     }
 
     TensorMeta operator/(const TensorMeta& other) const {
-        std::function<double(double, double)> op = [](double val1, double val2) { return val1 / val2; };
+        auto op = [](double val1, double val2) { return val1 / val2; };
         return TensorMeta::broadcast(*this, other, op);
     }
 
@@ -428,9 +503,7 @@ class TensorMeta {
      * @return A new tensor with the result of the division.
      */
     TensorMeta operator/(double other) const {
-        std::function<double(double, double)> op = [](double val1, double val2) { return val1 / val2; };
-        TensorMeta otherMeta = TensorMeta(other);
-        return TensorMeta::broadcast(*this, otherMeta, op);
+        return transform(*this, [other](double value) { return value / other; });
     }
 
     /**
@@ -440,7 +513,7 @@ class TensorMeta {
      * @throws std::runtime_error if the shapes are not compatible.
      */
     TensorMeta operator>(const TensorMeta& other) const {
-        std::function<double(double, double)> op = [](double val1, double val2) { return val1 > val2; };
+        auto op = [](double val1, double val2) { return val1 > val2; };
         return TensorMeta::broadcast(*this, other, op);
     }
 
@@ -450,9 +523,7 @@ class TensorMeta {
      * @return A new tensor with the result of the operation.
      */
     TensorMeta operator>(double other) const {
-        std::function<double(double, double)> op = [](double val1, double val2) { return val1 > val2; };
-        TensorMeta otherMeta = TensorMeta(other);
-        return TensorMeta::broadcast(*this, otherMeta, op);
+        return transform(*this, [other](double value) { return value > other; });
     }
 
     /**
@@ -461,7 +532,7 @@ class TensorMeta {
      * @return A new tensor with the result of the operation.
      */
     TensorMeta operator>=(const TensorMeta& other) const {
-        std::function<double(double, double)> op = [](double val1, double val2) { return val1 >= val2; };
+        auto op = [](double val1, double val2) { return val1 >= val2; };
         return TensorMeta::broadcast(*this, other, op);
     }
 
@@ -471,9 +542,7 @@ class TensorMeta {
      * @return A new tensor with the result of the operation.
      */
     TensorMeta operator>=(double other) const {
-        std::function<double(double, double)> op = [](double val1, double val2) { return val1 >= val2; };
-        TensorMeta otherMeta = TensorMeta(other);
-        return TensorMeta::broadcast(*this, otherMeta, op);
+        return transform(*this, [other](double value) { return value >= other; });
     }
 
     /**
@@ -482,7 +551,7 @@ class TensorMeta {
      * @return A new tensor with the result of the operation.
      */
     TensorMeta operator<(const TensorMeta& other) const {
-        std::function<double(double, double)> op = [](double val1, double val2) { return val1 < val2; };
+        auto op = [](double val1, double val2) { return val1 < val2; };
         return TensorMeta::broadcast(*this, other, op);
     }
 
@@ -492,9 +561,7 @@ class TensorMeta {
      * @return A new tensor with the result of the operation.
      */
     TensorMeta operator<(double other) const {
-        std::function<double(double, double)> op = [](double val1, double val2) { return val1 < val2; };
-        TensorMeta otherMeta = TensorMeta(other);
-        return TensorMeta::broadcast(*this, otherMeta, op);
+        return transform(*this, [other](double value) { return value < other; });
     }
 
     /**
@@ -503,7 +570,7 @@ class TensorMeta {
      * @return A new tensor with the result of the operation.
      */
     TensorMeta operator<=(const TensorMeta& other) const {
-        std::function<double(double, double)> op = [](double val1, double val2) { return val1 <= val2; };
+        auto op = [](double val1, double val2) { return val1 <= val2; };
         return TensorMeta::broadcast(*this, other, op);
     }
 
@@ -513,15 +580,14 @@ class TensorMeta {
      * @return A new tensor with the result of the operation.
      */
     TensorMeta operator<=(double other) const {
-        std::function<double(double, double)> op = [](double val1, double val2) { return val1 <= val2; };
-        TensorMeta otherMeta = TensorMeta(other);
-        return TensorMeta::broadcast(*this, otherMeta, op);
+        return transform(*this, [other](double value) { return value <= other; });
     }
 
     static TensorMeta pow(const TensorMeta& meta, double power) {
-        TensorMeta other(power);
-        std::function<double(double, double)> op = [](double val1, double val2) { return std::pow(val1, val2); };
-        return TensorMeta::broadcast(meta, other, op);
+        if (power == 2.0) {
+            return transform(meta, [](double value) { return value * value; });
+        }
+        return transform(meta, [power](double value) { return std::pow(value, power); });
     }
 
     /**
@@ -530,9 +596,7 @@ class TensorMeta {
      * @return A tensor with exponentiated values.
      */
     static TensorMeta exp(const TensorMeta& meta) {
-        TensorMeta other(1);
-        std::function<double(double, double)> op = [](double val1, double val2) { return std::exp(val1); };
-        return TensorMeta::broadcast(meta, other, op);
+        return transform(meta, [](double value) { return std::exp(value); });
     }
 
     /**
@@ -541,9 +605,7 @@ class TensorMeta {
      * @return A tensor with absolute values.
      */
     static TensorMeta abs(const TensorMeta& meta) {
-        TensorMeta other(1);
-        std::function<double(double, double)> op = [](double val1, double val2) { return std::abs(val1); };
-        return TensorMeta::broadcast(meta, other, op);
+        return transform(meta, [](double value) { return std::abs(value); });
     }
 
     /**
@@ -552,16 +614,14 @@ class TensorMeta {
      * @throws std::runtime_error if the tensor is not a scalar.
      */
     operator double() const {
-        if (ndim() == 1 && tensorSize[0] == 1) {
+        if (numel == 1 && (ndim() == 0 || (ndim() == 1 && tensorSize[0] == 1))) {
             return rawData[0];
         } else {
             throw std::runtime_error("Higher Dimensional data can't be converted to Scalar-type");
         }
     }
 
-#pragma endregion
-
-#pragma region MatMul
+    // Matrix multiplication
     /**
      * @brief Validates if two tensors can be multiplied using matrix multiplication.
      * @param dat1 The first tensor.
@@ -569,47 +629,11 @@ class TensorMeta {
      * @return True if matrix multiplication is valid, false otherwise.
      */
     static bool validateMatmul(const TensorMeta& dat1, const TensorMeta& dat2) {
-        std::vector<int> v1, v2;
-        int dim1 = dat1.ndim(), dim2 = dat2.ndim();
-        v1 = dat1.tensorSize;
-        v2 = dat2.tensorSize;
-
-        if (dim1 == 1 && dim2 == 1) {
-            return v1[0] == v2[0];
-        } else if (dim1 == 1 && dim2 == 2) {
-            // (K, ) x (K, N)
-            return v1[0] == v2[0];
-        } else if (dim1 == 2 && dim2 == 1) {
-            // (M, K) x (K, )
-            return v1[1] == v2[0];
-        } else if (dim1 == 2 && dim2 == 2) {
-            // (M, K) x (K, N)
-            return v1[1] == v2[0];
-        } else if (dim1 == 1 && dim2 > 2) {
-            // Batched MatMul
-            // (K, ) x (A, B, ..., K, N)
-            return v1[0] == v2[dim2 - 2];
-        } else if (dim1 > 2 && dim2 == 1) {
-            // Batched MatMul
-            // (A, B, ..., M, K) x (K, )
-            return v1[dim1 - 1] == v2[0];
-        } else {
-            if (v1[dim1 - 1] != v2[dim2 - 2])
-                return false;
-            std::vector<int> v1Part(v1.begin(), v1.end() - 2), v2Part(v2.begin(), v2.end() - 2);
-            try {
-                if (!v1Part.size())
-                    v1Part = {1};
-                if (!v2Part.size())
-                    v2Part = {1};
-                // If broadcastable
-                std::vector<int> bcSize = fetchBroadcastedSize(v1Part, v2Part);
-                return true;
-            } catch (const std::exception& e) {
-                // If not broadcastable
-                std::cerr << e.what() << std::endl;
-                return false;
-            }
+        try {
+            fetchMatmulSize(dat1, dat2);
+            return true;
+        } catch (const std::logic_error&) {
+            return false;
         }
     }
 
@@ -618,36 +642,19 @@ class TensorMeta {
      * @param dat1 First tensor metadata.
      * @param dat2 Second tensor metadata.
      * @return The shape of the resulting matrix after matmul.
-     * @throws std::runtime_error If shapes are incompatible for matrix multiplication.
+     * @throws std::logic_error If shapes are incompatible for matrix multiplication.
      */
     static std::vector<int> fetchMatmulSize(const TensorMeta& dat1, const TensorMeta& dat2) {
-        bool execFlag = validateMatmul(dat1, dat2);
-        if (!execFlag) {
-            throw std::runtime_error("Shape mismatch for MatMul\n");
+        const auto left = matrixShape(dat1, true);
+        const auto right = matrixShape(dat2, false);
+        if (left.size() < 2 || right.size() < 2 || left.back() != right[right.size() - 2]) {
+            throw std::invalid_argument("Tensor shapes are incompatible for matmul");
         }
-        std::vector<int> sz1(dat1.tensorSize), sz2(dat2.tensorSize);
-        int M = sz1[sz1.size() - 2], K = sz1[sz1.size() - 1], N = sz2[sz2.size() - 1];
-
-        // If both Meta Storage are 2d Matrix
-        if (sz1.size() == 2 && sz2.size() == 2) {
-            return {M, N};
-        }
-
-        // Partition extra dim to fetch broadcasted size of batches
-        std::vector<int> v1Part(sz1.begin(), sz1.end() - 2), v2Part(sz2.begin(), sz2.end() - 2);
-        if (!v1Part.size())
-            v1Part = {1};
-        if (!v2Part.size())
-            v2Part = {1};
-        std::vector<int> matmulSize = fetchBroadcastedSize(v1Part, v2Part);
-
-        // Add M, N dimension where
-        // dat1 -> ..., M, K
-        // dat2 -> ..., K, N
-        matmulSize.push_back(M);
-        matmulSize.push_back(N);
-
-        return matmulSize;
+        auto result = matmulBatchShape(left, right);
+        if (dat1.ndim() != 1) result.push_back(left[left.size() - 2]);
+        if (dat2.ndim() != 1) result.push_back(right.back());
+        if (result.empty()) result.push_back(1);
+        return result;
     }
 
     /**
@@ -661,17 +668,21 @@ class TensorMeta {
      * @param M Number of rows in A and output matrix.
      * @param K Number of columns in A and rows in B.
      * @param N Number of columns in B and output matrix.
+     * @param transposeA Whether to read A as transposed.
+     * @param transposeB Whether to read B as transposed.
      */
     static void matmulAtomic(const std::vector<double>& A, const std::vector<double>& B, std::vector<double>& out,
-                             int offSetA, int offSetB, int offSetOut, int M, int K, int N) {
-        // A ->   M x K
-        // B ->   K x N
-        // out -> M x N
-        assert(A.size() >= offSetA + M * K && "A vector is too small!");
-        assert(B.size() >= offSetB + K * N && "B vector is too small!");
-        assert(out.size() >= offSetOut + M * N && "Output vector is too small!");
-        cblas_dgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, M, N, K, 1.0, &A[offSetA], K, &B[offSetB], N, 0.0,
-                    &out[offSetOut], N);
+                             int offSetA, int offSetB, int offSetOut, int M, int K, int N,
+                             bool transposeA = false, bool transposeB = false) {
+        assert(A.size() >= static_cast<std::size_t>(offSetA + M * K) && "A vector is too small!");
+        assert(B.size() >= static_cast<std::size_t>(offSetB + K * N) && "B vector is too small!");
+        assert(out.size() >= static_cast<std::size_t>(offSetOut + M * N) && "Output vector is too small!");
+        if (M == 0 || N == 0 || K == 0) return;
+
+        cblas_dgemm(CblasRowMajor, transposeA ? CblasTrans : CblasNoTrans,
+                    transposeB ? CblasTrans : CblasNoTrans, M, N, K, 1.0,
+                    A.data() + offSetA, transposeA ? M : K,
+                    B.data() + offSetB, transposeB ? K : N, 0.0, out.data() + offSetOut, N);
     }
 
     /**
@@ -684,9 +695,9 @@ class TensorMeta {
     static int getMatmulBatchIndex(const std::vector<int>& shape, const std::vector<int>& stride,
                                    const std::vector<int>& indices) {
         int offSet = 0;
-        int dimShift = indices.size() - shape.size() + 2;
-        // for(int idx=0;idx<shape.size()-2;++idx)
-        for (int idx = 0; idx < shape.size() - 2; ++idx) {
+        const int batchRank = static_cast<int>(shape.size()) - 2;
+        const int dimShift = static_cast<int>(indices.size()) - batchRank;
+        for (int idx = 0; idx < batchRank; ++idx) {
             offSet += (shape[idx] == 1) ? 0 : indices[idx + dimShift] * stride[idx];
         }
         return offSet;
@@ -699,137 +710,116 @@ class TensorMeta {
      * @return The metadata of the resulting tensor after batched matrix multiplication.
      */
     static TensorMeta matmulBroadcast(const TensorMeta& dat1, const TensorMeta& dat2) {
-        std::vector<int> outShape = fetchMatmulSize(dat1, dat2);
-        TensorMeta out(outShape);
+        return matmulMatrices(dat1, dat1.tensorSize, dat2, dat2.tensorSize);
+    }
 
-        int batchSize = 1;
-        for (int dimIdx = 0; dimIdx < out.ndim() - 2; ++dimIdx) {
-            batchSize *= out.tensorSize[dimIdx];
+    static TensorMeta matmul(const TensorMeta& dat1, const TensorMeta& dat2) {
+        const bool leftVector = dat1.ndim() == 1;
+        const bool rightVector = dat2.ndim() == 1;
+        if (!leftVector && !rightVector) {
+            return matmulBroadcast(dat1, dat2);
         }
 
-        int M = outShape[outShape.size() - 2];
-        int N = outShape[outShape.size() - 1];
-        int K = dat1.tensorSize.back();
-
-        std::vector<int> stride1 = fetchStride(dat1);
-        std::vector<int> stride2 = fetchStride(dat2);
-        std::vector<int> strideOut = fetchStride(out);
-
-        std::vector<int> indices(outShape.size() - 2, 0);
-
-        for (int batchIdx = 0; batchIdx < batchSize; ++batchIdx) {
-            int offSet1 = getMatmulBatchIndex(dat1.tensorSize, stride1, indices);
-            int offSet2 = getMatmulBatchIndex(dat2.tensorSize, stride2, indices);
-            int offSetOut = batchIdx * (M * N);
-
-            matmulAtomic(dat1.rawData, dat2.rawData, out.rawData, offSet1, offSet2, offSetOut, M, K, N);
-
-            // Update indices for broadcasting
-            for (int dim = indices.size() - 1; dim >= 0; --dim) {
-                indices[dim]++;
-                if (indices[dim] < outShape[dim]) {
-                    break;
-                }
-                indices[dim] = 0;
-            }
-        }
-
+        TensorMeta out = matmulMatrices(dat1, matrixShape(dat1, true), dat2, matrixShape(dat2, false));
+        if (rightVector) out.tensorSize.pop_back();
+        if (leftVector) out.tensorSize.erase(out.tensorSize.end() - (rightVector ? 1 : 2));
+        if (out.tensorSize.empty()) out.tensorSize.push_back(1);
         return out;
     }
 
-    /**
-     * @brief Computes the matrix multiplication of two tensors with broadcasting support.
-     * @param dat1 First tensor metadata.
-     * @param dat2 Second tensor metadata.
-     * @return The resulting tensor metadata after matrix multiplication.
-     * @throws std::runtime_error If matrix dimensions are inconsistent.
-     */
-    static TensorMeta matmul(const TensorMeta& dat1, const TensorMeta& dat2) {
-        bool matmulFlag = validateMatmul(dat1, dat2);
-
-        if (!matmulFlag)
-            throw std::runtime_error("Inconsistent data dimension, unable to perform matmul!");
-
-        int dim1 = dat1.ndim(), dim2 = dat2.ndim();
-
-        if (dim1 == 1 && dim2 == 1) {
-            // Performing Dot Product
-
-            // A -> (M, ) , B -> (M, )
-            // A -> (1, 1, M), B -> (1, M, 1)
-            TensorMeta dat1Brodcasted = dat1.unsqueeze().unsqueeze();
-            TensorMeta dat2Broadcasted = dat2.unsqueeze(1).unsqueeze();
-
-            // Perform MatMul
-            // Out -> (1, 1, 1)
-            TensorMeta out = matmulBroadcast(dat1Brodcasted, dat2Broadcasted);
-
-            // Out -> (1,)
-            out = out.squeeze(2).squeeze();
-            return out;
-        } else if (dim1 == 2 && dim2 == 2) {
-            // Expanding last dimension to perform batched matmul
-            // A -> (M, K), B -> (K, N)
-            // A -> (1, M, K), B -> (1, K, N)
-            // Out -> (1, M, N)
-            TensorMeta out = matmul(dat1.unsqueeze(), dat2.unsqueeze());
-
-            // Out -> (M, N)
-            return out.squeeze();
-        } else if (dim1 == 1 && dim2 == 2) {
-            // A -> (M, ) , B -> (M, K)
-            // A -> (1, M), B -> (M, K)(unchanged)
-            // Out -> (1, K)
-            TensorMeta out = matmul(dat1.unsqueeze(), dat2);
-
-            // Out -> (K,)
-            return out.squeeze();
-        } else if (dim1 == 2 && dim2 == 1) {
-            // A -> (M, K) , B -> (K, )
-            // A -> (M, K)(unchanged), B -> (K, 1)
-            // Out -> (M, 1)
-            TensorMeta out = matmul(dat1, dat2.unsqueeze(1));
-
-            // Out -> (M,)
-            return out.squeeze(1);
-        } else {
-            if (dim1 == 1) {
-                // A -> (M, ) , B -> (..., M, K)
-                // A -> (1, 1, M)
-                TensorMeta dat1Brodcasted = dat1.unsqueeze().unsqueeze();
-                // Out -> (..., 1, K)
-                TensorMeta out = matmulBroadcast(dat1Brodcasted, dat2);
-                // Out -> (..., K)
-                return out.squeeze(out.ndim() - 2);
-            } else if (dim1 == 2) {
-                // A -> (M, K), B -> (..., K, N)
-                // A -> (1, M, K)
-                TensorMeta dat1Brodcasted = dat1.unsqueeze();
-                // Out -> (..., M, N)
-                return matmulBroadcast(dat1Brodcasted, dat2);
-            } else if (dim2 == 1) {
-                // A -> (..., M, K), B -> (K, )
-                // B -> (1, K, 1)
-                TensorMeta dat2Brodcasted = dat2.unsqueeze(1).unsqueeze();
-                // Out -> (..., M, 1)
-                TensorMeta out = matmulBroadcast(dat1, dat2Brodcasted);
-                // Out -> (..., M)
-                return out.squeeze(out.ndim() - 1);
-            } else if (dim2 == 2) {
-                // A -> (..., M, K), B -> (K, N)
-                // B -> (1, K, N)
-                TensorMeta dat2Brodcasted = dat2.unsqueeze();
-                // Out -> (..., M, N)
-                return matmulBroadcast(dat1, dat2Brodcasted);
-            } else {
-                return matmulBroadcast(dat1, dat2);
+    static TensorMeta matmulGradient(const TensorMeta& left, const TensorMeta& right,
+                                    const TensorMeta& incoming, bool forLeft) {
+        const bool leftVector = left.ndim() == 1;
+        const bool rightVector = right.ndim() == 1;
+        if (!leftVector && !rightVector) {
+            if (forLeft) {
+                return matmulMatrices(incoming, incoming.tensorSize, right, right.tensorSize, false, true);
             }
+            return matmulMatrices(left, left.tensorSize, incoming, incoming.tensorSize, true, false);
         }
+
+        // Restore the matrix axes omitted by vector matmul, without copying any data.
+        auto incomingShape = incoming.tensorSize;
+        if (leftVector && rightVector) {
+            incomingShape = {1, 1};
+        } else if (leftVector) {
+            incomingShape.insert(incomingShape.end() - 1, 1);
+        } else {
+            incomingShape.push_back(1);
+        }
+
+        if (forLeft) {
+            auto grad = matmulMatrices(incoming, incomingShape, right, matrixShape(right, false), false, true);
+            if (leftVector) grad.tensorSize.erase(grad.tensorSize.end() - 2);
+            return grad;
+        }
+        auto grad = matmulMatrices(left, matrixShape(left, true), incoming, incomingShape, true, false);
+        if (rightVector) grad.tensorSize.pop_back();
+        return grad;
     }
 
-#pragma endregion MatMul
+   private:
+    static std::vector<int> matmulBatchShape(const std::vector<int>& left, const std::vector<int>& right) {
+        return fetchBroadcastedSize(std::vector<int>(left.begin(), left.end() - 2),
+                                    std::vector<int>(right.begin(), right.end() - 2));
+    }
 
-#pragma region Reduce
+    static std::vector<int> matrixShape(const TensorMeta& meta, bool leftOperand) {
+        if (meta.ndim() != 1) return meta.tensorSize;
+        if (leftOperand) return {1, meta.tensorSize[0]};
+        return {meta.tensorSize[0], 1};
+    }
+
+    static TensorMeta matmulMatrices(const TensorMeta& left, const std::vector<int>& leftShape,
+                                    const TensorMeta& right, const std::vector<int>& rightShape,
+                                    bool transposeLeft = false, bool transposeRight = false) {
+        if (leftShape.size() < 2 || rightShape.size() < 2) {
+            throw std::invalid_argument("Matrix multiplication requires at least two matrix axes");
+        }
+
+        const int leftRows = leftShape[leftShape.size() - 2];
+        const int leftCols = leftShape.back();
+        const int rightRows = rightShape[rightShape.size() - 2];
+        const int rightCols = rightShape.back();
+        const int M = transposeLeft ? leftCols : leftRows;
+        const int K = transposeLeft ? leftRows : leftCols;
+        const int N = transposeRight ? rightRows : rightCols;
+        if (K != (transposeRight ? rightCols : rightRows)) {
+            throw std::runtime_error("Inconsistent data dimension, unable to perform matmul");
+        }
+
+        if (leftShape.size() == 2 && rightShape.size() == 2) {
+            TensorMeta out(std::vector<int>{M, N});
+            matmulAtomic(left.rawData, right.rawData, out.rawData, 0, 0, 0, M, K, N,
+                         transposeLeft, transposeRight);
+            return out;
+        }
+
+        const auto batchShape = matmulBatchShape(leftShape, rightShape);
+        const int batches = checkedNumel(batchShape);
+        auto outShape = batchShape;
+        outShape.push_back(M);
+        outShape.push_back(N);
+        TensorMeta out(std::move(outShape));
+        const auto leftStrides = fetchStride(leftShape);
+        const auto rightStrides = fetchStride(rightShape);
+        std::vector<int> indices(batchShape.size(), 0);
+        for (int batch = 0; batch < batches; ++batch) {
+            const int leftOffset = getMatmulBatchIndex(leftShape, leftStrides, indices);
+            const int rightOffset = getMatmulBatchIndex(rightShape, rightStrides, indices);
+            matmulAtomic(left.rawData, right.rawData, out.rawData, leftOffset, rightOffset, batch * M * N, M, K, N,
+                         transposeLeft, transposeRight);
+            for (int dim = static_cast<int>(indices.size()) - 1; dim >= 0; --dim) {
+                if (++indices[dim] < batchShape[dim]) break;
+                indices[dim] = 0;
+            }
+        }
+        return out;
+    }
+
+   public:
+
+// Reduce
     /**
      * @brief Computes the output shape after squeezing a tensor along given axes.
      * @param origShape Original shape of the tensor.
@@ -847,7 +837,7 @@ class TensorMeta {
         std::set<int>::reverse_iterator it;
         for (it = axes.rbegin(); it != axes.rend(); ++it) {
             int dim = *it;
-            if (dim < origShape.size() && dim >= 0) {
+            if (dim >= 0 && dim < static_cast<int>(origShape.size())) {
                 if (keepdims) {
                     finShape[dim] = 1;
                 } else {
@@ -931,6 +921,7 @@ class TensorMeta {
      */
     static std::tuple<int, int, int, std::vector<int>> fetchReduceAxInfo(const TensorMeta& meta, int axis,
                                                                          bool keepDims = false) {
+        axis = normalizeAxis(axis, meta.ndim());
         std::vector<int> outShape = fetchSqueezedShape(meta.tensorSize, {axis}, keepDims);
         int jump = 1;
         int numBatches = 1;
@@ -958,16 +949,20 @@ class TensorMeta {
      * @param initVal The initial value for the reduction operation.
      * @return A new TensorMeta object representing the reduced tensor.
      */
-    static TensorMeta reduce(const TensorMeta& meta, std::vector<int> axis, std::function<double(double, double)> op,
+    template <typename Op>
+    static TensorMeta reduce(const TensorMeta& meta, std::vector<int> axis, Op op,
                              bool keepDims = false, double initVal = 0) {
         // If no axis specified then perform on the whole data
         if (axis.size() == 0) {
             axis = arange(0, meta.ndim());
         }
-        TensorMeta out = meta;
-        sort(axis.rbegin(), axis.rend());
-        for (auto dim : axis) {
-            out = reduceSingle(out, dim, op, keepDims, initVal);
+        if (axis.empty()) {
+            return meta;
+        }
+        axis = sortedAxes(std::move(axis), meta.ndim());
+        TensorMeta out = reduceSingle(meta, axis.front(), op, keepDims, initVal);
+        for (auto it = axis.begin() + 1; it != axis.end(); ++it) {
+            out = reduceSingle(out, *it, op, keepDims, initVal);
         }
         return out;
     }
@@ -985,11 +980,12 @@ class TensorMeta {
      * @param initVal The initial value for the reduction operation.
      * @return A new TensorMeta object representing the reduced tensor.
      */
-    static TensorMeta reduceSingle(const TensorMeta& meta, int ax, std::function<double(double, double)> op,
+    template <typename Op>
+    static TensorMeta reduceSingle(const TensorMeta& meta, int ax, Op op,
                                    bool keepDims = false, double initVal = 0) {
         auto [jump, numBatches, incrementBatchIdx, outShape] = fetchReduceAxInfo(meta, ax, keepDims);
-        TensorMeta out(outShape);
-        out.updateAll(initVal);
+        TensorMeta out(std::move(outShape));
+        if (initVal != 0.0) out.updateAll(initVal);
 
         for (int idx = 0; idx < meta.numel; ++idx) {
             int outIdx = ((idx / incrementBatchIdx) * jump) + (idx % jump);
@@ -1000,77 +996,88 @@ class TensorMeta {
     }
 
     static TensorMeta sum(const TensorMeta& meta, std::vector<int> dims = {}, bool keepDims = false) {
-        std::function<double(double, double)> op = [](double a, double b) { return a + b; };
+        auto op = [](double a, double b) { return a + b; };
         return reduce(meta, dims, op, keepDims);
     }
 
     static TensorMeta max(const TensorMeta& meta, std::vector<int> dims = {}, bool keepDims = false) {
-        std::function<double(double, double)> op = [](double a, double b) { return std::max(a, b); };
-        return reduce(meta, dims, op, keepDims);
+        auto op = [](double a, double b) { return std::max(a, b); };
+        return reduce(meta, dims, op, keepDims, -DOUBLE_MAX);
     }
 
     static TensorMeta min(const TensorMeta& meta, std::vector<int> dims = {}, bool keepDims = false) {
-        std::function<double(double, double)> op = [](double a, double b) { return std::min(a, b); };
+        auto op = [](double a, double b) { return std::min(a, b); };
         return reduce(meta, dims, op, keepDims, DOUBLE_MAX);
     }
 
     static TensorMeta mean(const TensorMeta& meta, std::vector<int> dims = {}, bool keepDims = false) {
         TensorMeta out = TensorMeta::sum(meta, dims, keepDims);
-        int divisor = 1;
-        for (auto ax : dims) {
-            divisor *= meta.tensorSize[ax];
+        int divisor = meta.numel;
+        if (!dims.empty()) {
+            divisor = 1;
+            for (const int axis : dims) {
+                divisor *= meta.tensorSize[normalizeAxis(axis, meta.ndim())];
+            }
         }
-        return out / double(divisor);
+        return out / static_cast<double>(divisor);
     }
 
     TensorMeta sum(std::vector<int> dims = {}, bool keepDims = false) { return sum(*this, dims, keepDims); }
+    TensorMeta sum(std::initializer_list<int> dims, bool keepDims = false) { return sum(*this, dims, keepDims); }
     TensorMeta min(std::vector<int> dims = {}, bool keepDims = false) { return min(*this, dims, keepDims); }
+    TensorMeta min(std::initializer_list<int> dims, bool keepDims = false) { return min(*this, dims, keepDims); }
     TensorMeta max(std::vector<int> dims = {}, bool keepDims = false) { return max(*this, dims, keepDims); }
+    TensorMeta max(std::initializer_list<int> dims, bool keepDims = false) { return max(*this, dims, keepDims); }
     TensorMeta mean(std::vector<int> dims = {}, bool keepDims = false) { return mean(*this, dims, keepDims); }
+    TensorMeta mean(std::initializer_list<int> dims, bool keepDims = false) { return mean(*this, dims, keepDims); }
 
-#pragma endregion
-
-#pragma region Wrangler
+    // Shape transformations
     /**
      * @brief Rearranges the dimensions of the tensor according to a given permutation.
      * @param perm The permutation order.
      * @return The permuted tensor metadata.
-     * @throws std::runtime_error If permutation size does not match tensor dimensions.
+     * @throws std::logic_error If the axes do not form a permutation of the tensor dimensions.
      */
     TensorMeta permute(std::vector<int> perm) const {
-        int n = ndim();
-        assert(perm.size() == n && "Permutation Size Should Match with Original TensorMeta Size!");
-        std::vector<int> indices(n, 0);
-        std::vector<int> newShape(n, 0);
-        std::vector<double> rawDataCopy(numel, -1);
-        for (int dim = 0; dim < newShape.size(); dim++) {
-            newShape[dim] = tensorSize[perm[dim]];
+        const int n = ndim();
+        if (perm.size() != tensorSize.size()) {
+            throw std::invalid_argument("Permutation rank must match the tensor rank");
         }
 
-        std::vector<int> stride = fetchStride(tensorSize);
-        std::vector<int> newStride = fetchStride(newShape);
-
-        for (int ix = 0; ix < numel; ++ix) {
-            std::vector<int> newIndices(n, -1);
-
-            // Fetch new multi indices
-            for (int dim = 0; dim < newShape.size(); dim++) {
-                newIndices[dim] = indices[perm[dim]];
+        std::vector<int> newShape(n);
+        std::vector<int> destinationStride(n, -1);
+        for (int dim = 0; dim < n; ++dim) {
+            const int sourceAxis = normalizeAxis(perm[dim], n);
+            if (destinationStride[sourceAxis] != -1) {
+                throw std::invalid_argument("Permutation axes must be distinct");
             }
-            // Prepare flattened index and assign to new memory chunk
-            int newIndex = getIndex(newIndices, newShape, newStride);
-            rawDataCopy[newIndex] = rawData[ix];
+            perm[dim] = sourceAxis;
+            destinationStride[sourceAxis] = 0;
+            newShape[dim] = tensorSize[sourceAxis];
+        }
+        if (n == 0) return *this;
 
-            for (int dim = n - 1; dim >= 0; dim--) {
-                indices[dim]++;
-                if (indices[dim] < tensorSize[dim]) {
+        const auto newStride = fetchStride(newShape);
+        for (int dim = 0; dim < n; ++dim) {
+            destinationStride[perm[dim]] = newStride[dim];
+        }
+
+        std::vector<int> indices(n, 0);
+        std::vector<double> rawDataCopy(numel);
+        int destination = 0;
+        for (double value : rawData) {
+            rawDataCopy[destination] = value;
+            for (int dim = n - 1; dim >= 0; --dim) {
+                if (++indices[dim] < tensorSize[dim]) {
+                    destination += destinationStride[dim];
                     break;
                 }
+                destination -= (tensorSize[dim] - 1) * destinationStride[dim];
                 indices[dim] = 0;
             }
         }
 
-        return TensorMeta(rawDataCopy, newShape);
+        return TensorMeta(std::move(rawDataCopy), std::move(newShape));
     }
 
     /**
@@ -1079,30 +1086,22 @@ class TensorMeta {
      * @param dim2 Second dimension to swap (default: -2, second last dimension).
      * @return The transposed tensor metadata.
      */
-    TensorMeta transpose(int dim1 = -1, int dim2 = -2) {
-        std::vector<int> perm = arange(0, ndim());
-        // printVec(perm);
-        if (dim1 < 0)
-            dim1 = ndim() + dim1;
-        if (dim2 < 0)
-            dim2 = ndim() + dim2;
-
-        std::iter_swap(perm.begin() + dim1, perm.begin() + dim2);
-
-        return permute(perm);
+    TensorMeta transpose(int dim1 = -1, int dim2 = -2) const {
+        auto perm = arange(0, ndim());
+        std::swap(perm[normalizeAxis(dim1, ndim())], perm[normalizeAxis(dim2, ndim())]);
+        return permute(std::move(perm));
     }
 
     /**
      * @brief Returns the transposed version of the tensor by reversing all dimensions.
      * @return The transposed tensor metadata.
      */
-    TensorMeta T() {
+    TensorMeta T() const {
         std::vector<int> perm = arange(0, ndim());
         std::reverse(perm.begin(), perm.end());
 
-        return permute(perm);
+        return permute(std::move(perm));
     }
 
-#pragma endregion
 };
 }  // namespace rash

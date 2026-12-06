@@ -1,116 +1,42 @@
-# 📄 RASH
+# RASH
 
-A lightweight C++ Header only Library for Tensor Manipulations and Neural Networks!  
+RASH is a header-only C++ library for CPU tensor operations and automatic differentiation. It started as a way to learn how tensor libraries and neural network training work from the inside. Its matrix multiplication uses a CBLAS implementation such as OpenBLAS.
 
-**RASH** was born from a curiosity to deeply understand the internal workings of tensors, dynamic tensor definitions, and optimization functionalities.
-While it may not yet achieve the performance of production-grade libraries, it showcases smart and flexible design choices, enabling tensors to perform a wide range of operations with ease.
-This project lays the structural foundation of a complete tensor ecosystem, with the hope of expanding its capabilities over time — because imagination knows no limits!
+## Start here
 
----
+| I want to | Read |
+| --- | --- |
+| Compile a first program or run the ANN example | [Quickstart](docs/quickstart.md) |
+| Learn RASH by building and running examples | [Tutorials](docs/tutorials/index.md) |
+| Understand tensor storage, forward execution, and gradients | [Architecture](docs/architecture.md) |
+| Look up tensor and activation methods | [API reference](docs/api.md) |
+| Build and run the tests or contribute a change | [Development](docs/development.md) |
+| Investigate allocation counts or memory growth | [Performance and memory](docs/performance.md) |
+| Orient a contributor or coding agent | [Project context](CONTEXT.md) and [project memory](MEMORY.md) |
+| Read release changes and verification status | [Releases](docs/releases/index.md) |
 
-## 📦 Features
-
-- 🚀 Fast and lightweight
-- 📚 Well-documented API (via Doxygen)
-- 🐳 Easy integration (header-only)
-- 🔥 Supports C++17 and later
-- By the way, it currently runs on the CPU — but plans are in place to unleash its full power on GPUs soon! 😉
-
----
-
-## 🏗️ Installation / Usage
-
-### 🔧 Using Locally
-
-Clone the repository and include the header files in your project:
-
-```bash
-git clone https://github.com/sagnik1511/rash.git
-```
-
-In your C++ project, just add the `rash/` folder to your include path and include the necessary headers:
+## Your first tensor
 
 ```cpp
+#include <iostream>
 #include "rash/rash.hpp"
+
+int main() {
+    rash::Tensor x(3.0, true, "x");
+    auto loss = x.pow(2);
+    loss.backward();
+    std::cout << static_cast<double>(x.fetchGrad()) << '\n';  // 6
+}
 ```
 
-No compilation or building necessary — it's header-only!
+C++17 is the minimum and default. Use `-DCMAKE_CXX_STANDARD=20` to build in C++20 mode. Link against OpenBLAS or use the CMake target `RASH::rash`. The [quickstart](docs/quickstart.md) covers direct compiler commands and the test suite.
 
----
+## Documentation site
 
-## 🐳 Running with Docker
+The [documentation index](docs/index.md) maps the guides to common tasks. Preview the Zensical site locally with the [documentation build commands](docs/development.md#build-the-documentation).
 
-No local setup needed!  
-Use the provided `Dockerfile` to build and run a sample project inside a container:
+## Contributing
 
-```bash
-# Build the Docker image
-docker build -t rash .
+Issues and pull requests are welcome. For major changes, open an issue first to discuss the approach. See the [development guide](docs/development.md) for the current verification workflow.
 
-# Run the container
-docker run --rm rash
-```
-
-(You can modify the `Dockerfile` to mount your project or adjust configurations.)
-
----
-
-## 📚 Documentation
-
-The full project documentation is generated with [Doxygen](https://www.doxygen.nl/).
-
-You can view it [**here**](https://sagnik1511.github.io/rash/) (hosted via GitHub Pages).
-
-To generate it manually:
-
-```bash
-doxygen Doxyfile
-```
-
-The output will be in the `docs/html/` folder.
-
----
-
-## 📂 Project Structure
-
-```text
-.
-├── Dockerfile
-├── Doxyfile
-├── README.md
-├── rash/
-│   └── (header files)
-├── test/
-│   └── (test files)
-└── docs/
-    └── html/ (auto-generated Doxygen documentation)
-
-```
-
----
-
-## 🛠️ Requirements
-
-- C++17 or later
-- Docker (Optional, unless you have ubuntu>22.04 OS present)
-
----
-
-## ✨ Contributing
-
-Pull requests are welcome! For major changes, please open an issue first to discuss what you would like to change.
-
-Make sure to update tests and documentation as appropriate.
-
----
-
-## 📄 License
-
-Licensed under the [MIT License](LICENSE).
-
----
-
-## 🤛‍♂️ Acknowledgements
-
-- Inspired by the best Tensor Lib present - [PyTorch](https://github.com/pytorch/pytorch)
-- Documentation powered by Doxygen
+RASH is [MIT licensed](LICENSE) and was inspired by PyTorch.

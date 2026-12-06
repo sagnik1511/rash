@@ -1,0 +1,86 @@
+[project]
+site_name = "RASH"
+site_description = "CPU tensors, matrix multiplication, and reverse-mode autodiff in C++."
+site_url = "https://sagnik1511.github.io/rash/"
+repo_url = "https://github.com/sagnik1511/rash"
+repo_name = "sagnik1511/rash"
+edit_uri = "edit/main/docs/"
+docs_dir = "docs"
+site_dir = "build/site"
+
+[[project.nav]]
+Home = "index.md"
+
+[[project.nav]]
+Quickstart = "quickstart.md"
+
+[[project.nav]]
+Tutorials = [
+    "tutorials/index.md",
+    { "Tensors and shapes" = "tutorials/01-tensors.md" },
+    { "Following gradients" = "tutorials/02-autograd.md" },
+    { "Activations and probabilities" = "tutorials/03-activations.md" },
+    { "Train a linear model" = "tutorials/04-training.md" },
+]
+
+[[project.nav]]
+Architecture = "architecture.md"
+
+[[project.nav]]
+"API reference" = "api.md"
+
+[[project.nav]]
+"Performance and memory" = "performance.md"
+
+[[project.nav]]
+Development = "development.md"
+
+[[project.nav]]
+Releases = [
+    "releases/index.md",
+    { "0.0.0.0" = "releases/0.0.0.0.md" },
+    { "0.0.0.1" = "releases/0.0.0.1.md" },
+    { "0.0.0.2" = "releases/0.0.0.2.md" },
+    { "0.0.0.3" = "releases/0.0.0.3.md" },
+    { "0.0.0.4" = "releases/0.0.0.4.md" },
+    { "0.0.0.5" = "releases/0.0.0.5.md" },
+    { "0.0.0.6" = "releases/0.0.0.6.md" },
+    { "0.0.0.7" = "releases/0.0.0.7.md" },
+    { "0.0.0.8" = "releases/0.0.0.8.md" },
+    { "0.0.0.9" = "releases/0.0.0.9.md" },
+    { "0.0.0.10" = "releases/0.0.0.10.md" },
+    { "0.0.0.11" = "releases/0.0.0.11.md" },
+]
+
+[project.theme]
+features = [
+    "navigation.top",
+    "navigation.footer",
+    "content.code.copy",
+    "content.action.edit",
+]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+primary = "indigo"
+accent = "teal"
+
+[project.theme.palette.toggle]
+icon = "material/weather-night"
+name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+primary = "indigo"
+accent = "teal"
+
+[project.theme.palette.toggle]
+icon = "material/weather-sunny"
+name = "Switch to light mode"
+
+[project.markdown_extensions.toc]
+permalink = true
+
+[project.markdown_extensions."pymdownx.superfences"]

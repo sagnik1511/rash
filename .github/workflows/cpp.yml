@@ -1,0 +1,61 @@
+name: C++ build and tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: ${{ matrix.os }} · ${{ matrix.compiler }} · C++${{ matrix.standard }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, compiler: g++, standard: 20}
+          - {os: ubuntu-24.04, compiler: clang++, standard: 20}
+          - {os: ubuntu-24.04, compiler: g++, standard: 17}
+          - {os: macos-15, compiler: clang++, standard: 20}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install OpenBLAS on Ubuntu
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libopenblas-dev pkg-config gnuplot-nox
+
+      - name: Install OpenBLAS on macOS
+        if: runner.os == 'macOS'
+        run: |
+          brew list --versions openblas >/dev/null || brew install openblas
+          echo "PKG_CONFIG_PATH=$(brew --prefix openblas)/lib/pkgconfig" >> "$GITHUB_ENV"
+
+      - name: Configure
+        env:
+          CXX: ${{ matrix.compiler }}
+        run: cmake -S . -B build/ci -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=${{ matrix.standard }}
+
+      - name: Build
+        run: cmake --build build/ci --parallel
+
+      - name: Test
+        run: ctest --test-dir build/ci --output-on-failure
+
+  docker:
+    name: Ubuntu Docker · C++${{ matrix.standard }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        standard: [17, 20]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the test image
+        run: docker build --build-arg RASH_CXX_STANDARD=${{ matrix.standard }} -t rash-test .
+      - name: Run the tests in the container
+        run: docker run --rm rash-test

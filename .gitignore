@@ -42,11 +42,7 @@ Makefile
 *.tar
 *.gz
 
-# Ignore everything in rash/ except headers (optional)
-# (only needed if rash/ has temp files someday)
-rash/*
-!rash/*.hpp
-
-# Ignore everything in test/ except .cpp files (optional)
-test/*
-!test/*.cpp
+# Outputs from the plotting demos
+/data.dat
+/plot.gnu
+/plot.png

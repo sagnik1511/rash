@@ -1,0 +1,21 @@
+digraph runtime {
+  graph [bgcolor="#f6f8fc", pad="0.23", nodesep="0.34", ranksep="0.47", fontname="Helvetica",
+         label="Tensor ownership and execution", labelloc=t, fontsize=19, fontcolor="#17243d"];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=12,
+        margin="0.16,0.11", color="#334b71", penwidth=1.2, fillcolor="#ffffff", fontcolor="#17243d"];
+  edge [fontname="Helvetica", fontsize=10, color="#4b6388", fontcolor="#34476a", arrowsize=0.72];
+
+  tensor [label="Tensor handle\nCopies share the implementation", fillcolor="#dceaff"];
+  impl [label="TensorImpl\nValue, optional gradient, and backward callback", fillcolor="#e9f0fc"];
+  parent [label="Operand implementations\nKept alive for a recorded backward pass", fillcolor="#fff1dd"];
+  meta [label="TensorMeta\nShape + contiguous row-major doubles", fillcolor="#ddf2ec"];
+  loops [label="C++ kernels\nElementwise, reductions, layout"];
+  blas [label="CBLAS GEMM\n2D or one call per batch"];
+
+  tensor -> impl [label="shared ownership"];
+  impl -> parent [label="graph owns operands"];
+  impl -> meta [label="owns value storage"];
+  meta -> loops [label="dispatch"];
+  meta -> blas [label="matmul"];
+  {rank=same; loops; blas;}
+}

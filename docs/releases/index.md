@@ -1,0 +1,26 @@
+# Releases
+
+[Documentation](../index.md) · [Release verification](../development.md#release-verification)
+
+RASH uses four-part release identifiers. The historical records start at `0.0.0.0` and cover the source snapshots on `main` in order. A merge record includes the branch commits it brought into `main`. Generated GitHub Pages commits are linked under their corresponding source records.
+
+Historical versions were assigned from Git history. Their status refers to the source commit. Runtime verification is recorded where there is evidence. Git tags and publishing status are tracked separately.
+
+| Version | Status | Date | Source snapshot | Scope |
+| --- | --- | --- | --- | --- |
+| [0.0.0.0](0.0.0.0.md) | Committed | 2025-01-27 | [`c0844af`](https://github.com/sagnik1511/rash/commit/c0844af13b14c0b38942c80b161086239bb83a9b) | Standalone scalar tensor prototype |
+| [0.0.0.1](0.0.0.1.md) | Committed | 2025-02-01 | [`f692922`](https://github.com/sagnik1511/rash/commit/f6929222c09904610447bbe50230cf981df9ca6e) | Header-based scalar arithmetic |
+| [0.0.0.2](0.0.0.2.md) | Committed | 2025-02-01 | [`f3c50ba`](https://github.com/sagnik1511/rash/commit/f3c50baabce7fea2e64cc2149b7b70f5875b9c5c) | Switch to the header implementation |
+| [0.0.0.3](0.0.0.3.md) | Committed | 2025-02-01 | [`b3960aa`](https://github.com/sagnik1511/rash/commit/b3960aafad1c6e343081b2738806c39a47b9c6ba) | Scalar optimization example |
+| [0.0.0.4](0.0.0.4.md) | Committed | 2025-03-02 | [`1065a61`](https://github.com/sagnik1511/rash/commit/1065a61449e0d000843454ef7b64a75d4037d64e) | N-dimensional tensors and matrix multiplication |
+| [0.0.0.5](0.0.0.5.md) | Committed | 2025-03-14 | [`ad89ea1`](https://github.com/sagnik1511/rash/commit/ad89ea1c3c0cedb657464a8787c672d5f91f841b) | Shared tensor handles and reductions |
+| [0.0.0.6](0.0.0.6.md) | Committed | 2025-04-17 | [`f7936f8`](https://github.com/sagnik1511/rash/commit/f7936f8267bdfe4e175d1bbcb9358e9335aa37b0) | ReLU and the first ANN example |
+| [0.0.0.7](0.0.0.7.md) | Committed | 2025-04-17 | [`e82c1ee`](https://github.com/sagnik1511/rash/commit/e82c1eeea504ee3afcb96452b5a96030c3fabcab) | Doxygen and the GitHub Pages workflow |
+| [0.0.0.8](0.0.0.8.md) | Committed | 2025-04-17 | [`c51cfe0`](https://github.com/sagnik1511/rash/commit/c51cfe07269c99cdea7d669d17d54be870dce14a) | Allow generated documentation output |
+| [0.0.0.9](0.0.0.9.md) | Committed | 2025-04-17 | [`6e431ab`](https://github.com/sagnik1511/rash/commit/6e431ab185c75c28daaf336183e8676e5a6cb922) | Publish the repository root |
+| [0.0.0.10](0.0.0.10.md) | Committed | 2025-04-17 | [`5297697`](https://github.com/sagnik1511/rash/commit/52976971789cfeef8689a348cf17000366c08ce0) | Restore the documentation publish directory |
+| [0.0.0.11](0.0.0.11.md) | Pending | 2026-12-06 | Working tree based on [`5297697`](https://github.com/sagnik1511/rash/commit/52976971789cfeef8689a348cf17000366c08ce0) | C++17 baseline, C++20 support, autograd and activation updates, and Zensical docs |
+
+## Maintain the history
+
+Give each new release a unique `x.x.x.x` identifier and a matching Markdown filename. Add it to this table and the Zensical navigation, and connect the previous and next release links. Keep the entry pending until its implementation commit and date can be verified. Record the actual checks and note any deployment or tag separately.

@@ -1,0 +1,7 @@
+*
+!Dockerfile
+!CMakeLists.txt
+!rash/
+!rash/**
+!tests/
+!tests/**

@@ -1,0 +1,48 @@
+# Architecture
+
+[Documentation](index.md) · [Quickstart](quickstart.md) · [Development](development.md)
+
+## Runtime boundaries
+
+![The public tensor handle shares a TensorImpl. TensorImpl owns tensor data, a lazy gradient, and optional graph edges. TensorMeta dispatches matrix multiplication to CBLAS.](diagrams/runtime.svg)
+
+| Location | Responsibility |
+| --- | --- |
+| `rash/rash.hpp` | Public umbrella header. |
+| `rash/tensor.hpp` | Shared handles, graph recording, backward scheduling, and gradient accumulation. |
+| `rash/tensorMeta.hpp` | Owning row-major storage, shape operations, elementwise arithmetic, reductions, and CBLAS dispatch. |
+| `rash/nn/activation.hpp` | The [activation interface and functions](api.md#activations). |
+| `tests/` | Standalone examples and the tensor regression executable. |
+
+### Storage and shape
+
+`Tensor` copies share the same `TensorImpl`. For example, calling `updateData()` through one copy updates the value seen through its aliases. `TensorMeta` owns its shape and contiguous `std::vector<double>` payload. Copying it duplicates the payload. Moving it transfers the buffer. `fetchData()` and `fetchGrad()` return owning snapshots.
+
+Elementwise operations align shapes from the trailing axis. A singleton axis can expand to match its partner. For example, `{2, 1, 3} + {1, 4, 3}` produces `{2, 4, 3}`. The forward pass reuses offsets for broadcast positions. Backward sums the contributions on expanded axes back into each operand's original shape.
+
+Matrix multiplication has distinct rules for the matrix axes and the leading batch axes:
+
+| Left | Right | Output |
+| --- | --- | --- |
+| `{M, K}` | `{K, N}` | `{M, N}` |
+| `{K}` | `{K}` | `{1}` |
+| `{K}` | `{..., K, N}` | `{..., N}` |
+| `{..., M, K}` | `{K}` | `{..., M}` |
+| `{..., M, K}` | `{..., K, N}` | Broadcast batch axes followed by `{M, N}`. |
+
+Regular 2D matmul dispatches directly to row-major `cblas_dgemm`. Batched matmul computes offsets into the two input buffers and calls GEMM for each batch. In backward, the matrix products for the two input gradients pass transpose flags to BLAS. An explicit transpose or permutation still creates an owning output. At the metadata level, `transpose()` swaps two axes and `T()` reverses the axes.
+
+## Reverse-mode autograd
+
+A differentiable result holds the operands its callback may need. Graph edges point from result to operand, including constant operands when their values matter. The callback receives its result node by reference, which avoids the former cycle where the callback kept its own result alive.
+
+![Backward flow for a shared intermediate. Left and right each contribute one to the gradient of s. The callback for s runs once, with both contributions present, and its repeated x input adds two contributions to x.](diagrams/backward.svg)
+
+The diagram shows `s = x + x` and `loss = (s + a) + (s + b)` with constant `a` and `b`. Backward counts how many downstream edges are still pending for each reachable gradient-tracked node. Both branches add to the gradient of `s` before its callback runs. Its two edges to `x` are counted separately, so `x` receives a gradient of 4. The pass then releases graph edges and callbacks for the traversed nodes.
+
+### Gradient contract
+
+- `backward()` seeds every element of the root with 1. For a tensor-valued root, the resulting gradients are the derivatives of the sum of its elements.
+- Gradients accumulate across calls on fresh graphs using the same parameters. Call `zeroGrad()` before a training step when you want only that step's contribution. Before materialization, `fetchGrad()` returns a zero-filled snapshot.
+- Perform parameter updates after backward. Some derivatives read the forward input or output through a shared handle, so mutating those tensors between forward and backward can change the derivative.
+- Backward follows operations on `Tensor`. Working on a `TensorMeta` snapshot, such as calling `loss.fetchData().sum()` for logging, leaves that calculation outside the graph.

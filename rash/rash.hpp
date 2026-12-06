@@ -1,3 +1,5 @@
+#pragma once
+
 // Rash: A C++ library for fast and efficient tensor operations
 
 // NN Lib
