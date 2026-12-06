@@ -1420,7 +1420,7 @@
 <p>Add a <a href="../../tutorials/06-batching/">training tutorial</a> with partial batches and a <a href="../../performance/#dataloader-memory-profile">memory comparison</a> against eager loading.</p>
 </li>
 <li>
-<p>Add file readers for CSV, plain text, Netpbm images, and integer-PCM WAV, with an optional JPEG/PNG adapter. Images keep interleaved <code>H × W × C</code> layout. See the <a href="../../tutorials/07-dataset-files/">file-loading tutorial</a>.</p>
+<p>Add file readers for CSV, plain text, Netpbm images, and integer-PCM WAV, with an optional JPEG/PNG adapter. Both image readers return channel-first <code>C × H × W</code> pixels, and image batches use <code>N × C × H × W</code>. See the <a href="../../tutorials/07-dataset-files/">file-loading tutorial</a>.</p>
 </li>
 <li>
 <p>Add optional FFmpeg decoding for MP3 and M4A (AAC or ALAC) with the same interleaved audio layout as WAV. See the <a href="../../tutorials/07-dataset-files/#read-mp3-and-m4a">MP3 and M4A tutorial</a>.</p>
@@ -1428,11 +1428,16 @@
 <li>
 <p>Add <code>TensorDataLoader</code> to stack <code>TensorMeta</code> samples into one gradient-free tensor per batch. The new leading batch axis preserves existing sample dimensions and order.</p>
 </li>
+<li>
+<p>Add arbitrary-axis and multi-axis slicing on <code>Tensor</code> and <code>TensorMeta</code>, and differentiable <code>Tensor::permute()</code>. See the <a href="../../tutorials/01-tensors/#slice-and-reorder-axes">axis tutorial</a>.</p>
+</li>
 </ul>
 <h2 id="verification">Verification<a class="headerlink" href="#verification" title="Permanent link">&para;</a></h2>
 <p>All fifteen CTest entries passed locally on macOS with Apple Clang in C++17 mode and GCC 14 in C++20 mode. The loader and all four file-reader suites passed under AddressSanitizer and UndefinedBehaviorSanitizer. The CSV and PNG tutorial examples ran in both language modes, and the strict Zensical build passed. The optional adapter was also exercised locally with PNG and JPEG fixtures. Linux, Windows, and Docker verification remain in CI.</p>
 <p>With the FFmpeg adapter enabled, all sixteen CTest entries passed locally in C++17 and C++20. The compressed-audio suite passed AddressSanitizer and UndefinedBehaviorSanitizer, and the audio tutorial ran in both modes. The default build also passed the WAV suite. The compressed-audio CI job is configured for Ubuntu GCC C++20.</p>
 <p>After adding tensor batches, all sixteen CTest entries passed again in C++17 and C++20. The loader passed AddressSanitizer and UndefinedBehaviorSanitizer, and the audio batching lesson produced a two-clip batch and a one-clip final batch in both language modes.</p>
+<p>After the channel-first image update, all sixteen CTest entries passed again in C++17 and C++20. The optional PNG tests passed under AddressSanitizer and UndefinedBehaviorSanitizer, the updated tutorial ran in both modes, and a JPEG fixture was checked against the decoder's source pixels.</p>
+<p>After adding slicing and differentiable permutation, all sixteen CTest entries passed on macOS in C++17 and C++20. The tensor suites and 1,800 generated checks against Python slicing passed under AddressSanitizer and UndefinedBehaviorSanitizer. The layout tutorial matched its expected output in both language modes, and the strict Zensical build passed.</p>
 
 
 

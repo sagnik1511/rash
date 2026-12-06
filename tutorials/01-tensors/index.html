@@ -466,6 +466,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#slice-and-reorder-axes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Slice and reorder axes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1422,6 +1433,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#slice-and-reorder-axes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Slice and reorder axes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1493,6 +1515,29 @@ matching initialization true
 <h2 id="repeat-an-initialization">Repeat an initialization<a class="headerlink" href="#repeat-an-initialization" title="Permanent link">&para;</a></h2>
 <p><code>Tensor({2, 3}, true)</code> allocates a zero-filled, trainable tensor. <code>init("normal", engine)</code> fills those six values in place. The two engines start from the same seed, so both calls produce the same values in this program. Reusing one engine for both calls would draw successive samples from the same stream.</p>
 <p>Try <code>init("uniform")</code> for values between 0 and 1, or <code>init("skewed")</code> for a positive, right-skewed distribution. See the <a href="../../api/#initialization">initialization API</a> to choose an engine or supply your own distribution.</p>
+<h2 id="slice-and-reorder-axes">Slice and reorder axes<a class="headerlink" href="#slice-and-reorder-axes" title="Permanent link">&para;</a></h2>
+<p>This program selects every second column of a matrix and swaps the remaining axes. Backward sends a gradient of one to each selected input value.</p>
+<div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;iostream&gt;</span>
+
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/rash.hpp"</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="n">input</span><span class="p">({</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="p">,</span><span class="w"> </span><span class="mi">6</span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">},</span><span class="w"> </span><span class="nb">true</span><span class="p">,</span><span class="w"> </span><span class="s">"input"</span><span class="p">);</span>
+<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">selected</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">input</span><span class="p">.</span><span class="n">slice</span><span class="p">(</span><span class="mi">-1</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">).</span><span class="n">permute</span><span class="p">({</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">});</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">"selected"</span><span class="p">;</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">selected</span><span class="p">.</span><span class="n">fetchData</span><span class="p">().</span><span class="n">rawData</span><span class="p">)</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">' '</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">value</span><span class="p">;</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">'\n'</span><span class="p">;</span>
+
+<span class="w">    </span><span class="n">selected</span><span class="p">.</span><span class="n">backward</span><span class="p">();</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">"gradient"</span><span class="p">;</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">input</span><span class="p">.</span><span class="n">fetchGrad</span><span class="p">().</span><span class="n">rawData</span><span class="p">)</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">' '</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">value</span><span class="p">;</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">'\n'</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>selected 1 4 3 6
+gradient 1 0 1 1 0 1
+</code></pre></div>
+<p>For an <code>N × C × H × W</code> batch, <code>images.slice({{}, {}, {top, bottom}, {left, right}})</code> crops height and width together. See the <a href="../../api/#slicing-and-axis-order">full slicing API</a> for negative steps and open bounds.</p>
 <p><a href="../#build-and-run-a-lesson">Build this example</a> · <a href="../02-autograd/">Continue to autograd</a></p>
 
 

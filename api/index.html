@@ -661,6 +661,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#slicing-and-axis-order" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Slicing and axis order
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#initialization" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1488,6 +1499,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#slicing-and-axis-order" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Slicing and axis order
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#initialization" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1683,6 +1705,11 @@
 <td>Matmul supports vectors, matrices, and batches. <code>T()</code> reverses axes and creates a new value.</td>
 </tr>
 <tr>
+<td>Slice or reorder axes</td>
+<td><code>slice(axis, start, stop, step = 1)</code>, <code>slice(ranges)</code>, <code>permute(order)</code></td>
+<td>Return a new contiguous tensor and record backward when enabled. See <a href="#slicing-and-axis-order">slicing and axis order</a>.</td>
+</tr>
+<tr>
 <td>Train</td>
 <td><code>backward()</code>, <code>zeroGrad()</code>, <code>applyGradient(learningRate)</code>, <code>updateData(TensorMeta)</code></td>
 <td>Backward consumes the recorded graph and seeds each root element with one. Reset leaf gradients before the next step as needed. Update parameters after backward. Values passed to <code>updateData()</code> or <code>updateGrad()</code> must match the tensor shape. <code>applyGradient()</code> subtracts the scaled, stored gradient in place and leaves the gradient available for inspection. A tensor with no stored gradient stays unchanged.</td>
@@ -1690,6 +1717,15 @@
 </tbody>
 </table>
 <p>The <a href="../architecture/#gradient-contract">gradient contract</a> explains the all-ones seed, shared branches, and operand lifetimes. Use <code>fetchData().sum()</code> for a reporting-only reduction.</p>
+<h3 id="slicing-and-axis-order">Slicing and axis order<a class="headerlink" href="#slicing-and-axis-order" title="Permanent link">&para;</a></h3>
+<p><code>Tensor</code> and <code>TensorMeta</code> support the same slicing and permutation syntax.</p>
+<ul>
+<li><code>x.slice(axis, start, stop, step = 1)</code> selects a range on one axis. The start is included and the stop is excluded. Negative axes and indices count from the end. Bounds are clipped to the axis. A negative step walks backward, and zero throws <code>std::invalid_argument</code>. Use <code>std::nullopt</code> for either bound to extend to that edge in the direction of the step.</li>
+<li><code>x.slice({{start, stop, step}, ...})</code> selects ranges on successive axes starting with axis zero. An empty range <code>{}</code> selects the whole axis, as do omitted trailing ranges. Slicing preserves the rank and keeps axes of length one or zero.</li>
+<li><code>x.permute(order)</code> lists the original axis for each output axis. Each input axis must appear exactly once. Negative axes count from the end. For image batches, <code>x.permute({0, 2, 3, 1})</code> converts <code>N × C × H × W</code> to <code>N × H × W × C</code>.</li>
+</ul>
+<p>Both operations create owning results. For <code>Tensor</code>, slicing scatters gradients back into the selected input positions and permutation applies the inverse axis order in backward. <code>T()</code> reverses the order of all axes.</p>
+<p><a href="../tutorials/01-tensors/#slice-and-reorder-axes">Try a slice and permutation</a></p>
 <h3 id="initialization">Initialization<a class="headerlink" href="#initialization" title="Permanent link">&para;</a></h3>
 <p>Construct a tensor with a shape, then call <code>init()</code> to choose its values.</p>
 <div class="highlight"><pre><span></span><code><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="nf">weights</span><span class="p">({</span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="p">},</span><span class="w"> </span><span class="nb">true</span><span class="p">);</span>
@@ -1883,7 +1919,7 @@
 </tr>
 <tr>
 <td>Transform layout</td>
-<td><code>permute(order)</code>, <code>transpose(dim1 = -1, dim2 = -2)</code>, <code>T()</code>, <code>squeeze(dim = 0)</code>, <code>unsqueeze(dim = 0)</code></td>
+<td><code>slice(axis, start, stop, step = 1)</code>, <code>slice(ranges)</code>, <code>permute(order)</code>, <code>transpose(dim1 = -1, dim2 = -2)</code>, <code>T()</code>, <code>squeeze(dim = 0)</code>, <code>unsqueeze(dim = 0)</code></td>
 </tr>
 <tr>
 <td>Reduce for reporting</td>
@@ -1957,7 +1993,7 @@
 <p>See the <a href="../tutorials/06-batching/">batching tutorial</a> for converting samples to inputs and targets.</p>
 <h3 id="tensordataloader">TensorDataLoader<a class="headerlink" href="#tensordataloader" title="Permanent link">&para;</a></h3>
 <p>Include <code>rash/tensorDataLoader.hpp</code> or <code>rash/rash.hpp</code>. Derive from <code>rash::TensorDataLoader</code>, pass the batch size to its constructor, and implement <code>std::optional&lt;rash::TensorMeta&gt; fetch_item(int index)</code>. Return <code>std::nullopt</code> at EOF. <code>next()</code> returns <code>std::optional&lt;rash::Tensor&gt;</code> with gradient tracking disabled.</p>
-<p>The first axis is the number of samples actually read. For example, audio samples with shape <code>{frames, channels}</code> yield <code>{batch, frames, channels}</code>, and images with shape <code>{height, width, channels}</code> yield <code>{batch, height, width, channels}</code>. Sample shapes must match within a batch. Shape or read errors leave the batch position unchanged. Use <code>setBatchSize()</code> and <code>reset()</code> as with <code>DataLoader</code>.</p>
+<p>The first axis is the number of samples actually read. For example, audio samples with shape <code>{frames, channels}</code> yield <code>{batch, frames, channels}</code>, and images with shape <code>{channels, height, width}</code> yield <code>{batch, channels, height, width}</code>. Sample shapes must match within a batch. Shape or read errors leave the batch position unchanged. Use <code>setBatchSize()</code> and <code>reset()</code> as with <code>DataLoader</code>.</p>
 <p>See the <a href="../tutorials/07-dataset-files/#batch-audio-as-tensors">audio batch example</a> for converting a decoded clip into a <code>TensorMeta</code> sample.</p>
 <h2 id="file-readers">File readers<a class="headerlink" href="#file-readers" title="Permanent link">&para;</a></h2>
 <p>These file readers live in <code>rash::data</code>. Include a narrow header to use one independently, or use <code>rash/rash.hpp</code> to combine built-in readers with tensors and layers.</p>
@@ -1983,7 +2019,7 @@
 <tr>
 <td><code>rash/data/image.hpp</code></td>
 <td><code>readImage(path)</code></td>
-<td>An image from binary PGM (P5) or PPM (P6), with <code>height</code>, <code>width</code>, <code>channels</code>, and interleaved 8-bit <code>pixels</code> in <code>H × W × C</code> order. RGB channel order is used for color. Source samples up to 16 bits are scaled to 0–255.</td>
+<td>An image from binary PGM (P5) or PPM (P6), with <code>height</code>, <code>width</code>, <code>channels</code>, and 8-bit <code>pixels</code> in <code>C × H × W</code> order. Each RGB channel occupies one contiguous row-major plane. Source samples up to 16 bits are scaled to 0–255.</td>
 </tr>
 <tr>
 <td><code>rash/data/audio.hpp</code></td>
@@ -1998,7 +2034,7 @@
 </tbody>
 </table>
 <p>File readers accept <code>std::filesystem::path</code>. CSV and text return <code>std::nullopt</code> at EOF and support <code>reset()</code>. Their <code>read(int index)</code> starts at zero and scans from the current position, rewinding for an earlier index. This keeps memory independent of the number of records. Use sequential indexing for training without repeated file scans.</p>
-<p>For JPEG and PNG, include <code>rash/data/stbImage.hpp</code> and use <code>readStbImage(path, requestedChannels = 0)</code>. Supply <code>stb_image.h</code> on your include path and define <code>STB_IMAGE_IMPLEMENTATION</code> before including the adapter in exactly one source file. Channel count zero uses the decoded source channel count. Values 1–4 request grayscale, grayscale with alpha, RGB, or RGBA. The result uses the same interleaved image layout. <a href="https://github.com/nothings/stb/blob/master/stb_image.h">Upstream stb_image header</a></p>
+<p>For JPEG and PNG, include <code>rash/data/stbImage.hpp</code> and use <code>readStbImage(path, requestedChannels = 0)</code>. Supply <code>stb_image.h</code> on your include path and define <code>STB_IMAGE_IMPLEMENTATION</code> before including the adapter in exactly one source file. Channel count zero uses the decoded source channel count. Values 1–4 request grayscale, grayscale with alpha, RGB, or RGBA. The result uses the same <code>C × H × W</code> layout. <a href="https://github.com/nothings/stb/blob/master/stb_image.h">Upstream stb_image header</a></p>
 <p>The optional <code>readAudio()</code> header uses FFmpeg 5.1 or newer for MP3 and M4A. It preserves the decoded sample rate and channel order and returns interleaved doubles. Lossy decoding can leave encoder padding at the end of a clip or produce peaks outside the nominal −1 to 1 range. The output reflects the decoded samples without clipping. See the <a href="../tutorials/07-dataset-files/#read-mp3-and-m4a">audio setup</a> for linking.</p>
 <p>Each image call decodes a single image and each audio call decodes an entire clip. CSV fields and text are kept as strings. Each reader reports file or format errors with an exception. See the <a href="../tutorials/07-dataset-files/">file-loading tutorial</a> for using the readers inside <code>fetch_item</code>.</p>
 <h2 id="network-and-linear">Network and Linear<a class="headerlink" href="#network-and-linear" title="Permanent link">&para;</a></h2>

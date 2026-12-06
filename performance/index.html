@@ -1048,6 +1048,28 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#channel-first-image-reads" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Channel-first image reads
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tensor-slicing" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Tensor slicing
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2090,6 +2112,28 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#channel-first-image-reads" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Channel-first image reads
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tensor-slicing" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Tensor slicing
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2937,6 +2981,67 @@ clang++<span class="w"> </span>-std<span class="o">=</span>c++20<span class="w">
 </table>
 <p>Seven runs per path after warmup, rotating the order, with Apple Clang 21 and C++20 <code>-O3 -DNDEBUG</code> on macOS arm64. The direct loader keeps at most one sample payload alongside its growing output. It waits until the second sample before reserving and caps speculative reservation at 16 MiB. The cap only affects the initial reservation. A larger decoded batch can still require additional space.</p>
 <p>To reproduce, return 2,048 generated <code>TensorMeta</code> samples of shape <code>{128, 128, 3}</code>, every value filled with its zero-based sample index. Read 32 samples at a time, sum the first and last value of each batch, and release it. The manual path first calls <code>DataLoader&lt;TensorMeta&gt;::next()</code>, reserves the full output size, then copies each sample into that output. For the no-hint comparison, omit the <code>reserve()</code> call in <code>TensorDataLoader</code>. Time the loop with <code>std::chrono::steady_clock</code> and read process peak RSS with <code>getrusage(RUSAGE_SELF)</code> on macOS. This measures in-memory collation, independent of file decoding or model execution.</p>
+<h2 id="channel-first-image-reads">Channel-first image reads<a class="headerlink" href="#channel-first-image-reads" title="Permanent link">&para;</a></h2>
+<p>Both paths below produce the same channel-first image. The baseline reads interleaved pixels with the previous reader and copies them into a separate planar vector. The new PPM path writes into the output planes directly from a 16 KiB read buffer. The PNG adapter still reads the interleaved output supplied by stb_image before writing the channel planes.</p>
+<table>
+<thead>
+<tr>
+<th>Input</th>
+<th style="text-align: right;">Baseline wall time</th>
+<th style="text-align: right;">Channel-first wall time</th>
+<th style="text-align: right;">Baseline peak RSS</th>
+<th style="text-align: right;">Channel-first peak RSS</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Binary PPM</td>
+<td style="text-align: right;">54.93 ms</td>
+<td style="text-align: right;">54.58 ms</td>
+<td style="text-align: right;">19.45 MiB</td>
+<td style="text-align: right;">10.44 MiB</td>
+</tr>
+<tr>
+<td>PNG via stb_image</td>
+<td style="text-align: right;">48.46 ms</td>
+<td style="text-align: right;">48.23 ms</td>
+<td style="text-align: right;">19.67 MiB</td>
+<td style="text-align: right;">19.67 MiB</td>
+</tr>
+</tbody>
+</table>
+<p>Medians of seven alternating runs per path after warmup, on macOS arm64 with Apple Clang 21, C++20, and <code>-O3 -DNDEBUG</code>. Each process read and released the same 2048 × 1536 RGB image twelve times. Both paths produced checksum 4896 per format. Timing ranges overlapped for both formats.</p>
+<p>To reproduce, generate a binary PPM with RGB values <code>(x % 256, (x / 8) % 256, (47 + 3 * x) % 256)</code> at column <code>x</code> and repeat that row 1,536 times. Encode a lossless RGB PNG from the same fixture. Read the file twelve times, producing <code>C × H × W</code> output for both paths. Add samples at plane offsets 111, 555, and 999 in red, green, and blue respectively to the checksum. Measure the loop with <code>std::chrono::steady_clock</code> and process peak RSS with <code>getrusage(RUSAGE_SELF)</code> on macOS.</p>
+<h2 id="tensor-slicing">Tensor slicing<a class="headerlink" href="#tensor-slicing" title="Permanent link">&para;</a></h2>
+<p>Both forward paths reuse the source tensor and allocate one result per slice. The crop copies contiguous runs. The reverse slice reads each strided row into the output before updating its outer indices. The baseline uses dedicated nested loops and reserves the output vector. The first generic implementation instead advanced the full index state for each selected element in strided slices.</p>
+<table>
+<thead>
+<tr>
+<th>Workload</th>
+<th style="text-align: right;">Dedicated loop</th>
+<th style="text-align: right;">First generic implementation</th>
+<th style="text-align: right;">Final slice</th>
+<th style="text-align: right;">Peak RSS, dedicated / final</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Crop rows 32–159 and columns 32–223</td>
+<td style="text-align: right;">14.70 ms</td>
+<td style="text-align: right;">8.04 ms</td>
+<td style="text-align: right;">8.52 ms</td>
+<td style="text-align: right;">10.31 / 10.36 MiB</td>
+</tr>
+<tr>
+<td>Read every second column in reverse</td>
+<td style="text-align: right;">15.59 ms</td>
+<td style="text-align: right;">120.63 ms</td>
+<td style="text-align: right;">16.75 ms</td>
+<td style="text-align: right;">10.31 / 10.36 MiB</td>
+</tr>
+</tbody>
+</table>
+<p>Medians of five rotated runs per path after warmup on macOS arm64 with Apple Clang 21, C++20, and <code>-O3 -DNDEBUG</code>. To reproduce, fill a <code>{16, 192, 256}</code> tensor with successive doubles starting at 1. Run each operation 100 times and add result elements <code>(iteration * 557) % outputSize</code> and <code>outputSize - 1</code> to a checksum. Use <code>x.slice({{}, {32, 160}, {32, 224}})</code> and <code>x.slice(-1, std::nullopt, std::nullopt, -2)</code> for the two cases. Measure elapsed time around the loop with <code>std::chrono::steady_clock</code> and peak RSS with <code>getrusage(RUSAGE_SELF)</code> on macOS. Checksums matched for every path. The profile covers <code>TensorMeta</code> forward slicing. <code>Tensor::permute()</code> reuses the existing metadata permutation kernel.</p>
 
 
 
