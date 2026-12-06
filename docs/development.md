@@ -14,7 +14,7 @@ ctest --test-dir build/cpp17 --output-on-failure
 
 Use a separate build directory to change compiler or language mode. Set `CXX=g++`, `CXX=clang++`, or an explicit compiler path before configuring. For the C++20 check, use `-B build/cpp20 -DCMAKE_CXX_STANDARD=20`. On macOS, see the [OpenBLAS and GCC setup](quickstart.md#macos).
 
-CTest runs four standalone examples, three tensor test suites, an optimizer suite, a network suite, a data loader suite, four file-reader suites with image, audio, and text transform checks, and a two-source-file header integration test. The ANN smoke test uses 20,000 steps. You can pass a different positive step count to the ANN executable. CTest runs plotting demos in separate directories under `test-runs/`, where they write `data.dat` and `plot.gnu`. They also generate `plot.png` when `gnuplot` is installed.
+CTest runs four standalone examples, three tensor test suites, an optimizer suite, network and layer suites, a data loader suite, four file-reader suites with image, audio, and text transform checks, and a two-source-file header integration test. The ANN smoke test uses 20,000 steps. You can pass a different positive step count to the ANN executable. CTest runs plotting demos in separate directories under `test-runs/`, where they write `data.dat` and `plot.gnu`. They also generate `plot.png` when `gnuplot` is installed.
 
 Every test source directly includes at least one public RASH header. Use the narrow header for the API under test, such as `rash/tensor.hpp`, or use the umbrella header `rash/rash.hpp`. CMake checks the registered sources, including both files in the header integration test. The positional Makefile checks sources under `tests/` before compiling.
 
@@ -25,7 +25,7 @@ Every test source directly includes at least one public RASH header. Use the nar
 | Activation or training-step behavior | `tensorTests`, `tensorRegression`, and `aSimpleANNNetwork`. ANN completion is a smoke test with randomized initialization. |
 | Optimizer updates and state | `optimizerTests` checks gradient retention, aliased parameters, momentum, Adam bias correction, and invalid settings. |
 | Data loading | `dataLoaderTests` checks lazy reads, partial batches, resizing, exhaustion, and retry behavior, as well as stacked tensor shapes and values, partial tensor batches, and mismatched sample shapes. The CSV, image, audio, and text suites decode real fixture files and check values and errors. |
-| Network modules and forward modes | `networkTests` checks shapes, shared parameters, scoped inference, repeated training, and graph lifetime. |
+| Network modules and forward modes | `networkTests` checks parameter ownership and inference scope. `layerTests` checks convolution, attention, batch normalization, dropout, and numerical gradients. |
 | Headers and build integration | `headerLink`. It includes public headers in separate source files and links both into one executable. |
 | Memory or throughput | Use a matched before/after workload and report the compiler, BLAS thread count, tensor shapes, and metric. See [Performance](performance.md). |
 | Documentation | Build the Zensical site in strict mode and check the changed guide links and diagrams. |
@@ -50,7 +50,7 @@ ctest --test-dir build/ffmpeg -R '^compressedAudioTests$' --output-on-failure
 ### Run just the network tests
 
 ```sh
-cmake --build build/cpp17 --target networkTests
+cmake --build build/cpp17 --target networkTests layerTests
 ctest --test-dir build/cpp17 -L '^network$' --output-on-failure
 ```
 

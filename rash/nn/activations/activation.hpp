@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "../tensor.hpp"
+#include "../../tensor.hpp"
 
 namespace rash {
 /**
@@ -227,3 +227,14 @@ class Softmax : public Activation {
 };
 
 }  // namespace rash
+
+namespace rash::nn {
+
+using ::rash::Activation;
+using ::rash::ReLU;
+using ::rash::Sigmoid;
+using ::rash::Tanh;
+using ::rash::LeakyReLU;
+using ::rash::Softmax;
+
+}  // namespace rash::nn

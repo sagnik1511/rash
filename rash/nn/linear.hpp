@@ -49,3 +49,9 @@ class Linear final : public Network {
 };
 
 }  // namespace rash
+
+namespace rash::nn {
+
+using ::rash::Linear;
+
+}  // namespace rash::nn

@@ -8,7 +8,7 @@
 #include <unordered_set>
 #include <vector>
 
-#include "../tensor.hpp"
+#include "../../tensor.hpp"
 
 namespace rash {
 namespace detail {
@@ -174,3 +174,10 @@ class Adam {
 };
 
 }  // namespace rash
+
+namespace rash::nn {
+
+using ::rash::SGD;
+using ::rash::Adam;
+
+}  // namespace rash::nn

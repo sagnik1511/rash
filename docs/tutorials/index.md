@@ -13,6 +13,7 @@ Work through these short programs to learn RASH. Each lesson contains a complete
 | [Differentiate tensor math](05-tensor-math.md) | Differentiate fractional powers, exponentials, and logarithms, then backpropagate through broadcasted angles. |
 | [Train in batches](06-batching.md) | Fetch samples on demand and train a linear model on full and partial batches. |
 | [Read dataset files](07-dataset-files.md) | Read actual CSV, image, audio, and text files and feed samples to a batch. |
+| [Build with neural network layers](08-layers.md) | Compose a convolution block, manage training modes, and run multi-head attention. |
 
 ## Build and run a lesson
 

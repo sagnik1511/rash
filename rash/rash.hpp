@@ -3,10 +3,7 @@
 // Rash: A C++ library for fast and efficient tensor operations
 
 // NN Lib
-#include "nn/activation.hpp"
-#include "nn/linear.hpp"
-#include "nn/network.hpp"
-#include "nn/optimizer.hpp"
+#include "nn.hpp"
 
 // File Readers and Batching
 #include "data/audio.hpp"

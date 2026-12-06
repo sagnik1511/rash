@@ -1,7 +1,7 @@
-#include "rash/nn/activation.hpp"
+#include "rash/nn/activations/activation.hpp"
 
 rash::Tensor activationFromAnotherSource() {
-    return rash::Sigmoid{}(rash::Tensor(0.0, false, "logit"));
+    return rash::nn::Sigmoid{}(rash::Tensor(0.0, false, "logit"));
 }
 
 bool squareRecordsInAnotherSource(const rash::Tensor& input) {

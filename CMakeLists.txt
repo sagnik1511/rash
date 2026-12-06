@@ -107,7 +107,8 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     set_tests_properties(optimizerTests PROPERTIES LABELS optimizer)
 
     add_rash_test(networkTests tests/networkTests.cpp)
-    set_tests_properties(networkTests PROPERTIES LABELS network)
+    add_rash_test(layerTests tests/layerTests.cpp)
+    set_tests_properties(networkTests layerTests PROPERTIES LABELS network)
 
     add_rash_test(dataLoaderTests tests/dataLoaderTests.cpp)
     set_tests_properties(dataLoaderTests PROPERTIES LABELS dataloader)

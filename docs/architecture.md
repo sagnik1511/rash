@@ -12,7 +12,7 @@
 | `rash/tensor.hpp` | Shared handles, graph recording, backward scheduling, and gradient accumulation. |
 | `rash/tensorMeta.hpp` | Owning row-major storage, shape operations, elementwise arithmetic, reductions, and CBLAS dispatch. |
 | `rash/nn/network.hpp`, `rash/nn/linear.hpp` | Named child layers, parameter discovery, and forward modes. |
-| `rash/nn/activation.hpp` | The [activation interface and functions](api.md#activations). |
+| `rash/nn/activations/activation.hpp` | The [activation interface and functions](api.md#activations). |
 | `tests/` | Standalone examples and the tensor regression executable. |
 
 ### Storage and shape

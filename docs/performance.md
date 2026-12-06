@@ -603,3 +603,37 @@ build/reader-profile/after csv-column records.csv
 ```
 
 Use `csv-all` or `csv-sparse` for full-row CSV tests and `text-all` or `text-sparse` with the text fixture. CSV and text tests passed under AddressSanitizer and UndefinedBehaviorSanitizer. The updated parser also matched full-row and selected-field results and format errors against the previous reader on 2,000 generated fixtures.
+
+## Neural network layer profile
+
+These baselines use Apple Clang 21 on macOS arm64, C++20, `-O3 -DNDEBUG`, and OpenBLAS 0.3.29 with one thread. Times and process peak RSS are medians of five runs per workload after ten warmup steps. Training includes gradient clearing and backward. Evaluation uses the same input with recording disabled.
+
+| Layer and input | Steps | Training ms / peak MiB | Evaluation ms / peak MiB |
+| --- | ---: | ---: | ---: |
+| Conv2d, `[2, 3, 24, 24]`, eight 3 × 3 filters | 375 | 194.64 / 2.48 | 52.35 / 2.27 |
+| BatchNorm, `[8, 16, 16, 16]` | 400 | 50.32 / 3.52 | 3.63 / 2.66 |
+| Dropout, `[8, 16, 16, 16]`, probability 0.25 | 400 | 151.79 / 3.47 | 1.63 / 2.66 |
+| Causal attention, `[2, 32, 32]`, four heads | 600 | 90.95 / 3.53 | 46.21 / 2.69 |
+| Causal attention, `[2, 32, 32]`, one head | 600 | 62.09 / 3.03 | 24.95 / 2.53 |
+
+Conv2d uses a direct kernel and keeps no unfolded image buffer. BatchNorm saves the mean and inverse standard deviation for each channel. Dropout saves one mask byte per element when backward needs it. Attention materializes a query-by-key score matrix for each head, so its memory use grows with both token counts.
+
+The first attention implementation split and merged the head layout even with one head. Bypassing those copies reduced single-head training from 65.51 to 62.09 ms and evaluation from 26.58 to 24.95 ms. Single-head training peak RSS moved from 3.23 to 3.03 MiB. Four-head runs used the same layout in both builds and timing ranges overlapped. The attention checksums matched.
+
+```sh
+mkdir -p build/profile
+layer_cxx=${CXX:-c++}
+"$layer_cxx" -std=c++20 -O3 -DNDEBUG -I. benchmarks/layerProfile.cpp \
+  $(pkg-config --cflags-only-I --libs openblas) -o build/profile/layers
+OPENBLAS_NUM_THREADS=1 build/profile/layers attention-one train
+```
+
+Use `conv2d`, `batchnorm`, `dropout`, or `attention` as the first argument for the other workloads. Pass `eval` to profile inference.
+
+### Layer header layout
+
+Moving the four layer implementations into family directories produced byte-identical `__TEXT,__text` sections in the before and after `layerProfile.cpp` executables. The builds used Apple Clang 21, C++20, `-O3 -DNDEBUG -Wl,-x`, and OpenBLAS 0.3.29. Five alternating single-thread training runs per build had matching checksums and overlapping timing ranges in every workload. Median times in milliseconds before and after were 213.51 / 222.00 for Conv2d, 59.03 / 58.98 for BatchNorm, 176.47 / 177.37 for Dropout, and 117.23 / 119.35 for four-head attention. Median peak RSS was identical for the first three workloads and 3.50 / 3.55 MiB for attention.
+
+The subsequent `rash::nn` namespace cleanup removed the four flat forwarding headers. Using the same build flags and training workloads, median times before and after were 287.63 / 313.59 ms for Conv2d, 103.79 / 103.70 ms for BatchNorm, 271.00 / 271.91 ms for Dropout, and 162.90 / 162.91 ms for four-head attention. All five-run timing ranges overlapped and the checksums matched. Both stripped benchmarks occupied 139,840 bytes. Median peak RSS stayed the same for the first three layers and moved from 3.52 to 3.63 MiB for attention.
+
+Moving the activation and optimizer headers into family folders produced byte-identical machine-code sections in the `profile.cpp` benchmark built with `-DRASH_BENCH_NETWORK`. Both stripped binaries occupied 189,440 bytes. Five alternating single-thread runs had matching checksums and overlapping timing ranges. The weighted Softmax benchmark moved from 170.54 to 167.92 ms, and two-layer training with SGD moved from 636.22 to 622.01 ms. Median training RSS at 20,000 steps was 2.55 MiB before and 2.52 MiB after. Builds used Apple Clang 21 on macOS arm64, C++20, `-O3 -DNDEBUG -Wl,-x`, and OpenBLAS 0.3.29.

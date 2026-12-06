@@ -1,0 +1,159 @@
+#pragma once
+
+#include <cmath>
+#include <stdexcept>
+#include <vector>
+
+#include "../network.hpp"
+
+namespace rash::nn {
+
+/// Per-channel normalization over batch and spatial axes of [N, C, ...].
+class BatchNorm final : public Network {
+   public:
+    explicit BatchNorm(int channels, double epsilon = 1e-5, double momentum = 0.1)
+        : channels_(checkedChannels(channels)), epsilon_(checkedEpsilon(epsilon)),
+          momentum_(checkedMomentum(momentum)), weight_({channels_}, true), bias_({channels_}, true),
+          runningMean_(std::vector<int>{channels_}), runningVariance_(std::vector<int>{channels_}) {
+        weight_.impl->data_.updateAll(1.0);
+        runningVariance_.updateAll(1.0);
+        registerParameter("weight", weight_);
+        registerParameter("bias", bias_);
+    }
+
+    Tensor weight() const { return weight_; }
+    Tensor bias() const { return bias_; }
+    TensorMeta runningMean() const { return runningMean_; }
+    TensorMeta runningVariance() const { return runningVariance_; }
+
+   private:
+    struct Layout {
+        int batches;
+        int channels;
+        std::size_t spatial;
+
+        template <class Visit>
+        void forChannel(int channel, Visit visit) const {
+            for (int batch = 0; batch < batches; ++batch) {
+                const auto start = (static_cast<std::size_t>(batch) * channels + channel) * spatial;
+                for (std::size_t i = 0; i < spatial; ++i) visit(start + i);
+            }
+        }
+    };
+
+    int channels_;
+    double epsilon_;
+    double momentum_;
+    Tensor weight_;
+    Tensor bias_;
+    TensorMeta runningMean_;
+    TensorMeta runningVariance_;
+
+    static int checkedChannels(int channels) {
+        if (channels <= 0) throw std::invalid_argument("BatchNorm channels must be positive");
+        return channels;
+    }
+
+    static double checkedEpsilon(double epsilon) {
+        if (!(epsilon > 0.0) || !std::isfinite(epsilon)) {
+            throw std::invalid_argument("BatchNorm epsilon must be positive and finite");
+        }
+        return epsilon;
+    }
+
+    static double checkedMomentum(double momentum) {
+        if (!(momentum >= 0.0 && momentum <= 1.0)) {
+            throw std::invalid_argument("BatchNorm momentum must be in [0, 1]");
+        }
+        return momentum;
+    }
+
+    Tensor forwardImpl(Inputs inputs, bool train) override {
+        if (inputs.size() != 1) throw std::invalid_argument("BatchNorm expects one input tensor");
+        const auto& input = inputs.begin()->impl;
+        const auto& data = input->data_;
+        if (data.ndim() < 2 || data.size(1) != channels_ || data.rawData.empty()) {
+            throw std::invalid_argument("BatchNorm expects nonempty [batch, channels, ...] data");
+        }
+        const auto count = data.rawData.size() / static_cast<std::size_t>(channels_);
+        const Layout layout{data.size(0), channels_, count / static_cast<std::size_t>(data.size(0))};
+        const bool track = detail::recordOperation(input->requiresGrad || weight_.impl->requiresGrad ||
+                                                   bias_.impl->requiresGrad);
+        TensorMeta values(data.shape());
+        std::vector<double> means(track ? channels_ : 0);
+        std::vector<double> inverseStd(track ? channels_ : 0);
+        for (int channel = 0; channel < channels_; ++channel) {
+            double mean = runningMean_.rawData[channel];
+            double variance = runningVariance_.rawData[channel];
+            if (train) {
+                double sum = 0.0;
+                layout.forChannel(channel, [&](std::size_t i) { sum += data.rawData[i]; });
+                mean = sum / count;
+                double squared = 0.0;
+                layout.forChannel(channel, [&](std::size_t i) {
+                    const double centered = data.rawData[i] - mean;
+                    squared += centered * centered;
+                });
+                variance = squared / count;
+                if (momentum_ > 0.0) {
+                    const double runningVariance = count > 1 ? squared / (count - 1) : variance;
+                    runningMean_.rawData[channel] = (1.0 - momentum_) * runningMean_.rawData[channel] + momentum_ * mean;
+                    runningVariance_.rawData[channel] =
+                        (1.0 - momentum_) * runningVariance_.rawData[channel] + momentum_ * runningVariance;
+                }
+            }
+            const double invStd = 1.0 / std::sqrt(variance + epsilon_);
+            if (track) {
+                means[channel] = mean;
+                inverseStd[channel] = invStd;
+            }
+            const double scale = weight_.impl->data_.rawData[channel];
+            const double offset = bias_.impl->data_.rawData[channel];
+            layout.forChannel(channel, [&](std::size_t i) {
+                values.rawData[i] = (data.rawData[i] - mean) * invStd * scale + offset;
+            });
+        }
+
+        Tensor result(std::move(values), track, "batchnorm");
+        if (track) {
+            result.impl->prev = {input, weight_.impl, bias_.impl};
+            result.impl->_backward = [layout, count, means = std::move(means), inverseStd = std::move(inverseStd)](
+                                         const TensorImpl& node, const TensorMeta& incoming) {
+                const auto& x = node.prev[0];
+                const auto& w = node.prev[1];
+                const auto& b = node.prev[2];
+                TensorMeta dx, dw, db;
+                if (x->requiresGrad) dx = TensorMeta(x->data_.shape());
+                if (w->requiresGrad) dw = TensorMeta(w->data_.shape());
+                if (b->requiresGrad) db = TensorMeta(b->data_.shape());
+                for (int channel = 0; channel < layout.channels; ++channel) {
+                    const double mean = means[channel];
+                    const double invStd = inverseStd[channel];
+                    double sum = 0.0;
+                    double weighted = 0.0;
+                    layout.forChannel(channel, [&](std::size_t i) {
+                        sum += incoming.rawData[i];
+                        weighted += incoming.rawData[i] * ((x->data_.rawData[i] - mean) * invStd);
+                    });
+                    if (b->requiresGrad) db.rawData[channel] = sum;
+                    if (w->requiresGrad) dw.rawData[channel] = weighted;
+                    if (x->requiresGrad) {
+                        const double average = sum / count;
+                        const double averageWeighted = weighted / count;
+                        const double factor = w->data_.rawData[channel] * invStd;
+                        layout.forChannel(channel, [&](std::size_t i) {
+                            const double normalized = (x->data_.rawData[i] - mean) * invStd;
+                            dx.rawData[i] = factor * (incoming.rawData[i] - average - normalized * averageWeighted);
+                        });
+                    }
+                }
+                if (x->requiresGrad) x->accumulateGrad(std::move(dx));
+                if (w->requiresGrad) w->accumulateGrad(std::move(dw));
+                if (b->requiresGrad) b->accumulateGrad(std::move(db));
+            };
+        }
+        return result;
+    }
+};
+
+}  // namespace rash::nn

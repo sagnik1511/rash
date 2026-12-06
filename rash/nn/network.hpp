@@ -109,3 +109,9 @@ class Network {
 };
 
 }  // namespace rash
+
+namespace rash::nn {
+
+using ::rash::Network;
+
+}  // namespace rash::nn

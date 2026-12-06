@@ -1,13 +1,13 @@
 #include <cmath>
 #include <limits>
 
-#include "../rash/nn/optimizer.hpp"
+#include "../rash/nn/optimizers/optimizer.hpp"
 #include "testSupport.hpp"
 
 namespace {
 
-using rash::Adam;
-using rash::SGD;
+using rash::nn::Adam;
+using rash::nn::SGD;
 using rash::Tensor;
 using rash::TensorMeta;
 using rash_test::expect;

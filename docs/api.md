@@ -137,19 +137,19 @@ See the [tensor math tutorial](tutorials/05-tensor-math.md) for a full example w
 
 ## Activations
 
-Activation objects are callable with a `Tensor`. Each returns a tensor of the same shape and participates in backward when its input requires gradients. [Activation curves and row-wise Softmax](tutorials/03-activations.md)
+Include `rash/nn/activations/activation.hpp` for the activation family, or use the `rash/nn.hpp` umbrella for all neural network components. Activation objects are callable with a `Tensor`. Each returns a tensor of the same shape and participates in backward when its input requires gradients. [Activation curves and row-wise Softmax](tutorials/03-activations.md)
 
 | Activation | Behavior |
 | --- | --- |
-| `rash::ReLU{}` | Keeps positive inputs and maps negative inputs to zero. Backward uses a compact mask. |
-| `rash::LeakyReLU{negativeSlope}` | Uses the specified slope on the negative side and in backward at zero. The default slope is `0.01`. |
-| `rash::Sigmoid{}` | Applies the logistic function elementwise, producing values between 0 and 1. |
-| `rash::Tanh{}` | Applies the hyperbolic tangent elementwise, producing values between −1 and 1. |
-| `rash::Softmax{axis}` | Converts finite logits into probabilities that sum to 1 along the selected axis. The default axis is `-1` (last). Negative axes count from the end. An axis outside the input rank throws `std::out_of_range`. |
+| `rash::nn::ReLU{}` | Keeps positive inputs and maps negative inputs to zero. Backward uses a compact mask. |
+| `rash::nn::LeakyReLU{negativeSlope}` | Uses the specified slope on the negative side and in backward at zero. The default slope is `0.01`. |
+| `rash::nn::Sigmoid{}` | Applies the logistic function elementwise, producing values between 0 and 1. |
+| `rash::nn::Tanh{}` | Applies the hyperbolic tangent elementwise, producing values between −1 and 1. |
+| `rash::nn::Softmax{axis}` | Converts finite logits into probabilities that sum to 1 along the selected axis. The default axis is `-1` (last). Negative axes count from the end. An axis outside the input rank throws `std::out_of_range`. |
 
 ```cpp
 rash::Tensor logits({1.0, 2.0, 3.0}, {3}, false, "logits");
-auto probabilities = rash::Softmax{}(logits);
+auto probabilities = rash::nn::Softmax{}(logits);
 ```
 
 Sigmoid and Softmax avoid exponentiating large positive inputs. Softmax subtracts the largest logit of each slice and computes the coupled backward gradient without allocating a Jacobian matrix.
@@ -220,7 +220,7 @@ Images stay in `C × H × W` order. Audio stays interleaved as `{frames, channel
 
 ## Network and Linear
 
-Derive from `rash::Network` and define `Tensor forwardImpl(Inputs inputs, bool train)`. `Inputs` is a `std::initializer_list<Tensor>`. Use ordinary tensor operations in the body, and pass `train` to child layers. A single-input layer can be called as `layer(input, train)`.
+Derive from `rash::nn::Network` and define `Tensor forwardImpl(Inputs inputs, bool train)`. `Inputs` is a `std::initializer_list<Tensor>`. Use ordinary tensor operations in the body, and pass `train` to child layers. A single-input layer can be called as `layer(input, train)`.
 
 | API | Behavior |
 | --- | --- |
@@ -230,18 +230,48 @@ Derive from `rash::Network` and define `Tensor forwardImpl(Inputs inputs, bool t
 | `registerParameter(name, tensor)` | In a subclass, registers a trainable tensor owned by the layer. Built-in layers register their own parameters. |
 | `parameters()`, `namedParameters()` | Collect trainable handles recursively in registration order. Shared tensors appear once, and names use the first registered path, such as `hidden.weight`. |
 
-`rash::Linear(inFeatures, outFeatures)` applies `input × weight + bias` over the last axis. It accepts one input of shape `{..., inFeatures}` and returns `{..., outFeatures}`. The layer initializes weights uniformly within ±1/√inFeatures and biases to zero. Pass a seeded random engine as the third constructor argument to set the draw sequence. `weight()` and `bias()` return shared tensor handles for inspection or initialization.
+`rash::nn::Linear(inFeatures, outFeatures)` applies `input × weight + bias` over the last axis. It accepts one input of shape `{..., inFeatures}` and returns `{..., outFeatures}`. The layer initializes weights uniformly within ±1/√inFeatures and biases to zero. Pass a seeded random engine as the third constructor argument to set the draw sequence. `weight()` and `bias()` return shared tensor handles for inspection or initialization.
 
 See the [training tutorial](tutorials/04-training.md) for a complete subclass and both forward modes.
 
+### Convolution, attention, BatchNorm, and Dropout
+
+Include `rash/nn.hpp` for layers, activations, and optimizers in `rash::nn`. The full `rash/rash.hpp` include also provides them. The four newer layers use the `rash::nn::` prefix and the same call convention as `Linear`. Use a family header for a narrow include.
+
+| Layer | Header |
+| --- | --- |
+| `MultiheadAttention` | `rash/nn/attention/multihead.hpp` |
+| `Conv2d` | `rash/nn/convolution/conv2d.hpp` |
+| `BatchNorm` | `rash/nn/normalization/batchnorm.hpp` |
+| `Dropout` | `rash/nn/regularization/dropout.hpp` |
+
+Established names such as `rash::Network`, `rash::Linear`, and `rash::SGD` remain available.
+
+| Layer | Input and output | Parameters and mode |
+| --- | --- | --- |
+| `Conv2d(inChannels, outChannels, kernel, stride = 1, padding = 0)` | `[N, C, H, W]` → `[N, outChannels, outH, outW]` | Trainable filters `[outChannels, inChannels, kernelH, kernelW]` and bias. Kernel, stride, and padding may be square integers or height-width pairs. Padding supplies zeros. |
+| `MultiheadAttention(features, heads, causal = false)` | `[N, queryTokens, features]` → the same shape | Four trainable `Linear` projections named `query`, `key`, `value`, and `output`. Features must be divisible by the number of heads. |
+| `BatchNorm(channels, epsilon = 1e-5, momentum = 0.1)` | Nonempty `[N, C, ...]` → the same shape | Trainable scale and bias. Training uses batch statistics across `N` and spatial axes. Evaluation uses the running mean and variance. |
+| `Dropout(probability = 0.5)` or `Dropout(probability, seed)` | Any initialized tensor → the same shape | No parameters. Training keeps each element with probability `1 - probability` and scales surviving elements by its reciprocal. Evaluation is the identity. |
+
+For each Conv2d spatial axis, the output size is `floor((input + 2 * padding - kernel) / stride) + 1`. Filters perform cross-correlation, which keeps the kernel in its original orientation. Weights and biases can be initialized through the shared handles returned by `weight()` and `bias()`.
+
+Attention accepts one input for self-attention or three inputs via `forward({query, key, value}, train)`. The tensors must share batch size and feature count. Key and value must share token count. Causal attention additionally requires equal query and key lengths and masks positions after the query. The score tensor has shape `[N, heads, queryTokens, keyTokens]`.
+
+BatchNorm exposes trainable `weight()` and `bias()` handles and copies of its statistics through `runningMean()` and `runningVariance()`. Training uses population variance for normalization and updates the running variance with the unbiased estimate when a channel has more than one observation. A single observation contributes variance zero. The update weights the new estimate by `momentum`. Running statistics are outside the optimizer's parameter list.
+
+Dropout accepts probabilities from zero through one. Zero preserves the input and one produces zeros with zero input gradients during training. A seeded layer owns its random engine. Evaluation consumes no random draws.
+
+See the [layer tutorial](tutorials/08-layers.md) for a convolution block and an attention example.
+
 ## Optimizers
 
-Construct an optimizer once with an initializer list or vector of trainable tensor handles, such as `model.parameters()`. Each handle shares the parameter storage with your model. Listing two handles to the same tensor registers it once.
+Include `rash/nn/optimizers/optimizer.hpp` for SGD and Adam, or use `rash/nn.hpp`. Construct an optimizer once with an initializer list or vector of trainable tensor handles, such as `model.parameters()`. Each handle shares the parameter storage with your model. Listing two handles to the same tensor registers it once.
 
 | Optimizer | Update | Persistent state per parameter element |
 | --- | --- | --- |
-| `rash::SGD({parameters}, learningRate = 0.01, momentum = 0.0)` | Subtracts the gradient times the learning rate. With momentum, it first computes the new velocity as `momentum * velocity + gradient` and uses velocity for the update. | None with zero momentum, one double otherwise |
-| `rash::Adam({parameters}, learningRate = 0.001, beta1 = 0.9, beta2 = 0.999, epsilon = 1e-8)` | Tracks moving averages of the gradient and its square. It corrects their initial bias, then divides the corrected first moment by the square root of the corrected second moment plus epsilon. | Two doubles, plus two beta powers per tensor |
+| `rash::nn::SGD({parameters}, learningRate = 0.01, momentum = 0.0)` | Subtracts the gradient times the learning rate. With momentum, it first computes the new velocity as `momentum * velocity + gradient` and uses velocity for the update. | None with zero momentum, one double otherwise |
+| `rash::nn::Adam({parameters}, learningRate = 0.001, beta1 = 0.9, beta2 = 0.999, epsilon = 1e-8)` | Tracks moving averages of the gradient and its square. It corrects their initial bias, then divides the corrected first moment by the square root of the corrected second moment plus epsilon. | Two doubles, plus two beta powers per tensor |
 
 The learning rate and Adam epsilon must be finite and positive. Momentum and the Adam beta values must be in `[0, 1)`. Passing a tensor with gradient tracking disabled or an invalid option throws `std::invalid_argument`.
 

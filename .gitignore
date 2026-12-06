@@ -17,6 +17,13 @@
 *.out
 *.app
 
+# Local system and tool files
+.DS_Store
+.cache/
+.venv/
+__pycache__/
+*.py[cod]
+
 # Backup / temp files
 *~
 *.swp
@@ -53,3 +60,6 @@ Makefile
 
 # Local full-resolution brand concepts
 /branding/concepts/
+
+# Local Experimental assets
+experiments/
