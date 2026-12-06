@@ -450,6 +450,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#see-the-broadcast-and-matrix-multiply" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        See the broadcast and matrix multiply
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -467,6 +478,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#reduce-and-keep-an-axis" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reduce and keep an axis
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#slice-and-reorder-axes" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -474,6 +496,23 @@
       </span>
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Slice and reorder axes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#track-axes-through-a-permutation" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Track axes through a permutation
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1417,6 +1456,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#see-the-broadcast-and-matrix-multiply" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        See the broadcast and matrix multiply
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1434,6 +1484,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#reduce-and-keep-an-axis" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reduce and keep an axis
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#slice-and-reorder-axes" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1441,6 +1502,23 @@
       </span>
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Slice and reorder axes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#track-axes-through-a-permutation" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Track axes through a permutation
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1512,11 +1590,21 @@ product [2, 2] 22 28 49 64
 matching initialization true
 </code></pre></div>
 <p>The first multiplication result is the dot product of <code>[1, 2, 3]</code> and the first weight column <code>[1, 3, 5]</code>, giving <code>1 + 6 + 15 = 22</code>. For axis alignment and batched shapes, see <a href="../../architecture/#storage-and-shape">storage and shape</a>.</p>
+<h3 id="see-the-broadcast-and-matrix-multiply">See the broadcast and matrix multiply<a class="headerlink" href="#see-the-broadcast-and-matrix-multiply" title="Permanent link">&para;</a></h3>
+<p>The bias uses the same three values in both rows. If the addition is the root of a gradient-tracked graph, each output contributes one to its bias entry. The two rows therefore add to <code>{2, 2, 2}</code> in the bias gradient.</p>
+<p><img alt="A 2 by 3 matrix plus a three-element bias produces two rows. Backward adds the two row contributions for each bias element." src="../../diagrams/tensor-broadcast.svg" /></p>
+<p>Each output cell of matrix multiplication pairs one row of the left matrix with one column of the right matrix. The shared inner size is three.</p>
+<p><img alt="The first left row 1, 2, 3 and the first right column 1, 3, 5 produce 22 in the top-left output cell." src="../../diagrams/tensor-matmul.svg" /></p>
 <h2 id="repeat-an-initialization">Repeat an initialization<a class="headerlink" href="#repeat-an-initialization" title="Permanent link">&para;</a></h2>
 <p><code>Tensor({2, 3}, true)</code> allocates a zero-filled, trainable tensor. <code>init("normal", engine)</code> fills those six values in place. The two engines start from the same seed, so both calls produce the same values in this program. Reusing one engine for both calls would draw successive samples from the same stream.</p>
 <p>Try <code>init("uniform")</code> for values between 0 and 1, or <code>init("skewed")</code> for a positive, right-skewed distribution. See the <a href="../../api/#initialization">initialization API</a> to choose an engine or supply your own distribution.</p>
+<p><img alt="Uniform initialization spreads density evenly from zero to one. Normal initialization is centered at zero, and skewed initialization stays positive with a right tail." src="../../diagrams/tensor-initialization.svg" /></p>
+<h2 id="reduce-and-keep-an-axis">Reduce and keep an axis<a class="headerlink" href="#reduce-and-keep-an-axis" title="Permanent link">&para;</a></h2>
+<p>Summing along axis 1 combines the three entries in each row. With <code>keepDims = true</code>, the result retains that axis at length one and can broadcast back across columns. <code>squeeze(1)</code> removes the singleton axis. <code>unsqueeze(1)</code> restores it.</p>
+<p><img alt="The two rows sum to 6 and 15. Keeping the axis produces shape 2 by 1, and squeezing produces a vector of length 2." src="../../diagrams/tensor-reduction.svg" /></p>
 <h2 id="slice-and-reorder-axes">Slice and reorder axes<a class="headerlink" href="#slice-and-reorder-axes" title="Permanent link">&para;</a></h2>
 <p>This program selects every second column of a matrix and swaps the remaining axes. Backward sends a gradient of one to each selected input value.</p>
+<p><img alt="A step-two slice selects columns 0 and 2. Backward scatters ones into those input columns and leaves column 1 at zero." src="../../diagrams/tensor-slice.svg" /></p>
 <div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;iostream&gt;</span>
 
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/rash.hpp"</span>
@@ -1538,6 +1626,9 @@ matching initialization true
 gradient 1 0 1 1 0 1
 </code></pre></div>
 <p>For an <code>N × C × H × W</code> batch, <code>images.slice({{}, {}, {top, bottom}, {left, right}})</code> crops height and width together. See the <a href="../../api/#slicing-and-axis-order">full slicing API</a> for negative steps and open bounds.</p>
+<h3 id="track-axes-through-a-permutation">Track axes through a permutation<a class="headerlink" href="#track-axes-through-a-permutation" title="Permanent link">&para;</a></h3>
+<p>For an image batch, <code>permute({0, 2, 3, 1})</code> keeps the batch axis first and moves channels after height and width. Backward uses the inverse order <code>{0, 3, 1, 2}</code> to recover the input layout.</p>
+<p><img alt="NCHW becomes NHWC. Arrows follow N, C, H, and W from their original positions to their output positions." src="../../diagrams/tensor-permute.svg" /></p>
 <p><a href="../#build-and-run-a-lesson">Build this example</a> · <a href="../02-autograd/">Continue to autograd</a></p>
 
 

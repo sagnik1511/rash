@@ -563,6 +563,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#read-the-function-curves" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Read the function curves
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1400,6 +1411,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#read-the-function-curves" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Read the function curves
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1454,6 +1476,7 @@
 </tr>
 </tbody>
 </table>
+<p><img alt="The coordinate pairs at x equals plus or minus 4 and y equals plus or minus 3 give signed angles in all four quadrants." src="../../diagrams/tensor-atan2.svg" /></p>
 <h2 id="run-the-forward-and-backward-passes">Run the forward and backward passes<a class="headerlink" href="#run-the-forward-and-backward-passes" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;iomanip&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;iostream&gt;</span>
@@ -1525,6 +1548,11 @@ x gradients 0.3600 0.7200
 <p>At input <code>4</code>, the fractional power and logarithm each contribute <code>0.25</code> to the derivative. Try replacing <code>input.pow(0.5)</code> with <code>input.sqrt()</code> to get the same value and gradient here.</p>
 <p>The base-2 round trip computes 2³ and then takes its base-2 logarithm. Since the functions are inverses, the input gradient is 1. <code>log10(100)</code> gives 2 and its gradient is <code>1 / (100 × ln(10))</code>. Use <code>expm1()</code> for small increments such as <code>1e-20</code>, where calculating <code>exp(x) - 1</code> directly rounds to zero in double precision.</p>
 <p>For the angles, <code>backward()</code> seeds each weighted output with one, so the gradient is for the weighted sum of angles. The first y coordinate appears in two pairs. Its gradient is <code>1 × (4/25) + 2 × (-4/25) = -0.16</code>. Backward sums over the expanded columns for <code>y</code> and over the expanded rows for <code>x</code>, so each gradient has the same shape as its input.</p>
+<h2 id="read-the-function-curves">Read the function curves<a class="headerlink" href="#read-the-function-curves" title="Permanent link">&para;</a></h2>
+<p>A power and a square root have different real domains. The logarithm bases share a zero at 1, and <code>log1p</code> shifts the logarithm’s boundary to −1. The slopes of these curves give the local derivatives that backward uses for each element.</p>
+<p><img alt="Power, square root, exponential, and logarithm curves. The logarithm bases cross zero at one and log1p crosses zero at the origin." src="../../diagrams/tensor-power-exp-log.svg" /></p>
+<p>Sine and cosine are periodic. Tangent has branches between its poles. The real inverse sine and inverse cosine curves stop at −1 and 1, while inverse tangent continues on both sides.</p>
+<p><img alt="Curves for sine, cosine, tangent, the three inverse trigonometric functions, and hyperbolic sine and cosine." src="../../diagrams/tensor-trig.svg" /></p>
 <p><a href="../#build-and-run-a-lesson">Build this example</a> · <a href="../../api/#unary-math">Unary math</a> · <a href="../../api/#two-argument-arctangent">Two-argument arctangent</a></p>
 
 

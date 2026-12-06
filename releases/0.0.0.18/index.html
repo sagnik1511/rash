@@ -1431,6 +1431,9 @@
 <li>
 <p>Add arbitrary-axis and multi-axis slicing on <code>Tensor</code> and <code>TensorMeta</code>, and differentiable <code>Tensor::permute()</code>. See the <a href="../../tutorials/01-tensors/#slice-and-reorder-axes">axis tutorial</a>.</p>
 </li>
+<li>
+<p>Add tensor diagrams and function plots alongside the tutorials and API reference.</p>
+</li>
 </ul>
 <h2 id="verification">Verification<a class="headerlink" href="#verification" title="Permanent link">&para;</a></h2>
 <p>All fifteen CTest entries passed locally on macOS with Apple Clang in C++17 mode and GCC 14 in C++20 mode. The loader and all four file-reader suites passed under AddressSanitizer and UndefinedBehaviorSanitizer. The CSV and PNG tutorial examples ran in both language modes, and the strict Zensical build passed. The optional adapter was also exercised locally with PNG and JPEG fixtures. Linux, Windows, and Docker verification remain in CI.</p>

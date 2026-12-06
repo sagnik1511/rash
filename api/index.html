@@ -1716,7 +1716,7 @@
 </tr>
 </tbody>
 </table>
-<p>The <a href="../architecture/#gradient-contract">gradient contract</a> explains the all-ones seed, shared branches, and operand lifetimes. Use <code>fetchData().sum()</code> for a reporting-only reduction.</p>
+<p>The <a href="../architecture/#gradient-contract">gradient contract</a> explains the all-ones seed, shared branches, and operand lifetimes. Use <code>fetchData().sum()</code> for a reporting-only reduction. <a href="../tutorials/01-tensors/#see-the-broadcast-and-matrix-multiply">Broadcast and matrix multiplication diagrams</a></p>
 <h3 id="slicing-and-axis-order">Slicing and axis order<a class="headerlink" href="#slicing-and-axis-order" title="Permanent link">&para;</a></h3>
 <p><code>Tensor</code> and <code>TensorMeta</code> support the same slicing and permutation syntax.</p>
 <ul>
@@ -1725,7 +1725,7 @@
 <li><code>x.permute(order)</code> lists the original axis for each output axis. Each input axis must appear exactly once. Negative axes count from the end. For image batches, <code>x.permute({0, 2, 3, 1})</code> converts <code>N × C × H × W</code> to <code>N × H × W × C</code>.</li>
 </ul>
 <p>Both operations create owning results. For <code>Tensor</code>, slicing scatters gradients back into the selected input positions and permutation applies the inverse axis order in backward. <code>T()</code> reverses the order of all axes.</p>
-<p><a href="../tutorials/01-tensors/#slice-and-reorder-axes">Try a slice and permutation</a></p>
+<p><a href="../tutorials/01-tensors/#slice-and-reorder-axes">See slicing and permutation in forward and backward</a></p>
 <h3 id="initialization">Initialization<a class="headerlink" href="#initialization" title="Permanent link">&para;</a></h3>
 <p>Construct a tensor with a shape, then call <code>init()</code> to choose its values.</p>
 <div class="highlight"><pre><span></span><code><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="nf">weights</span><span class="p">({</span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="p">},</span><span class="w"> </span><span class="nb">true</span><span class="p">);</span>
@@ -1758,7 +1758,7 @@
 <p><code>init()</code> preserves the tensor's shape and storage, updates its aliases, and clears any stored gradient. Use it before constructing a forward graph with those values. Unknown mode names throw <code>std::invalid_argument</code>. For custom distribution parameters or other distributions, use <code>TensorMeta::fillRandomData(engine, distribution)</code>.</p>
 <p><a href="../tutorials/01-tensors/#repeat-an-initialization">Try seeded initialization</a></p>
 <h3 id="unary-math">Unary math<a class="headerlink" href="#unary-math" title="Permanent link">&para;</a></h3>
-<p>These methods operate on each element, preserve the input shape, and support backward on trainable tensors. Sine, cosine, and tangent take radians. Inverse trigonometric functions return radians.</p>
+<p>These methods operate on each element, preserve the input shape, and support backward on trainable tensors. Sine, cosine, and tangent take radians. Inverse trigonometric functions return radians. <a href="../tutorials/05-tensor-math/#read-the-function-curves">Unary function curves and domains</a></p>
 <table>
 <thead>
 <tr>
@@ -1883,6 +1883,7 @@
 <span class="p">}</span>
 </code></pre></div>
 <p>See the <a href="../tutorials/05-tensor-math/">tensor math tutorial</a> for a full example with broadcasting and weighted gradients.</p>
+<p><a href="../tutorials/05-tensor-math/">Signed angles in four quadrants</a></p>
 <h2 id="tensormeta">TensorMeta<a class="headerlink" href="#tensormeta" title="Permanent link">&para;</a></h2>
 <p><code>TensorMeta</code> owns a shape and contiguous row-major doubles. It is also the return type for data and gradient snapshots.</p>
 <table>
@@ -1927,9 +1928,9 @@
 </tr>
 </tbody>
 </table>
-<p><code>TensorMeta</code> arithmetic takes place outside the differentiation graph. Layout transformations return owning values. Reductions default to all axes and drop reduced dimensions unless <code>keepDims</code> is true. Negative axes count from the end. An all-axis reduction without <code>keepDims</code> uses scalar shape <code>{1}</code>.</p>
+<p><code>TensorMeta</code> arithmetic takes place outside the differentiation graph. Layout transformations return owning values. Reductions default to all axes and drop reduced dimensions unless <code>keepDims</code> is true. Negative axes count from the end. An all-axis reduction without <code>keepDims</code> uses scalar shape <code>{1}</code>. <a href="../tutorials/01-tensors/#reduce-and-keep-an-axis">Visual guide to reductions and singleton axes</a></p>
 <h2 id="activations">Activations<a class="headerlink" href="#activations" title="Permanent link">&para;</a></h2>
-<p>Activation objects are callable with a <code>Tensor</code>. Each returns a tensor of the same shape and participates in backward when its input requires gradients.</p>
+<p>Activation objects are callable with a <code>Tensor</code>. Each returns a tensor of the same shape and participates in backward when its input requires gradients. <a href="../tutorials/03-activations/">Activation curves and row-wise Softmax</a></p>
 <table>
 <thead>
 <tr>

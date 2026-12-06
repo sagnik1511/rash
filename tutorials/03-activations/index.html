@@ -1428,8 +1428,11 @@
 <h1 id="activations-and-probabilities">Activations and probabilities<a class="headerlink" href="#activations-and-probabilities" title="Permanent link">&para;</a></h1>
 <p><a href="../">Tutorials</a> · <a href="../02-autograd/">Previous lesson</a> · <a href="../04-training/">Next lesson</a></p>
 <p>Pointwise activations such as ReLU and Tanh transform each element independently. Softmax works along an axis and couples the elements of each slice. On a <code>{batch, classes}</code> tensor, <code>Softmax{-1}</code> normalizes each row across the classes.</p>
+<p><img alt="ReLU is zero on negative inputs, LeakyReLU has a small negative slope there, Sigmoid approaches zero and one, and Tanh approaches minus one and one." src="../../diagrams/tensor-activations.svg" /></p>
+<p>ReLU and LeakyReLU both follow the identity line for positive inputs.</p>
 <h2 id="normalize-two-rows-and-backpropagate-a-score">Normalize two rows and backpropagate a score<a class="headerlink" href="#normalize-two-rows-and-backpropagate-a-score" title="Permanent link">&para;</a></h2>
 <p>The logits include large offsets. Softmax subtracts each row's maximum before exponentiation, so the offsets leave the probabilities unchanged.</p>
+<p><img alt="After subtracting the maximum, each row has one zero and two values of minus log 2. Exponentiation gives one 1 and two 0.5 values. Dividing each row by 2 yields its three probabilities." src="../../diagrams/tensor-softmax.svg" /></p>
 <div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cmath&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;iomanip&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;iostream&gt;</span>

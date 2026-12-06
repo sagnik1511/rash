@@ -1708,8 +1708,11 @@ build/docs-venv/bin/python<span class="w"> </span>-m<span class="w"> </span>pip<
 build/docs-venv/bin/zensical<span class="w"> </span>build<span class="w"> </span>--clean<span class="w"> </span>--strict
 </code></pre></div>
 <p>The generated site is in <code>build/site/</code>. To preview it, run <code>build/docs-venv/bin/zensical serve --dev-addr 127.0.0.1:8004</code> and open the URL printed in the terminal. Edit Markdown in <code>docs/</code> and site navigation in <code>zensical.toml</code>. On pushes to <code>main</code>, the documentation workflow publishes to the existing <code>gh-pages</code> branch.</p>
-<p>Diagrams are stored as SVG for both the repository and the generated site. After editing a Graphviz source in <code>docs/diagrams/</code>, regenerate its matching SVG:</p>
+<p>The repository and site use SVG diagrams. Keep any Graphviz source locally. Git ignores <code>.dot</code> files under <code>docs/diagrams/</code>. When a local source is available, regenerate its matching SVG as shown below.</p>
 <div class="highlight"><pre><span></span><code>dot<span class="w"> </span>-Tsvg<span class="w"> </span>docs/diagrams/backward.dot<span class="w"> </span>-o<span class="w"> </span>docs/diagrams/backward.svg
+</code></pre></div>
+<p>The tensor function plots share one Gnuplot source. Regenerate them from the repository root.</p>
+<div class="highlight"><pre><span></span><code>gnuplot<span class="w"> </span>docs/diagrams/tensor-functions.gnuplot
 </code></pre></div>
 
 

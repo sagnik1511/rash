@@ -1541,7 +1541,7 @@
 </table>
 <h3 id="storage-and-shape">Storage and shape<a class="headerlink" href="#storage-and-shape" title="Permanent link">&para;</a></h3>
 <p><code>Tensor</code> copies share the same <code>TensorImpl</code>. For example, calling <code>updateData()</code> through one copy updates the value seen through its aliases. <code>TensorMeta</code> owns its shape and contiguous <code>std::vector&lt;double&gt;</code> payload. Copying it duplicates the payload. Moving it transfers the buffer. <code>fetchData()</code> and <code>fetchGrad()</code> return owning snapshots.</p>
-<p>Elementwise operations align shapes from the trailing axis. A singleton axis can expand to match its partner. For example, <code>{2, 1, 3} + {1, 4, 3}</code> produces <code>{2, 4, 3}</code>. The forward pass reuses offsets for broadcast positions. Backward sums the contributions on expanded axes back into each operand's original shape.</p>
+<p>Elementwise operations align shapes from the trailing axis. A singleton axis can expand to match its partner. For example, <code>{2, 1, 3} + {1, 4, 3}</code> produces <code>{2, 4, 3}</code>. The forward pass reuses offsets for broadcast positions. Backward sums the contributions on expanded axes back into each operand's original shape. <a href="../tutorials/01-tensors/#see-the-broadcast-and-matrix-multiply">Broadcasting and its gradient</a></p>
 <p>Matrix multiplication has distinct rules for the matrix axes and the leading batch axes:</p>
 <table>
 <thead>
@@ -1579,7 +1579,8 @@
 </tr>
 </tbody>
 </table>
-<p>Regular 2D matmul dispatches directly to row-major <code>cblas_dgemm</code>. Batched matmul computes offsets into the two input buffers and calls GEMM for each batch. In backward, the matrix products for the two input gradients pass transpose flags to BLAS. An explicit transpose or permutation still creates an owning output. At the metadata level, <code>transpose()</code> swaps two axes and <code>T()</code> reverses the axes.</p>
+<p><img alt="Two left matrices and three right matrices broadcast their singleton batch axes to produce six matrix products." src="../diagrams/tensor-batched-matmul.svg" /></p>
+<p>Regular 2D matmul dispatches directly to row-major <code>cblas_dgemm</code>. Batched matmul computes offsets into the two input buffers and calls GEMM for each batch. In backward, the matrix products for the two input gradients pass transpose flags to BLAS. An explicit transpose or permutation still creates an owning output. At the metadata level, <code>transpose()</code> swaps two axes and <code>T()</code> reverses the axes. <a href="../tutorials/01-tensors/#slice-and-reorder-axes">Slice and permutation diagrams</a></p>
 <h2 id="network-forward-modes">Network forward modes<a class="headerlink" href="#network-forward-modes" title="Permanent link">&para;</a></h2>
 <p>A network owns its child layers. Trainable layers own their parameter tensors and expose them through recursive registration. Intermediate tensors belong to each forward call and its autograd graph. The training loop builds a fresh graph, calls <code>loss.backward()</code>, and updates the registered parameters.</p>
 <p>An inference call scopes gradient recording to the current thread for the duration of forward. Standard tensor operations and activations skip graph construction inside that scope, including nested child calls. A layer's parameter handles retain their gradient-tracking flags for later training calls.</p>
