@@ -619,6 +619,70 @@ class TensorMeta {
         return transform(meta, [](double value) { return std::exp(value); });
     }
 
+    static TensorMeta exp2(const TensorMeta& meta) {
+        return transform(meta, [](double value) { return std::exp2(value); });
+    }
+
+    static TensorMeta expm1(const TensorMeta& meta) {
+        return transform(meta, [](double value) { return std::expm1(value); });
+    }
+
+    static TensorMeta sqrt(const TensorMeta& meta) {
+        return transform(meta, [](double value) { return std::sqrt(value); });
+    }
+
+    static TensorMeta log(const TensorMeta& meta) {
+        return transform(meta, [](double value) { return std::log(value); });
+    }
+
+    static TensorMeta log2(const TensorMeta& meta) {
+        return transform(meta, [](double value) { return std::log2(value); });
+    }
+
+    static TensorMeta log10(const TensorMeta& meta) {
+        return transform(meta, [](double value) { return std::log10(value); });
+    }
+
+    static TensorMeta log1p(const TensorMeta& meta) {
+        return transform(meta, [](double value) { return std::log1p(value); });
+    }
+
+    static TensorMeta sin(const TensorMeta& meta) {
+        return transform(meta, [](double value) { return std::sin(value); });
+    }
+
+    static TensorMeta cos(const TensorMeta& meta) {
+        return transform(meta, [](double value) { return std::cos(value); });
+    }
+
+    static TensorMeta tan(const TensorMeta& meta) {
+        return transform(meta, [](double value) { return std::tan(value); });
+    }
+
+    static TensorMeta asin(const TensorMeta& meta) {
+        return transform(meta, [](double value) { return std::asin(value); });
+    }
+
+    static TensorMeta acos(const TensorMeta& meta) {
+        return transform(meta, [](double value) { return std::acos(value); });
+    }
+
+    static TensorMeta atan(const TensorMeta& meta) {
+        return transform(meta, [](double value) { return std::atan(value); });
+    }
+
+    static TensorMeta atan2(const TensorMeta& y, const TensorMeta& x) {
+        return broadcast(y, x, [](double yValue, double xValue) { return std::atan2(yValue, xValue); });
+    }
+
+    static TensorMeta sinh(const TensorMeta& meta) {
+        return transform(meta, [](double value) { return std::sinh(value); });
+    }
+
+    static TensorMeta cosh(const TensorMeta& meta) {
+        return transform(meta, [](double value) { return std::cosh(value); });
+    }
+
     /**
      * @brief Computes the element-wise/broadcastabed absolute value of the tensor.
      * @param meta The input tensor.

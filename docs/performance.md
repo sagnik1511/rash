@@ -122,3 +122,98 @@ OPENBLAS_NUM_THREADS=1 build/profile/grouped training
 ```
 
 Repeat with `-DRASH_BENCH_ALLOCATIONS` on both builds to count allocations. The training workload reports RSS checkpoints on macOS.
+
+## Power backward pass
+
+The fractional-power change uses one pass to scale the incoming gradient for general exponents. The comparison uses commit `15d2c0a` as the baseline, with fixed inputs on macOS arm64, Apple Clang 21, C++20, `-O3 -DNDEBUG`, and OpenBLAS 0.3.29 with one thread. Times are medians of seven runs per build with alternating order. Allocation counts come from a separate build that counts C++ `operator new` calls. Both workloads include a warmup.
+
+| Workload | Baseline time | Updated time | Baseline allocations | Updated allocations |
+| --- | ---: | ---: | ---: | ---: |
+| Cubic forward and backward, 4,096 elements, 2,000 steps | 91.08 ms | 87.80 ms | 24,008 | 16,008 |
+| Two-layer ANN with squared loss, 30,000 steps | 430.27 ms | 426.65 ms | 1,650,036 | 1,650,036 |
+
+The cubic workload used 33% fewer C++ allocations and produced the same final gradient checksum. The first fused implementation replaced the multiply-based square used by cubic backward with a general `std::pow()` call and ran at roughly 165 ms. The final implementation preserves the multiplication. The final timing ranges overlapped in both workloads. The ANN's final loss checksum matched, and median resident memory held at about 2.50 MiB before and 2.53 MiB after at 1,000, 10,000, and 20,000 steps.
+
+### Reproduce the power comparison
+
+```sh
+mkdir -p build/profile/power-base
+git archive 15d2c0a rash | tar -x -C build/profile/power-base
+cxx=${CXX:-c++}
+"$cxx" -std=c++20 -O3 -DNDEBUG -Ibuild/profile/power-base \
+  benchmarks/profile.cpp $(pkg-config --cflags-only-I --libs openblas) -o build/profile/power-before
+"$cxx" -std=c++20 -O3 -DNDEBUG -I. \
+  benchmarks/profile.cpp $(pkg-config --cflags-only-I --libs openblas) -o build/profile/power-after
+OPENBLAS_NUM_THREADS=1 build/profile/power-before power
+OPENBLAS_NUM_THREADS=1 build/profile/power-after power
+```
+
+Run each binary with `training` to compare the ANN's squared-loss path. Repeat with `-DRASH_BENCH_ALLOCATIONS` on both builds to count allocations.
+
+## Atan2 backward pass
+
+The initial `atan2()` implementation built each broadcasted partial derivative, then allocated a second tensor for multiplication by the incoming gradient. The final implementation multiplies into the partial derivative's existing buffer. Both use the same coordinate scaling and broadcast reduction and compute gradients for both operands.
+
+The workload broadcasts coordinates of shapes `{64, 1}` and `{1, 64}`, then runs forward and backward for 20,000 steps after warmup. Both builds used fixed inputs on macOS arm64, Apple Clang 21, C++20, `-O3 -DNDEBUG`, and OpenBLAS 0.3.29 with one thread. Times are medians of seven runs per build with alternating order. A separate build counted C++ `operator new` calls.
+
+| Metric | Initial implementation | Updated implementation |
+| --- | ---: | ---: |
+| Median time | 827.89 ms | 798.47 ms |
+| Observed time range | 820.31–832.70 ms | 788.67–1,074.10 ms |
+| C++ allocation calls | 540,028 | 460,028 |
+| Median RSS at 1,000, 10,000, and 20,000 steps | 2.31 MiB at each sample | 2.28 MiB at each sample |
+
+Both builds produced the same gradient checksum. Scaling in place saved 80,000 allocation calls over the run. The observed timing ranges overlapped, and median resident memory stayed flat at the sampled steps.
+
+### Reproduce the atan2 comparison
+
+Copy the current headers into a scratch include directory. In the copied `rash/tensor.hpp`, replace the loop that scales `partial.rawData` and the following `return partial;` inside `atan2Gradient()` with `return partial * incoming;`.
+
+```sh
+mkdir -p build/profile/atan2-base
+cp -R rash build/profile/atan2-base/
+# Make the replacement described above in the copied tensor.hpp.
+cxx=${CXX:-c++}
+"$cxx" -std=c++20 -O3 -DNDEBUG -DRASH_BENCH_ATAN2 -Ibuild/profile/atan2-base \
+  benchmarks/profile.cpp $(pkg-config --cflags-only-I --libs openblas) -o build/profile/atan2-before
+"$cxx" -std=c++20 -O3 -DNDEBUG -DRASH_BENCH_ATAN2 -I. \
+  benchmarks/profile.cpp $(pkg-config --cflags-only-I --libs openblas) -o build/profile/atan2-after
+OPENBLAS_NUM_THREADS=1 build/profile/atan2-before atan2
+OPENBLAS_NUM_THREADS=1 build/profile/atan2-after atan2
+```
+
+Repeat with `-DRASH_BENCH_ALLOCATIONS` on both builds for allocation counts. The workload reports resident memory checkpoints on macOS.
+
+## Exp2 backward pass
+
+The initial `exp2()` implementation computed the exponential in both the forward and backward passes. The final implementation reuses the forward value for the derivative. Both versions use a scaled calculation at the forward overflow boundary, where the derivative can still be finite.
+
+The workload runs forward and backward on a 1,024-element tensor for 20,000 steps after warmup. Both builds used fixed inputs on macOS arm64, Apple Clang 21, C++20, `-O3 -DNDEBUG`, and OpenBLAS 0.3.29 with one thread. Times are medians of seven runs per build with alternating order. A separate build counted C++ `operator new` calls.
+
+| Metric | Recompute in backward | Reuse the forward value |
+| --- | ---: | ---: |
+| Median time | 129.57 ms | 79.97 ms |
+| Observed time range | 125.66–131.26 ms | 79.71–80.24 ms |
+| C++ allocation calls | 160,008 | 160,008 |
+| Median RSS at 1,000, 10,000, and 20,000 steps | 2.23 MiB at each sample | 2.22 MiB at each sample |
+
+Reusing the forward values reduced median runtime by about 38% on this workload. Both builds produced the same gradient checksum, and median resident memory stayed flat at the sampled steps.
+
+### Reproduce the exp2 comparison
+
+Copy the current headers into a scratch include directory. In the copied `rash/tensor.hpp`, change the ordinary slope branch in `Tensor::exp2()` from `result * ln2` to `std::exp2(value) * ln2`.
+
+```sh
+mkdir -p build/profile/exp2-base
+cp -R rash build/profile/exp2-base/
+# Make the replacement described above in the copied tensor.hpp.
+cxx=${CXX:-c++}
+"$cxx" -std=c++20 -O3 -DNDEBUG -DRASH_BENCH_EXP2 -Ibuild/profile/exp2-base \
+  benchmarks/profile.cpp $(pkg-config --cflags-only-I --libs openblas) -o build/profile/exp2-before
+"$cxx" -std=c++20 -O3 -DNDEBUG -DRASH_BENCH_EXP2 -I. \
+  benchmarks/profile.cpp $(pkg-config --cflags-only-I --libs openblas) -o build/profile/exp2-after
+OPENBLAS_NUM_THREADS=1 build/profile/exp2-before exp2
+OPENBLAS_NUM_THREADS=1 build/profile/exp2-after exp2
+```
+
+Repeat with `-DRASH_BENCH_ALLOCATIONS` on both builds for allocation counts. The workload reports resident memory checkpoints on macOS.

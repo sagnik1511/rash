@@ -53,6 +53,40 @@ void elementwiseAndComparisons() {
     expect(TensorMeta::pow(input, 3), {2, 2}, {-64, -1, 0, 8});
     expect(TensorMeta::exp(TensorMeta({0, std::log(2.0)}, {2})), {2}, {1, 2});
 
+    const TensorMeta nonnegative({0, 1, 4, 9}, {2, 2});
+    expect(TensorMeta::pow(nonnegative, 0.5), {2, 2}, {0, 1, 2, 3});
+    expect(TensorMeta::sqrt(nonnegative), {2, 2}, {0, 1, 2, 3});
+    expect(TensorMeta::log(TensorMeta({1, std::exp(2.0)}, {2})), {2}, {0, 2});
+    expect(TensorMeta::log1p(TensorMeta({-0.5, 0}, {2})), {2}, {-std::log(2.0), 0});
+    const double tiny = 1e-20;
+    require(TensorMeta::log1p(TensorMeta(tiny)).rawData.front() == std::log1p(tiny),
+            "log1p lost precision near zero");
+    expect(TensorMeta::exp2(TensorMeta({-2, 0, 3, 4}, {2, 2})), {2, 2}, {0.25, 1, 8, 16});
+    expect(TensorMeta::log2(TensorMeta({0.5, 8}, {2})), {2}, {-1, 3});
+    expect(TensorMeta::log10(TensorMeta({0.01, 1000}, {2})), {2}, {-2, 3});
+    require(TensorMeta::expm1(TensorMeta(tiny)).rawData.front() == std::expm1(tiny),
+            "expm1 lost precision near zero");
+
+    const double rightAngle = std::acos(-1.0) / 2.0;
+    const TensorMeta angles({-rightAngle, 0, rightAngle}, {3});
+    expect(TensorMeta::sin(angles), {3}, {-1, 0, 1});
+    expect(TensorMeta::cos(angles), {3}, {0, 1, 0});
+
+    const TensorMeta trigInput({-1, 0, 1}, {3});
+    expect(TensorMeta::tan(trigInput), {3}, {-std::tan(1.0), 0, std::tan(1.0)});
+    expect(TensorMeta::asin(trigInput), {3}, {-rightAngle, 0, rightAngle});
+    expect(TensorMeta::acos(trigInput), {3}, {2 * rightAngle, rightAngle, 0});
+    expect(TensorMeta::atan(trigInput), {3}, {-rightAngle / 2, 0, rightAngle / 2});
+    expect(TensorMeta::sinh(trigInput), {3}, {-std::sinh(1.0), 0, std::sinh(1.0)});
+    expect(TensorMeta::cosh(trigInput), {3}, {std::cosh(1.0), 1, std::cosh(1.0)});
+
+    const TensorMeta y({1, -1}, {2, 1});
+    const TensorMeta x({1, -1}, {1, 2});
+    expect(TensorMeta::atan2(y, x), {2, 2},
+           {rightAngle / 2, 3 * rightAngle / 2, -rightAngle / 2, -3 * rightAngle / 2});
+    expectError<std::length_error>([&] { TensorMeta::atan2(y, TensorMeta({1, 2, 3}, {3, 1})); },
+                                   "atan2 accepted incompatible shapes");
+
     const TensorMeta threshold({-4, 2}, {2});
     expect(input > threshold, {2, 2}, {0, 0, 1, 0});
     expect(input >= threshold, {2, 2}, {1, 0, 1, 1});

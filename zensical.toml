@@ -21,6 +21,7 @@ Tutorials = [
     { "Following gradients" = "tutorials/02-autograd.md" },
     { "Activations and probabilities" = "tutorials/03-activations.md" },
     { "Train a linear model" = "tutorials/04-training.md" },
+    { "Differentiate tensor math" = "tutorials/05-tensor-math.md" },
 ]
 
 [[project.nav]]
@@ -52,6 +53,7 @@ Releases = [
     { "0.0.0.11" = "releases/0.0.0.11.md" },
     { "0.0.0.12" = "releases/0.0.0.12.md" },
     { "0.0.0.13" = "releases/0.0.0.13.md" },
+    { "0.0.0.14" = "releases/0.0.0.14.md" },
 ]
 
 [project.theme]

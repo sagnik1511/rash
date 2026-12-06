@@ -1,6 +1,6 @@
 # Train a linear model
 
-[Tutorials](index.md) · [Previous lesson](03-activations.md)
+[Tutorials](index.md) · [Previous lesson](03-activations.md) · [Next lesson](05-tensor-math.md)
 
 Fit the line `y = 2x + 1` from four examples. Start the weight and bias at zero and learn both values by minimizing the sum of squared prediction errors.
 

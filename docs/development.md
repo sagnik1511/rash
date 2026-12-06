@@ -39,7 +39,7 @@ ctest --test-dir build/cpp17 -L '^optimizer$' --output-on-failure
 ctest --test-dir build/cpp17 -L '^tensor$' --output-on-failure
 ```
 
-`tensorMetaTests` tests storage and numerical operations directly. `tensorTests` checks the public tensor API and compares analytical gradients with central finite differences for composed arithmetic, batched matmul, and Softmax. The numerical checks use fixed inputs and nonuniform output weights to exercise backward beyond the all-ones seed. `tensorRegression` preserves earlier named regressions, including graph lifetime, activation behavior, and in-place parameter updates.
+`tensorMetaTests` tests storage and numerical operations directly. `tensorTests` checks the public tensor API and compares analytical gradients with central finite differences for composed arithmetic, fractional powers, unary math, broadcasted `atan2()`, batched matmul, and Softmax. The numerical checks use fixed inputs and nonuniform output weights to exercise backward beyond the all-ones seed. `tensorRegression` preserves earlier named regressions, including graph lifetime, activation behavior, and in-place parameter updates.
 
 For a single-file build, use [the Makefile](quickstart.md#compile-one-source-file):
 
@@ -70,6 +70,8 @@ Run one `rash-opz` pass after each completed development change. Pick a workload
 4. Add or update the [release record](releases/index.md) with changes, compatibility, verified checks, and any remaining rollout gates. Use a four-part version and record the actual implementation commit and date when available.
 
 ## Build the documentation
+
+When a change adds or alters public tensor operations or training behavior, update any affected [tutorials](tutorials/index.md) and verify their expected output in both language modes.
 
 Use Python 3.12 to match the GitHub Pages workflow. From the repository root:
 

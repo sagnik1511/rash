@@ -1,6 +1,7 @@
 // make tests/tensorTests.cpp
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -94,6 +95,183 @@ void elementwiseGradientMatchesFiniteDifference() {
     });
 }
 
+void unaryMathGradientsMatchFiniteDifferences() {
+    const std::vector<int> shape{2, 2};
+    const std::vector<double> values{0.15, 0.4, 0.65, 0.85};
+    const Tensor weights({1.2, -0.3, 0.8, -1.1}, shape, false, "weights");
+    const auto check = [&](const auto& unary, const char* name) {
+        Tensor input(values, shape, true, "input");
+        (unary(input) * weights).backward();
+        checkFiniteDifferences(values, shape, input.fetchGrad(), [&](const auto& perturbed) {
+            Tensor constant(perturbed, shape, false, "constant");
+            auto output = unary(constant);
+            require(!output.impl->requiresGrad && output.impl->prev.empty() && !output.impl->_backward,
+                    "Inference unary operation recorded a graph");
+            return static_cast<double>((output * weights).fetchData().sum());
+        }, name);
+    };
+    check([](Tensor& x) { return x.pow(0.5); }, "fractional pow");
+    check([](Tensor& x) { return x.pow(-1.5); }, "negative fractional pow");
+    check([](Tensor& x) { return x.sqrt(); }, "sqrt");
+    check([](Tensor& x) { return x.log(); }, "log");
+    check([](Tensor& x) { return x.log1p(); }, "log1p");
+    check([](Tensor& x) { return x.exp2(); }, "exp2");
+    check([](Tensor& x) { return x.expm1(); }, "expm1");
+    check([](Tensor& x) { return x.log2(); }, "log2");
+    check([](Tensor& x) { return x.log10(); }, "log10");
+    check([](Tensor& x) { return x.sin(); }, "sin");
+    check([](Tensor& x) { return x.cos(); }, "cos");
+    check([](Tensor& x) { return x.tan(); }, "tan");
+    check([](Tensor& x) { return x.asin(); }, "asin");
+    check([](Tensor& x) { return x.acos(); }, "acos");
+    check([](Tensor& x) { return x.atan(); }, "atan");
+    check([](Tensor& x) { return x.sinh(); }, "sinh");
+    check([](Tensor& x) { return x.cosh(); }, "cosh");
+}
+
+void unaryMathDomainsAndShapes() {
+    const double infinity = std::numeric_limits<double>::infinity();
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    Tensor input({-1, 0, 4}, {3}, true, "input");
+
+    auto power = input.pow(0.5);
+    expect(power.fetchData(), {3}, {nan, 0, 2});
+    power.backward();
+    expect(input.fetchGrad(), {3}, {nan, infinity, 0.25});
+
+    input.zeroGrad();
+    auto root = input.sqrt();
+    expect(root.fetchData(), {3}, {nan, 0, 2});
+    root.backward();
+    expect(input.fetchGrad(), {3}, {nan, infinity, 0.25});
+
+    input.zeroGrad();
+    auto logarithm = input.log();
+    expect(logarithm.fetchData(), {3}, {nan, -infinity, std::log(4.0)});
+    logarithm.backward();
+    expect(input.fetchGrad(), {3}, {nan, infinity, 0.25});
+
+    Tensor shifted({-2, -1, 0, 3}, {2, 2}, true, "shifted");
+    auto shiftedLog = shifted.log1p();
+    expect(shiftedLog.fetchData(), {2, 2}, {nan, -infinity, 0, std::log(4.0)});
+    shiftedLog.backward();
+    expect(shifted.fetchGrad(), {2, 2}, {nan, infinity, 1, 0.25});
+
+    Tensor empty(std::vector<double>{}, {2, 0}, true, "empty");
+    auto emptyResult = empty.sqrt() + empty.pow(0.5);
+    emptyResult.backward();
+    expect(emptyResult.fetchData(), {2, 0}, {});
+    expect(empty.fetchGrad(), {2, 0}, {});
+}
+
+void exponentialAndLogarithmBoundaries() {
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const double infinity = std::numeric_limits<double>::infinity();
+
+    Tensor exponents({-40, 1e-20}, {2}, true, "exponents");
+    auto increments = exponents.expm1();
+    const auto values = increments.fetchData();
+    expectNear(values.rawData[0], -1.0, "expm1 large negative input");
+    expectNear(values.rawData[1] / 1e-20, 1.0, "expm1 small input");
+    increments.backward();
+    expectNear(exponents.fetchGrad().rawData[0] / std::exp(-40.0), 1.0,
+               "expm1 derivative after saturation");
+
+    Tensor large(1024.0, true, "large");
+    auto exponential = large.exp2();
+    expect(exponential.fetchData(), {1}, {infinity});
+    exponential.backward();
+    expect(large.fetchGrad(), {1}, {std::ldexp(std::log(2.0), 1024)});
+
+    Tensor input({-1, 0, 1, 8}, {2, 2}, true, "input");
+    auto binaryLogarithm = input.log2();
+    expect(binaryLogarithm.fetchData(), {2, 2}, {nan, -infinity, 0, 3});
+    binaryLogarithm.backward();
+    expect(input.fetchGrad(), {2, 2}, {nan, infinity, 1.0 / std::log(2.0), 1.0 / (8.0 * std::log(2.0))});
+
+    Tensor decimalInput({-1, 0, 1, 100}, {2, 2}, true, "decimal input");
+    auto decimalLogarithm = decimalInput.log10();
+    expect(decimalLogarithm.fetchData(), {2, 2}, {nan, -infinity, 0, 2});
+    decimalLogarithm.backward();
+    expect(decimalInput.fetchGrad(), {2, 2},
+           {nan, infinity, 1.0 / std::log(10.0), 1.0 / (100.0 * std::log(10.0))});
+
+    Tensor extreme({5e-309, 1e308}, {2}, true, "extreme");
+    extreme.log10().backward();
+    const auto extremeGrad = extreme.fetchGrad();
+    expectNear(extremeGrad.rawData[0] * 5e-309, 1.0 / std::log(10.0), "log10 tiny input");
+    expectNear(extremeGrad.rawData[1] * 1e308, 1.0 / std::log(10.0), "log10 large input");
+}
+
+void inverseTrigDomains() {
+    const double pi = std::acos(-1.0);
+    const double infinity = std::numeric_limits<double>::infinity();
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    Tensor input({-2, -1, 0, 1, 2}, {5}, true, "input");
+    auto arcsine = input.asin();
+    expect(arcsine.fetchData(), {5}, {nan, -pi / 2, 0, pi / 2, nan});
+    arcsine.backward();
+    expect(input.fetchGrad(), {5}, {nan, infinity, 1, infinity, nan});
+
+    input.zeroGrad();
+    auto arccosine = input.acos();
+    expect(arccosine.fetchData(), {5}, {nan, pi, pi / 2, 0, nan});
+    arccosine.backward();
+    expect(input.fetchGrad(), {5}, {nan, -infinity, -1, -infinity, nan});
+
+    Tensor large(1e155, true, "large");
+    large.atan().backward();
+    const double gradient = static_cast<double>(large.fetchGrad());
+    expectNear((gradient * 1e155) * 1e155, 1.0, "atan large input");
+}
+
+void atan2GradientsMatchFiniteDifferences() {
+    const Tensor weights({1.2, -0.3, 0.8, -1.1, 0.6, 0.2}, {2, 3}, false, "weights");
+    checkTwoGradients({0.6, -1.2}, {2, 1}, {1.1, -0.9, 1.4}, {1, 3},
+                      [&](Tensor& y, Tensor& x) { return Tensor::atan2(y, x) * weights; });
+}
+
+void atan2BoundariesAndAliases() {
+    const double pi = std::acos(-1.0);
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    Tensor y({1e-200, 1e200, 0}, {3}, true, "y");
+    Tensor x({1e-200, 1e200, 0}, {3}, true, "x");
+    auto angle = Tensor::atan2(y, x);
+    expect(angle.fetchData(), {3}, {pi / 4, pi / 4, 0});
+    angle.backward();
+    const auto dy = y.fetchGrad();
+    const auto dx = x.fetchGrad();
+    expectNear(dy.rawData[0] * 1e-200, 0.5, "atan2 tiny y gradient");
+    expectNear(dx.rawData[0] * 1e-200, -0.5, "atan2 tiny x gradient");
+    expectNear(dy.rawData[1] * 1e200, 0.5, "atan2 large y gradient");
+    expectNear(dx.rawData[1] * 1e200, -0.5, "atan2 large x gradient");
+    expectNear(dy.rawData[2], nan, "atan2 y gradient at origin");
+    expectNear(dx.rawData[2], nan, "atan2 x gradient at origin");
+
+    Tensor finite(1.0, true, "finite");
+    Tensor infinite(std::numeric_limits<double>::infinity(), true, "infinite");
+    auto infiniteAngle = Tensor::atan2(finite, infinite);
+    expect(infiniteAngle.fetchData(), {1}, {0});
+    infiniteAngle.backward();
+    expect(finite.fetchGrad(), {1}, {nan});
+    expect(infinite.fetchGrad(), {1}, {nan});
+
+    Tensor shared(2.0, true, "shared");
+    Tensor::atan2(shared, shared).backward();
+    expect(shared.fetchGrad(), {1}, {0});
+    Tensor frozen(-1.0, false, "frozen");
+    Tensor::atan2(frozen, shared).backward();
+    expect(shared.fetchGrad(), {1}, {0.2});
+    expect(frozen.fetchGrad(), {1}, {0});
+    require(!frozen.impl->hasGradient(), "atan2 recorded a gradient for a frozen coordinate");
+
+    Tensor empty(std::vector<double>{}, {2, 0}, true, "empty");
+    Tensor::atan2(empty, shared).backward();
+    expect(empty.fetchGrad(), {2, 0}, {});
+    expect(shared.fetchGrad(), {1}, {0.2});
+    require(!Tensor::atan2(frozen, frozen).impl->_backward, "Inference atan2 recorded a graph");
+}
+
 void batchedMatmulGradientMatchesFiniteDifference() {
     const std::vector<int> leftShape{2, 1, 2, 3};
     const std::vector<int> rightShape{1, 3, 3, 2};
@@ -128,6 +306,12 @@ int main() {
         {"fresh graphs and constants", freshGraphsAndConstants},
         {"transpose with a weighted gradient", transposeWithWeightedGradient},
         {"elementwise finite differences", elementwiseGradientMatchesFiniteDifference},
+        {"unary math finite differences", unaryMathGradientsMatchFiniteDifferences},
+        {"unary math domains and shapes", unaryMathDomainsAndShapes},
+        {"exponential and logarithm boundaries", exponentialAndLogarithmBoundaries},
+        {"inverse trig domains", inverseTrigDomains},
+        {"broadcasted atan2 finite differences", atan2GradientsMatchFiniteDifferences},
+        {"atan2 boundaries and aliased operands", atan2BoundariesAndAliases},
         {"batched matmul finite differences", batchedMatmulGradientMatchesFiniteDifference},
         {"Softmax finite differences", softmaxGradientMatchesFiniteDifference},
     });

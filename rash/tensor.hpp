@@ -1,9 +1,12 @@
 #pragma once
 
+#include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstddef>
 #include <functional>
 #include <iostream>
+#include <limits>
 #include <memory>
 #include <memory_resource>
 #include <stdexcept>
@@ -376,6 +379,21 @@ class Tensor {
         return out;
     }
 
+    Tensor exp2() {
+        return unaryMath(TensorMeta::exp2, "exp2", [](double value, double result, double gradient) {
+            // The derivative can remain finite just past the forward overflow boundary.
+            const double slope = std::isinf(result) ? std::exp2(value - 1.0) * (2.0 * ln2)
+                                                    : result * ln2;
+            return gradient * slope;
+        });
+    }
+
+    Tensor expm1() {
+        return unaryMath(TensorMeta::expm1, "expm1", [](double value, double, double gradient) {
+            return gradient * std::exp(value);
+        });
+    }
+
     /**
      * @brief Returns the transpose of the tensor.
      */
@@ -416,10 +434,8 @@ class Tensor {
         return out;
     }
 
-    /**
-     *  @brief Computes power of a tensor
-     */
-    Tensor pow(int n) {
+    /// Raise each element to a scalar exponent.
+    Tensor pow(double n) {
         Tensor out(TensorMeta::pow(impl->data_, n), impl->requiresGrad, "pow");
         if (out.impl->requiresGrad) {
             out.impl->prev = {impl};
@@ -435,12 +451,111 @@ class Tensor {
                                 return (value * 2.0) * gradient;
                             }));
                     } else {
-                        p0->accumulateGrad((TensorMeta::pow(p0->data_, double(n) - 1.0) * double(n)) * incGrad);
+                        p0->accumulateGrad(TensorMeta::broadcast(
+                            p0->data_, incGrad, [n](double value, double gradient) {
+                                const double power = n == 3.0 ? value * value : std::pow(value, n - 1.0);
+                                return (power * n) * gradient;
+                            }));
                     }
                 }
             };
         }
         return out;
+    }
+
+    Tensor sqrt() {
+        return unaryMath(TensorMeta::sqrt, "sqrt", [](double, double result, double gradient) {
+            return gradient / (2.0 * result);
+        });
+    }
+
+    Tensor log() {
+        return unaryMath(TensorMeta::log, "log", [](double value, double, double gradient) {
+            return value < 0.0 ? std::numeric_limits<double>::quiet_NaN() : gradient / value;
+        });
+    }
+
+    Tensor log2() {
+        return unaryMath(TensorMeta::log2, "log2", [](double value, double, double gradient) {
+            return logarithmGradient(value, gradient, ln2);
+        });
+    }
+
+    Tensor log10() {
+        return unaryMath(TensorMeta::log10, "log10", [](double value, double, double gradient) {
+            return logarithmGradient(value, gradient, ln10);
+        });
+    }
+
+    Tensor log1p() {
+        return unaryMath(TensorMeta::log1p, "log1p", [](double value, double, double gradient) {
+            return value < -1.0 ? std::numeric_limits<double>::quiet_NaN() : gradient / (1.0 + value);
+        });
+    }
+
+    Tensor sin() {
+        return unaryMath(TensorMeta::sin, "sin", [](double value, double, double gradient) {
+            return gradient * std::cos(value);
+        });
+    }
+
+    Tensor cos() {
+        return unaryMath(TensorMeta::cos, "cos", [](double value, double, double gradient) {
+            return -gradient * std::sin(value);
+        });
+    }
+
+    Tensor tan() {
+        return unaryMath(TensorMeta::tan, "tan", [](double, double result, double gradient) {
+            return gradient * (1.0 + result * result);
+        });
+    }
+
+    Tensor asin() {
+        return unaryMath(TensorMeta::asin, "asin", [](double value, double, double gradient) {
+            return gradient / std::sqrt((1.0 - value) * (1.0 + value));
+        });
+    }
+
+    Tensor acos() {
+        return unaryMath(TensorMeta::acos, "acos", [](double value, double, double gradient) {
+            return -gradient / std::sqrt((1.0 - value) * (1.0 + value));
+        });
+    }
+
+    Tensor atan() {
+        return unaryMath(TensorMeta::atan, "atan", [](double value, double, double gradient) {
+            const double radius = std::hypot(1.0, value);
+            return (gradient / radius) / radius;
+        });
+    }
+
+    /// Compute the signed angle in radians using broadcast-compatible coordinates.
+    static Tensor atan2(const Tensor& y, const Tensor& x) {
+        Tensor out(TensorMeta::atan2(y.impl->data_, x.impl->data_), y.impl->requiresGrad || x.impl->requiresGrad,
+                   "atan2");
+        if (out.impl->requiresGrad) {
+            out.impl->prev = {y.impl, x.impl};
+            out.impl->_backward = [](const TensorImpl& node, const TensorMeta& incoming) {
+                const auto& y = node.prev[0];
+                const auto& x = node.prev[1];
+                if (y->requiresGrad) y->accumulateGrad(atan2Gradient(y->data_, x->data_, incoming, true));
+                if (x->requiresGrad) x->accumulateGrad(atan2Gradient(y->data_, x->data_, incoming, false));
+            };
+        }
+        return out;
+    }
+
+    Tensor sinh() {
+        return unaryMath(TensorMeta::sinh, "sinh", [](double value, double, double gradient) {
+            return gradient * std::cosh(value);
+        });
+    }
+
+    Tensor cosh() {
+        return unaryMath(TensorMeta::cosh, "cosh", [](double value, double, double gradient) {
+            return gradient * std::sinh(value);
+        });
     }
 
     /**
@@ -500,6 +615,60 @@ class Tensor {
             throw std::invalid_argument("Gradient shape must match the tensor data shape");
         }
         impl->updateGrad(std::move(incGrad));
+    }
+
+   private:
+    static constexpr double ln2 = 0.69314718055994530942;
+    static constexpr double ln10 = 2.30258509299404568402;
+
+    static double logarithmGradient(double value, double gradient, double naturalLogOfBase) {
+        if (value < 0.0) return std::numeric_limits<double>::quiet_NaN();
+        const double denominator = value * naturalLogOfBase;
+        if (std::isnormal(denominator)) return gradient / denominator;
+        // Divide by the base factor first if the denominator is outside the normal range.
+        return (gradient / naturalLogOfBase) / value;
+    }
+
+    static TensorMeta atan2Gradient(const TensorMeta& y, const TensorMeta& x, const TensorMeta& incoming, bool forY) {
+        auto partial = TensorMeta::broadcast(y, x, [forY](double yValue, double xValue) {
+            const double radiusSquared = xValue * xValue + yValue * yValue;
+            if (std::isnormal(radiusSquared)) {
+                return (forY ? xValue : -yValue) / radiusSquared;
+            }
+
+            const double scale = std::max(std::abs(xValue), std::abs(yValue));
+            if (scale == 0.0 || !std::isfinite(xValue) || !std::isfinite(yValue)) {
+                return std::numeric_limits<double>::quiet_NaN();
+            }
+            // Scale enormous and tiny coordinates before squaring.
+            const double scaledX = xValue / scale;
+            const double scaledY = yValue / scale;
+            const double scaledRadiusSquared = scaledX * scaledX + scaledY * scaledY;
+            return ((forY ? scaledX : -scaledY) / scaledRadiusSquared) / scale;
+        });
+        for (std::size_t i = 0; i < partial.rawData.size(); ++i) {
+            partial.rawData[i] *= incoming.rawData[i];
+        }
+        return partial;
+    }
+
+    template <typename Forward, typename Backward>
+    Tensor unaryMath(Forward forward, const char* tag, Backward backward) {
+        Tensor out(forward(impl->data_), impl->requiresGrad, tag);
+        if (out.impl->requiresGrad) {
+            out.impl->prev = {impl};
+            out.impl->_backward = [backward](const TensorImpl& node, const TensorMeta& incoming) {
+                const auto& parent = node.prev[0];
+                const auto& input = parent->data_.rawData;
+                const auto& output = node.data_.rawData;
+                TensorMeta gradient(incoming.shape());
+                for (std::size_t i = 0; i < gradient.rawData.size(); ++i) {
+                    gradient.rawData[i] = backward(input[i], output[i], incoming.rawData[i]);
+                }
+                parent->accumulateGrad(std::move(gradient));
+            };
+        }
+        return out;
     }
 };
 

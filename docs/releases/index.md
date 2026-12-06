@@ -21,7 +21,8 @@ Historical versions were assigned from Git history. Their status refers to the s
 | [0.0.0.10](0.0.0.10.md) | Committed | 2025-04-17 | [`5297697`](https://github.com/sagnik1511/rash/commit/52976971789cfeef8689a348cf17000366c08ce0) | Restore the documentation publish directory |
 | [0.0.0.11](0.0.0.11.md) | Committed | 2026-12-06 | [`6c8ec5e`](https://github.com/sagnik1511/rash/commit/6c8ec5ea6b073397603f1c74c465e8df48470436) | C++17 baseline, C++20 support, autograd and activation updates, and Zensical docs |
 | [0.0.0.12](0.0.0.12.md) | Committed | 2026-12-06 | [`b3fdb17`](https://github.com/sagnik1511/rash/commit/b3fdb17901df70f27470b429a55374d342608f7d) | Tensor hot paths, backward scheduling, and in-place gradient updates |
-| [0.0.0.13](0.0.0.13.md) | Pending | — | Working tree | SGD, momentum, and Adam |
+| [0.0.0.13](0.0.0.13.md) | Committed | 2026-12-06 | [`15d2c0a`](https://github.com/sagnik1511/rash/commit/15d2c0af765e2702a4a857244e4768a2d1650471) | SGD, momentum, and Adam |
+| [0.0.0.14](0.0.0.14.md) | Pending | — | Working tree | Fractional powers and differentiable logarithmic and trigonometric math |
 
 ## Maintain the history
 

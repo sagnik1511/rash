@@ -187,6 +187,56 @@ static Result matmul(int iterations) {
     return result;
 }
 
+static Result power(int iterations) {
+    Tensor input(filled({4096}), true, "power input");
+    for (int i = 0; i < iterations; ++i) {
+        input.zeroGrad();
+        auto result = input.pow(3);
+        result.backward();
+        observe(input.impl->grad);
+    }
+    Result result;
+    result.checksum = static_cast<double>(input.fetchGrad().sum());
+    return result;
+}
+
+#ifdef RASH_BENCH_EXP2
+static Result exp2Backward(int iterations) {
+    Tensor input(filled({1024}, 10.0), true, "exponents");
+    Result result;
+    for (int step = 1; step <= iterations; ++step) {
+        input.zeroGrad();
+        auto output = input.exp2();
+        output.backward();
+        for (std::size_t checkpoint = 0; checkpoint < rssCheckpoints.size(); ++checkpoint) {
+            if (step == rssCheckpoints[checkpoint]) result.rssMiB[checkpoint] = residentMemoryMiB();
+        }
+    }
+    result.checksum = static_cast<double>(input.fetchGrad().sum());
+    return result;
+}
+#endif
+
+#ifdef RASH_BENCH_ATAN2
+static Result atan2Broadcast(int iterations) {
+    Tensor y(filled({64, 1}) + 0.4, true, "y");
+    Tensor x(filled({1, 64}) + 0.7, true, "x");
+    Result result;
+    for (int step = 1; step <= iterations; ++step) {
+        y.zeroGrad();
+        x.zeroGrad();
+        auto angle = Tensor::atan2(y, x);
+        angle.backward();
+        for (std::size_t checkpoint = 0; checkpoint < rssCheckpoints.size(); ++checkpoint) {
+            if (step == rssCheckpoints[checkpoint]) result.rssMiB[checkpoint] = residentMemoryMiB();
+        }
+    }
+    result.checksum = static_cast<double>(y.fetchGrad().sum()) + static_cast<double>(x.fetchGrad().sum());
+    return result;
+}
+
+#endif
+
 static Result softmax(int iterations) {
     Tensor logits(filled({256, 128}), true, "logits");
     Tensor weights(filled({128}), false, "weights");
@@ -251,7 +301,15 @@ int main(int argc, char** argv) {
     };
     const Workload workloads[]{{"training", 30000, nullptr}, {"broadcast", 240, broadcast},
                                {"broadcast-gradient", 240, broadcastGradient}, {"reduce", 240, reduce},
-                               {"matmul", 100, matmul}, {"softmax", 500, softmax}, {"retention", 20000, retention}};
+                               {"matmul", 100, matmul}, {"power", 2000, power}, {"softmax", 500, softmax},
+                               {"retention", 20000, retention},
+#ifdef RASH_BENCH_EXP2
+                               {"exp2", 20000, exp2Backward},
+#endif
+#ifdef RASH_BENCH_ATAN2
+                               {"atan2", 20000, atan2Broadcast},
+#endif
+    };
     const auto entry = std::find_if(std::begin(workloads), std::end(workloads),
                                     [&](const Workload& item) { return item.name == workload; });
     if (entry == std::end(workloads)) {

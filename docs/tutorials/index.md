@@ -2,7 +2,7 @@
 
 [Documentation](../index.md) · [Quickstart](../quickstart.md) · [API reference](../api.md)
 
-Work through four small programs to learn RASH. Each lesson contains a complete C++ source file and shows the expected output.
+Work through these short programs to learn RASH. Each lesson contains a complete C++ source file and shows the expected output.
 
 | Lesson | What you will do |
 | --- | --- |
@@ -10,6 +10,7 @@ Work through four small programs to learn RASH. Each lesson contains a complete 
 | [Following gradients](02-autograd.md) | Trace two branches through a shared tensor and reset gradients before the next pass. |
 | [Activations and probabilities](03-activations.md) | Apply Softmax to a batch and backpropagate a weighted score. |
 | [Train a linear model](04-training.md) | Fit a line end to end with a forward pass, backward pass, and parameter updates. |
+| [Differentiate tensor math](05-tensor-math.md) | Differentiate fractional powers, exponentials, and logarithms, then backpropagate through broadcasted angles. |
 
 ## Build and run a lesson
 
