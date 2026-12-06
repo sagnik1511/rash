@@ -768,6 +768,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="File readers">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#dataset-transforms" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Dataset transforms
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1606,6 +1623,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="File readers">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#dataset-transforms" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Dataset transforms
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2038,6 +2072,65 @@
 <p>For JPEG and PNG, define <code>RASH_ENABLE_STB_IMAGE</code> for the target, supply <code>stb_image.h</code> on its include path, and use <code>readStbImage(path, requestedChannels = 0)</code> from <code>rash/data/image.hpp</code>. Define <code>STB_IMAGE_IMPLEMENTATION</code> before the first inclusion of the RASH image header in exactly one source file. Channel count zero uses the decoded source channel count. Values 1–4 request grayscale, grayscale with alpha, RGB, or RGBA. The result uses the same <code>C × H × W</code> layout. <a href="https://github.com/nothings/stb/blob/master/stb_image.h">Upstream stb_image header</a></p>
 <p>The optional <code>readAudio()</code> function uses FFmpeg 5.1 or newer for MP3 and M4A. The CMake target <code>RASH::ffmpeg_audio</code> supplies the feature definition and links the codec libraries. It preserves the decoded sample rate and channel order and returns interleaved doubles. Lossy decoding can leave encoder padding at the end of a clip or produce peaks outside the nominal −1 to 1 range. The output reflects the decoded samples without clipping. See the <a href="../tutorials/07-dataset-files/#read-mp3-and-m4a">audio setup</a> for linking.</p>
 <p>Each image call decodes a single image and each audio call decodes an entire clip. CSV fields and text are kept as strings. Each reader reports file or format errors with an exception. See the <a href="../tutorials/07-dataset-files/">file-loading tutorial</a> for using the readers inside <code>fetch_item</code>.</p>
+<h3 id="dataset-transforms">Dataset transforms<a class="headerlink" href="#dataset-transforms" title="Permanent link">&para;</a></h3>
+<p>Apply transforms inside <code>fetch_item()</code> after decoding a sample. The functions live in <code>rash::data</code> and use the same headers as their file readers.</p>
+<table>
+<thead>
+<tr>
+<th>Data</th>
+<th>Function</th>
+<th>Behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Image</td>
+<td><code>resizeImage(image, height, width, method = Bilinear)</code></td>
+<td>Resamples pixel centers. Choose <code>ImageInterpolation::Nearest</code> for masks or discrete values.</td>
+</tr>
+<tr>
+<td>Image</td>
+<td><code>rotateImage(image, degrees, expand = true, fill = 0, method = Bilinear)</code></td>
+<td>Rotates counterclockwise for positive angles. A fixed canvas is useful when every sample must have the same shape.</td>
+</tr>
+<tr>
+<td>Image</td>
+<td><code>cropImage(image, top, left, height, width)</code>, <code>flipImage(image, horizontal = true, vertical = false)</code></td>
+<td>Crops an in-bounds rectangle or mirrors the selected axes.</td>
+</tr>
+<tr>
+<td>Image</td>
+<td><code>adjustImage(image, brightness, contrast = 1)</code></td>
+<td>Adds brightness in byte units, scales contrast around 127.5, and clips the result to 0–255.</td>
+</tr>
+<tr>
+<td>Audio</td>
+<td><code>resampleAudio(clip, sampleRate)</code></td>
+<td>Converts sample rate per channel. Uses linear interpolation when upsampling and a weighted box average when downsampling.</td>
+</tr>
+<tr>
+<td>Audio</td>
+<td><code>cropAudio(clip, startFrame, frames)</code>, <code>padAudio(clip, frames, fill = 0)</code>, <code>shiftAudio(clip, offset, fill = 0)</code></td>
+<td>Operates on whole interleaved frames. Padding extends the end. Positive shifts delay the signal and keep the original frame count.</td>
+</tr>
+<tr>
+<td>Audio</td>
+<td><code>gainAudio(clip, gain)</code>, <code>addAudioNoise(clip, standardDeviation, engine)</code></td>
+<td>Scales amplitude or adds Gaussian noise to the samples. Amplitudes remain doubles with no clipping step.</td>
+</tr>
+<tr>
+<td>Text</td>
+<td><code>normalizeText(text, lowercase = false)</code>, <code>splitWords(text)</code>, <code>joinWords(words)</code></td>
+<td>Normalizes ASCII whitespace, optionally lowercases ASCII letters, or splits and joins whitespace-delimited tokens. UTF-8 bytes in each token are preserved.</td>
+</tr>
+<tr>
+<td>Text</td>
+<td><code>resizeWords(words, size, padding = "&lt;pad&gt;")</code>, <code>dropWords(words, probability, engine)</code>, <code>swapAdjacentWords(words, engine)</code></td>
+<td>Truncates or pads a token list, drops tokens independently, or swaps one randomly selected adjacent pair.</td>
+</tr>
+</tbody>
+</table>
+<p>Images stay in <code>C × H × W</code> order. Audio stays interleaved as <code>{frames, channels}</code>. Configure augmentation inside the dataset so the same reader can supply training and evaluation samples. <a href="../tutorials/07-dataset-files/#prepare-and-augment-samples">Runnable preprocessing and augmentation example</a> · <a href="../tutorials/07-dataset-files/#image-transforms">Image examples</a> · <a href="../tutorials/07-dataset-files/#audio-transforms">Audio waveforms</a> · <a href="../tutorials/07-dataset-files/#text-transforms">Text examples</a></p>
 <h2 id="network-and-linear">Network and Linear<a class="headerlink" href="#network-and-linear" title="Permanent link">&para;</a></h2>
 <p>Derive from <code>rash::Network</code> and define <code>Tensor forwardImpl(Inputs inputs, bool train)</code>. <code>Inputs</code> is a <code>std::initializer_list&lt;Tensor&gt;</code>. Use ordinary tensor operations in the body, and pass <code>train</code> to child layers. A single-input layer can be called as <code>layer(input, train)</code>.</p>
 <table>

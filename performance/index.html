@@ -1081,6 +1081,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#dataset-transform-costs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Dataset transform costs
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2156,6 +2167,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#dataset-transform-costs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Dataset transform costs
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -3088,6 +3110,34 @@ clang++<span class="w"> </span>-std<span class="o">=</span>c++20<span class="w">
 </tbody>
 </table>
 <p>Five alternating runs per version after warmup on macOS arm64 with Apple Clang 21, C++20, <code>-O3 -DNDEBUG</code>, and <code>-Wl,-dead_strip,-x</code>. To reproduce, include <code>rash/data/audio.hpp</code> and <code>rash/data/image.hpp</code> in one translation unit and call either reader based on a command-line argument. Compile once per run with the appropriate checkout on the include path. Both executables listed only libc++ and libSystem as dynamic dependencies. The timing ranges overlapped. This pass measured build time and binary size because the decoder code was moved without algorithm changes.</p>
+<h2 id="dataset-transform-costs">Dataset transform costs<a class="headerlink" href="#dataset-transform-costs" title="Permanent link">&para;</a></h2>
+<p>The nearest-neighbor resize fast path copies samples directly. The first implementation used the same interpolation arithmetic as bilinear resize, with both interpolation weights zero. Text normalization folds whitespace in one pass. Its comparison path splits the input into token strings and joins them with spaces.</p>
+<table>
+<thead>
+<tr>
+<th>Workload</th>
+<th style="text-align: right;">Comparison wall time</th>
+<th style="text-align: right;">Final wall time</th>
+<th style="text-align: right;">Comparison / final peak RSS</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Resize 240 RGB images from 640 × 480 to 224 × 224 with nearest-neighbor sampling</td>
+<td style="text-align: right;">48.26 ms</td>
+<td style="text-align: right;">13.32 ms</td>
+<td style="text-align: right;">2.45 / 2.45 MiB</td>
+</tr>
+<tr>
+<td>Normalize a whitespace-heavy line 3,500 times</td>
+<td style="text-align: right;">96.39 ms</td>
+<td style="text-align: right;">67.57 ms</td>
+<td style="text-align: right;">2.64 / 2.28 MiB</td>
+</tr>
+</tbody>
+</table>
+<p>Medians of five alternating runs per path after warmup, on macOS arm64 with Apple Clang 21, C++20, and <code>-O3 -DNDEBUG</code>. For the resize workload, fill a CHW image with bytes <code>(17 * index) % 256</code>. At iteration <code>i</code>, sum output pixel <code>(373 * i) % outputSize</code>. Both paths produced checksum 31006. For the text workload, build the line from 550 copies of <code>"   alpha\t beta\n gamma   "</code>, and at iteration <code>i</code> add the output length and byte <code>(17 * i) % outputSize</code>. Both paths produced checksum 33043600. Measure the loop with <code>std::chrono::steady_clock</code> and peak RSS with <code>getrusage(RUSAGE_SELF)</code> on macOS.</p>
+<p>For audio downsampling, computing each window's normalization factor once took a median 23.03 ms versus 23.74 ms for dividing every source weight by the window width. Peak RSS was 6.23 MiB versus 6.22 MiB and the timing ranges overlapped. The same build setup resampled five seconds of 48 kHz stereo to 16 kHz 64 times per run. Set source sample <code>j</code> to <code>j % 17</code> and sum output sample <code>(37 * iteration) % outputSize</code> after each conversion. Both paths produced approximately 516.666667.</p>
 
 
 

@@ -644,6 +644,56 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#prepare-and-augment-samples" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Prepare and augment samples
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Prepare and augment samples">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#image-transforms" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Image transforms
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#audio-transforms" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Audio transforms
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#text-transforms" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Text transforms
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1454,6 +1504,56 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#prepare-and-augment-samples" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Prepare and augment samples
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Prepare and augment samples">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#image-transforms" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Image transforms
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#audio-transforms" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Audio transforms
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#text-transforms" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Text transforms
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1610,6 +1710,58 @@ batch 1
 ./build/bin/batch_audio<span class="w"> </span>track.m4a<span class="w"> </span>track.m4a<span class="w"> </span>track.m4a
 </code></pre></div>
 <p>Choose a common sample rate, clip length, and channel count for training. Apply resampling, cropping, or padding in <code>fetch_item()</code> when the files differ. The loader checks matching sample shapes within each batch. The sample rate stays file metadata and is available before converting each clip.</p>
+<h2 id="prepare-and-augment-samples">Prepare and augment samples<a class="headerlink" href="#prepare-and-augment-samples" title="Permanent link">&para;</a></h2>
+<p>Call the transforms inside <code>fetch_item()</code> to prepare a sample before batching. Use fixed output sizes in both training and evaluation. Apply random transforms only for training.</p>
+<p>The program below reads a PGM or PPM image, a PCM WAV clip, and the first line of a text file. It produces a 64 × 64 image, 4,000 audio frames at 16 kHz, and eight words. The optional <code>train</code> argument enables augmentation with a seeded engine.</p>
+<div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/data/audio.hpp"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/data/image.hpp"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/data/text.hpp"</span>
+
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;iostream&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;random&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string_view&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;utility&gt;</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">argc</span><span class="p">,</span><span class="w"> </span><span class="kt">char</span><span class="o">**</span><span class="w"> </span><span class="n">argv</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">argc</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">4</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">argc</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">5</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">train</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">argc</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">5</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="p">(</span><span class="n">argv</span><span class="p">[</span><span class="mi">4</span><span class="p">])</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s">"train"</span><span class="p">;</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">mt19937</span><span class="w"> </span><span class="n">engine</span><span class="p">(</span><span class="mi">42</span><span class="p">);</span>
+
+<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">image</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">data</span><span class="o">::</span><span class="n">resizeImage</span><span class="p">(</span><span class="n">rash</span><span class="o">::</span><span class="n">data</span><span class="o">::</span><span class="n">readImage</span><span class="p">(</span><span class="n">argv</span><span class="p">[</span><span class="mi">1</span><span class="p">]),</span><span class="w"> </span><span class="mi">64</span><span class="p">,</span><span class="w"> </span><span class="mi">64</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">train</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">bernoulli_distribution</span><span class="p">(</span><span class="mf">0.5</span><span class="p">)(</span><span class="n">engine</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">image</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">data</span><span class="o">::</span><span class="n">flipImage</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">image</span><span class="p">));</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">clip</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">data</span><span class="o">::</span><span class="n">resampleAudio</span><span class="p">(</span><span class="n">rash</span><span class="o">::</span><span class="n">data</span><span class="o">::</span><span class="n">readWav</span><span class="p">(</span><span class="n">argv</span><span class="p">[</span><span class="mi">2</span><span class="p">]),</span><span class="w"> </span><span class="mi">16000</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">clip</span><span class="p">.</span><span class="n">frames</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">4000</span><span class="p">)</span><span class="w"> </span><span class="n">clip</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">data</span><span class="o">::</span><span class="n">cropAudio</span><span class="p">(</span><span class="n">clip</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">4000</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">clip</span><span class="p">.</span><span class="n">frames</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">4000</span><span class="p">)</span><span class="w"> </span><span class="n">clip</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">data</span><span class="o">::</span><span class="n">padAudio</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">clip</span><span class="p">),</span><span class="w"> </span><span class="mi">4000</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">train</span><span class="p">)</span><span class="w"> </span><span class="n">clip</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">data</span><span class="o">::</span><span class="n">addAudioNoise</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">clip</span><span class="p">),</span><span class="w"> </span><span class="mf">0.01</span><span class="p">,</span><span class="w"> </span><span class="n">engine</span><span class="p">);</span>
+
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">data</span><span class="o">::</span><span class="n">TextReader</span><span class="w"> </span><span class="n">reader</span><span class="p">(</span><span class="n">argv</span><span class="p">[</span><span class="mi">3</span><span class="p">]);</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">line</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">reader</span><span class="p">.</span><span class="n">next</span><span class="p">();</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">line</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">words</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">data</span><span class="o">::</span><span class="n">splitWords</span><span class="p">(</span><span class="n">rash</span><span class="o">::</span><span class="n">data</span><span class="o">::</span><span class="n">normalizeText</span><span class="p">(</span><span class="o">*</span><span class="n">line</span><span class="p">,</span><span class="w"> </span><span class="nb">true</span><span class="p">));</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">train</span><span class="p">)</span><span class="w"> </span><span class="n">words</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">data</span><span class="o">::</span><span class="n">dropWords</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">words</span><span class="p">),</span><span class="w"> </span><span class="mf">0.1</span><span class="p">,</span><span class="w"> </span><span class="n">engine</span><span class="p">);</span>
+<span class="w">    </span><span class="n">words</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">data</span><span class="o">::</span><span class="n">resizeWords</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">words</span><span class="p">),</span><span class="w"> </span><span class="mi">8</span><span class="p">);</span>
+
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">image</span><span class="p">.</span><span class="n">channels</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">" x "</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">image</span><span class="p">.</span><span class="n">height</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">" x "</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">image</span><span class="p">.</span><span class="n">width</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">'\n'</span><span class="p">;</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">clip</span><span class="p">.</span><span class="n">frames</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">" frames at "</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">clip</span><span class="p">.</span><span class="n">sampleRate</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">" Hz</span><span class="se">\n</span><span class="s">"</span><span class="p">;</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">words</span><span class="p">.</span><span class="n">size</span><span class="p">()</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">" tokens</span><span class="se">\n</span><span class="s">"</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Save the program as <code>augment_sample.cpp</code> and run it with your own files.</p>
+<div class="highlight"><pre><span></span><code>make<span class="w"> </span>augment_sample.cpp
+./build/bin/augment_sample<span class="w"> </span>sample.ppm<span class="w"> </span>clip.wav<span class="w"> </span>notes.txt<span class="w"> </span>train
+</code></pre></div>
+<h3 id="image-transforms">Image transforms<a class="headerlink" href="#image-transforms" title="Permanent link">&para;</a></h3>
+<p><img alt="The same arrow after nearest and bilinear resizing, cropping, horizontal and vertical flips, expanded and fixed-canvas rotation, and a brightness and contrast adjustment." src="../../diagrams/augment-image.svg" /></p>
+<p>Each panel starts from the original image, and sizes are shown as height × width. Nearest-neighbor selects an existing pixel. Bilinear blends neighboring pixels. Apply the same geometry with nearest-neighbor sampling to segmentation masks so class values stay intact. Rotation can expand the canvas or crop to the original size. Pixels beyond the source use the fill value.</p>
+<h3 id="audio-transforms">Audio transforms<a class="headerlink" href="#audio-transforms" title="Permanent link">&para;</a></h3>
+<p><img alt="Waveforms show the original clip, cropping and padding, a time shift, downsampled points, half gain, and Gaussian noise." src="../../diagrams/augment-audio.svg" /></p>
+<p>The dashed line is the original waveform wherever it is overlaid. Cropping removes frames and padding appends silence. A positive shift delays the signal while keeping the clip length. The resampling panel zooms in on a two-millisecond window so you can see the larger spacing between samples at 4 kHz. Gain changes amplitude. Noise introduces variation, including in silent portions of the clip.</p>
+<h3 id="text-transforms">Text transforms<a class="headerlink" href="#text-transforms" title="Permanent link">&para;</a></h3>
+<p><img alt="A raw line becomes four normalized words. Separate examples drop a word, swap adjacent words, truncate the list, and add a padding token." src="../../diagrams/augment-text.svg" /></p>
+<p>The illustrated token deletion and swap are example outcomes. In a training pipeline, choose any random text changes before padding or truncating to the target length. Then map the resulting tokens to IDs before building a tensor. <a href="../../api/#dataset-transforms">Transform API</a></p>
 
 
 
