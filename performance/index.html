@@ -616,6 +616,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#record-optimization-results" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Record optimization results
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#recorded-comparison" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -623,6 +634,34 @@
       </span>
     </span>
   </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cpu-hot-path-pass" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        CPU hot-path pass
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="CPU hot-path pass">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reproduce-the-comparison" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reproduce the comparison
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1057,6 +1096,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../releases/0.0.0.12/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0.0.0.12
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -1128,6 +1194,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#record-optimization-results" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Record optimization results
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#recorded-comparison" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1135,6 +1212,34 @@
       </span>
     </span>
   </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cpu-hot-path-pass" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        CPU hot-path pass
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="CPU hot-path pass">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reproduce-the-comparison" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reproduce the comparison
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1213,6 +1318,30 @@
 <span class="p">}</span>
 </code></pre></div>
 <p>The fixed code exits successfully. The original callback captured its result strongly, which made the weak pointer remain live. An unreachable training branch hit the same ownership problem. <code>tests/tensorRegression.cpp</code> includes both checks.</p>
+<h2 id="record-optimization-results">Record optimization results<a class="headerlink" href="#record-optimization-results" title="Permanent link">&para;</a></h2>
+<p>Use the same benchmark for the baseline and the optimized build. Fix the input or seed, shape, iteration count, compiler and language mode, build flags, OpenBLAS version and thread count, and logging settings. Measure the affected phase separately when a whole-program timing would hide the change. For a timing comparison, record the number of runs and the statistic used. For memory growth, compare several iteration counts and distinguish current RSS, peak RSS, and allocation events.</p>
+<p>Add a short entry to this guide for each optimization session. Include the revision or working-tree state, the reproduction command, the workload and environment, and the correctness checks that passed. Report each metric with units and both measurements.</p>
+<table>
+<thead>
+<tr>
+<th>Workload</th>
+<th>Metric</th>
+<th style="text-align: right;">Baseline</th>
+<th style="text-align: right;">After</th>
+<th>Interpretation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Operation or loop with fixed inputs</td>
+<td>Elapsed time, RSS, or allocation count</td>
+<td style="text-align: right;">Measured value</td>
+<td style="text-align: right;">Measured value</td>
+<td>Scope, variability, or tradeoff</td>
+</tr>
+</tbody>
+</table>
+<p>If the difference is within measurement noise, record that result. If a profile cannot run, state the blocker and mark the metric pending. Keep previous measurements tied to their original workload and revision.</p>
 <h2 id="recorded-comparison">Recorded comparison<a class="headerlink" href="#recorded-comparison" title="Permanent link">&para;</a></h2>
 <p>These measurements characterize one workload on one machine. Use them to understand the mechanisms and repeat the experiment with your own shapes when making performance claims.</p>
 <p>The RSS probe built the same program against the original <code>5297697</code> headers and the revised headers. Each iteration zeroed a 256-element parameter's gradient, built a shared intermediate and an unused exponential branch, then backpropagated through a separate multiplication loss. The release build used Clang, OpenBLAS with one thread, and macOS <code>task_info</code> for RSS.</p>
@@ -1243,6 +1372,85 @@
 </tbody>
 </table>
 <p>A separate release-build allocation probe on <code>512 × 512</code> double tensors counted 51 → 2 allocations for 2D matmul, 262,155 → 7 for transpose, and 40 → 3 for inference ReLU. Each revised operation made one payload-sized allocation. These counts describe allocation events during the operation. Measure peak RSS and elapsed time separately when comparing those metrics.</p>
+<h2 id="cpu-hot-path-pass">CPU hot-path pass<a class="headerlink" href="#cpu-hot-path-pass" title="Permanent link">&para;</a></h2>
+<p>The <code>0.0.0.12</code> candidate was compared with source commit <code>6c8ec5e</code> on macOS arm64 using Apple Clang 21, C++20, <code>-O3 -DNDEBUG</code>, and OpenBLAS 0.3.29 with one thread. The workloads use fixed values, no per-step logging, and a warmup before measurement. Times are medians of five separate runs per build, alternating the order. Allocation counts come from a separate build that counts C++ <code>operator new</code> calls, excluding OpenBLAS's internal allocations.</p>
+<table>
+<thead>
+<tr>
+<th>Workload</th>
+<th style="text-align: right;">Baseline ms</th>
+<th style="text-align: right;">After ms</th>
+<th style="text-align: right;">Baseline allocations</th>
+<th style="text-align: right;">After allocations</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Two-layer training, 30,000 steps</td>
+<td style="text-align: right;">588.64</td>
+<td style="text-align: right;">420.34</td>
+<td style="text-align: right;">4,230,042</td>
+<td style="text-align: right;">1,650,036</td>
+</tr>
+<tr>
+<td>Add a 512-element bias to 1,024 rows, 240 calls</td>
+<td style="text-align: right;">301.22</td>
+<td style="text-align: right;">34.40</td>
+<td style="text-align: right;">1,204</td>
+<td style="text-align: right;">1,204</td>
+</tr>
+<tr>
+<td>Reduce a broadcast gradient of the same shape, 240 calls</td>
+<td style="text-align: right;">291.70</td>
+<td style="text-align: right;">21.58</td>
+<td style="text-align: right;">484</td>
+<td style="text-align: right;">484</td>
+</tr>
+<tr>
+<td>Sum 1,024 rows of 512 elements, 240 calls</td>
+<td style="text-align: right;">519.20</td>
+<td style="text-align: right;">95.10</td>
+<td style="text-align: right;">1,682</td>
+<td style="text-align: right;">722</td>
+</tr>
+<tr>
+<td>Plain 384 × 384 GEMM, 100 calls</td>
+<td style="text-align: right;">106.45</td>
+<td style="text-align: right;">106.31</td>
+<td style="text-align: right;">202</td>
+<td style="text-align: right;">202</td>
+</tr>
+<tr>
+<td>Softmax with weighted backward on 256 × 128 logits, 500 calls</td>
+<td style="text-align: right;">182.06</td>
+<td style="text-align: right;">113.77</td>
+<td style="text-align: right;">14,006</td>
+<td style="text-align: right;">10,006</td>
+</tr>
+<tr>
+<td>Discarded exponential branch, 20,000 steps</td>
+<td style="text-align: right;">42.67</td>
+<td style="text-align: right;">38.96</td>
+<td style="text-align: right;">580,007</td>
+<td style="text-align: right;">420,007</td>
+</tr>
+</tbody>
+</table>
+<p>The training workload's final loss checksum was identical in both builds. In a separate phase-timed run, the forward, backward, and update totals moved from 268.68, 288.03, and 29.01 ms to 214.33, 193.12, and 1.27 ms, respectively. These phase measurements use three runs and a separate timer around each phase.</p>
+<p>The plain GEMM comparison was within observed timing variability. In the discarded-branch workload, resident memory stayed flat at approximately 2.30 MiB before and 2.25 MiB after, sampled at 1,000, 10,000, and 20,000 steps. The small RSS difference does not establish a peak-memory improvement.</p>
+<h3 id="reproduce-the-comparison">Reproduce the comparison<a class="headerlink" href="#reproduce-the-comparison" title="Permanent link">&para;</a></h3>
+<p>From the repository root, compile the same benchmark against the baseline headers and the current headers. The baseline macro selects the previous ANN weight layout and parameter update expression. Other workloads use the same public operations in both builds.</p>
+<div class="highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>build/profile/base
+git<span class="w"> </span>archive<span class="w"> </span>6c8ec5e<span class="w"> </span>rash<span class="w"> </span><span class="p">|</span><span class="w"> </span>tar<span class="w"> </span>-x<span class="w"> </span>-C<span class="w"> </span>build/profile/base
+<span class="nv">cxx</span><span class="o">=</span><span class="si">${</span><span class="nv">CXX</span><span class="k">:-</span><span class="nv">c</span><span class="p">++</span><span class="si">}</span>
+<span class="s2">"</span><span class="nv">$cxx</span><span class="s2">"</span><span class="w"> </span>-std<span class="o">=</span>c++20<span class="w"> </span>-O3<span class="w"> </span>-DNDEBUG<span class="w"> </span>-DRASH_BENCH_BASELINE<span class="w"> </span>-Ibuild/profile/base<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>benchmarks/profile.cpp<span class="w"> </span><span class="k">$(</span>pkg-config<span class="w"> </span>--cflags-only-I<span class="w"> </span>--libs<span class="w"> </span>openblas<span class="k">)</span><span class="w"> </span>-o<span class="w"> </span>build/profile/before
+<span class="s2">"</span><span class="nv">$cxx</span><span class="s2">"</span><span class="w"> </span>-std<span class="o">=</span>c++20<span class="w"> </span>-O3<span class="w"> </span>-DNDEBUG<span class="w"> </span>-I.<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>benchmarks/profile.cpp<span class="w"> </span><span class="k">$(</span>pkg-config<span class="w"> </span>--cflags-only-I<span class="w"> </span>--libs<span class="w"> </span>openblas<span class="k">)</span><span class="w"> </span>-o<span class="w"> </span>build/profile/after
+<span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>build/profile/before<span class="w"> </span>training
+<span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>build/profile/after<span class="w"> </span>training
+</code></pre></div>
+<p>Use <code>broadcast</code>, <code>broadcast-gradient</code>, <code>reduce</code>, <code>matmul</code>, <code>softmax</code>, or <code>retention</code> to run the other workloads. Build separate binaries with <code>-DRASH_BENCH_ALLOCATIONS</code> for allocation counts. Use <code>training --phases</code> to collect phase timings. The retention workload reports RSS checkpoints on macOS. For local compiler setup, see <a href="../quickstart/#macos">macOS</a>.</p>
 
 
 

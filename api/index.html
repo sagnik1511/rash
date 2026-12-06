@@ -1057,6 +1057,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../releases/0.0.0.12/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0.0.0.12
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -1209,8 +1236,8 @@
 </tr>
 <tr>
 <td>Train</td>
-<td><code>backward()</code>, <code>zeroGrad()</code>, <code>updateData(TensorMeta)</code></td>
-<td>Backward consumes the recorded graph and seeds each root element with one. Reset leaf gradients before the next step as needed. Update parameters after backward. Values passed to <code>updateData()</code> or <code>updateGrad()</code> must match the tensor shape.</td>
+<td><code>backward()</code>, <code>zeroGrad()</code>, <code>applyGradient(learningRate)</code>, <code>updateData(TensorMeta)</code></td>
+<td>Backward consumes the recorded graph and seeds each root element with one. Reset leaf gradients before the next step as needed. Update parameters after backward. Values passed to <code>updateData()</code> or <code>updateGrad()</code> must match the tensor shape. <code>applyGradient()</code> subtracts the scaled, stored gradient in place and leaves the gradient available for inspection. A tensor with no stored gradient stays unchanged.</td>
 </tr>
 </tbody>
 </table>

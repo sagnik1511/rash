@@ -1054,6 +1054,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.0.0.12/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0.0.0.12
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -1213,8 +1240,8 @@
 <span class="w">        </span><span class="p">}</span>
 <span class="w">        </span><span class="n">errors</span><span class="p">.</span><span class="n">backward</span><span class="p">();</span>
 
-<span class="w">        </span><span class="n">weight</span><span class="p">.</span><span class="n">updateData</span><span class="p">(</span><span class="n">weight</span><span class="p">.</span><span class="n">fetchData</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">weight</span><span class="p">.</span><span class="n">fetchGrad</span><span class="p">()</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">learningRate</span><span class="p">);</span>
-<span class="w">        </span><span class="n">bias</span><span class="p">.</span><span class="n">updateData</span><span class="p">(</span><span class="n">bias</span><span class="p">.</span><span class="n">fetchData</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">bias</span><span class="p">.</span><span class="n">fetchGrad</span><span class="p">()</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">learningRate</span><span class="p">);</span>
+<span class="w">        </span><span class="n">weight</span><span class="p">.</span><span class="n">applyGradient</span><span class="p">(</span><span class="n">learningRate</span><span class="p">);</span>
+<span class="w">        </span><span class="n">bias</span><span class="p">.</span><span class="n">applyGradient</span><span class="p">(</span><span class="n">learningRate</span><span class="p">);</span>
 <span class="w">    </span><span class="p">}</span>
 
 <span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">TensorMeta</span><span class="w"> </span><span class="n">newInput</span><span class="p">({</span><span class="mi">5</span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">});</span>
@@ -1231,7 +1258,7 @@ weight 2.0000
 bias 1.0000
 prediction at x=5 11.0000
 </code></pre></div>
-<p>The logged loss reduces a data snapshot for display. Backward stays on <code>errors</code>, whose elements each receive an initial gradient of 1, giving the gradient of the sum. Update the parameters only after backward, and clear their gradients before the next step. The prediction at <code>x = 5</code> runs directly on <code>TensorMeta</code> snapshots, so it creates no training graph.</p>
+<p>The logged loss reduces a data snapshot for display. Backward stays on <code>errors</code>, whose elements each receive an initial gradient of 1, giving the gradient of the sum. Use <code>applyGradient()</code> after backward to update the parameters in place, and clear their gradients before the next step. The prediction at <code>x = 5</code> runs directly on <code>TensorMeta</code> snapshots, so it creates no training graph.</p>
 <p><a href="../#build-and-run-a-lesson">Build this example</a> · <a href="../../quickstart/#run-the-ann-example">Run the two-layer ANN</a></p>
 
 

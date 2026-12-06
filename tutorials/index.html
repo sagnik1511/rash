@@ -1037,6 +1037,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../releases/0.0.0.12/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0.0.0.12
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -1153,11 +1180,10 @@
 <h2 id="build-and-run-a-lesson">Build and run a lesson<a class="headerlink" href="#build-and-run-a-lesson" title="Permanent link">&para;</a></h2>
 <p>Install a C++17 or C++20 compiler, OpenBLAS, and <code>pkg-config</code>. Run these commands from the RASH repository root. Save the lesson's C++ block as <code>build/tutorials/main.cpp</code> before compiling.</p>
 <div class="highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>build/tutorials
-g++<span class="w"> </span>-std<span class="o">=</span>c++17<span class="w"> </span>-O2<span class="w"> </span>-I.<span class="w"> </span>build/tutorials/main.cpp<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span><span class="k">$(</span>pkg-config<span class="w"> </span>--cflags-only-I<span class="w"> </span>--libs<span class="w"> </span>openblas<span class="k">)</span><span class="w"> </span>-o<span class="w"> </span>build/tutorials/lesson
+make<span class="w"> </span>build/tutorials/main.cpp<span class="w"> </span><span class="nv">OUTPUT</span><span class="o">=</span>build/tutorials/lesson
 <span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>./build/tutorials/lesson
 </code></pre></div>
-<p>Use <code>-std=c++20</code> to build the same lesson in C++20 mode. If your compiler is installed as <code>g++-14</code> or <code>clang++</code>, substitute that executable. For the Homebrew OpenBLAS path and local GCC workaround, see the <a href="../quickstart/#macos">macOS setup</a>.</p>
+<p>The Makefile defaults to C++20. To build the lessons in C++17, change <code>CXX_STANDARD ?= 20</code> to <code>CXX_STANDARD ?= 17</code> in the root Makefile, or pass <code>CXX_STANDARD=17</code> for one build. Set <code>CXX</code> to select <code>g++-14</code> or <code>clang++</code>. See the <a href="../quickstart/#linux">Linux</a>, <a href="../quickstart/#macos">macOS</a>, or <a href="../quickstart/#windows">Windows</a> setup. In the Windows UCRT64 shell, run <code>./build/tutorials/lesson.exe</code>.</p>
 <p><a href="01-tensors/">Start with tensors and shapes</a></p>
 
 

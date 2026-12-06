@@ -327,16 +327,27 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#run-the-ann-example" class="md-nav__link">
+  <a href="#compile-one-source-file" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Run the ANN example
+        Compile one source file
       </span>
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Run the ANN example">
+    <nav class="md-nav" aria-label="Compile one source file">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#linux" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Linux
+      </span>
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#macos" class="md-nav__link">
@@ -349,8 +360,30 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#windows" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Windows
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#run-the-ann-example" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Run the ANN example
+      </span>
+    </span>
+  </a>
   
 </li>
       
@@ -1074,6 +1107,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../releases/0.0.0.12/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0.0.0.12
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -1123,16 +1183,27 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#run-the-ann-example" class="md-nav__link">
+  <a href="#compile-one-source-file" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Run the ANN example
+        Compile one source file
       </span>
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Run the ANN example">
+    <nav class="md-nav" aria-label="Compile one source file">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#linux" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Linux
+      </span>
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#macos" class="md-nav__link">
@@ -1145,8 +1216,30 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#windows" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Windows
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#run-the-ann-example" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Run the ANN example
+      </span>
+    </span>
+  </a>
   
 </li>
       
@@ -1199,7 +1292,7 @@
 
 <h1 id="quickstart">Quickstart<a class="headerlink" href="#quickstart" title="Permanent link">&para;</a></h1>
 <p><a href="../">Documentation</a> · <a href="../architecture/">Architecture</a> · <a href="../development/">Development</a></p>
-<p>RASH is a header-only library with a C++17 baseline, C++20 support, and an OpenBLAS dependency. Install a compiler, OpenBLAS, and, for the CMake workflow, CMake 3.21 or newer and <code>pkg-config</code>. Run the examples from the repository root.</p>
+<p>RASH is a header-only library with a C++17 baseline, C++20 support, and an OpenBLAS dependency. Install a compiler, OpenBLAS, and <code>pkg-config</code>. The CMake workflow also requires CMake 3.21 or newer. Run the examples from the repository root.</p>
 <table>
 <thead>
 <tr>
@@ -1220,6 +1313,11 @@
 <td>Covered by the C++ workflow. See the <a href="../releases/0.0.0.11/#validation">release record</a> for run status.</td>
 </tr>
 <tr>
+<td>Windows, MSYS2 UCRT64 with GCC</td>
+<td>C++17 and C++20</td>
+<td>Makefile regression checks configured in CI.</td>
+</tr>
+<tr>
 <td>Ubuntu Docker test image</td>
 <td>C++17 and C++20</td>
 <td>Covered by the Docker jobs.</td>
@@ -1227,28 +1325,49 @@
 </tbody>
 </table>
 <p>For a guided introduction, start with the <a href="../tutorials/">runnable tutorials</a>.</p>
+<h2 id="compile-one-source-file">Compile one source file<a class="headerlink" href="#compile-one-source-file" title="Permanent link">&para;</a></h2>
+<p>Use the Makefile for a single C++ source. It finds OpenBLAS, adds the RASH include path, and writes the executable under <code>build/bin/</code>. If macOS reports that it cannot locate <code>make</code>, see the <a href="#macos">macOS toolchain setup</a> before running the command.</p>
+<div class="highlight"><pre><span></span><code>make<span class="w"> </span>tests/aSimpleANNNetwork.cpp
+<span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>./build/bin/aSimpleANNNetwork<span class="w"> </span><span class="m">20000</span>
+</code></pre></div>
+<p>Pass a different <code>.cpp</code> path as the first argument to compile it. Use <code>OUTPUT</code> to choose the executable path. Plain <code>make</code> builds the ANN, and the Makefile uses C++20 by default. To compile and train with C++17, change <code>CXX_STANDARD ?= 20</code> to <code>CXX_STANDARD ?= 17</code> in the root Makefile and run the same commands. You can also pass <code>CXX_STANDARD=17</code> for a single build. Use <code>CXX</code> or <code>CXXFLAGS</code> to reuse a compiler and extra flags across builds.</p>
+<h3 id="linux">Linux<a class="headerlink" href="#linux" title="Permanent link">&para;</a></h3>
+<p>On Debian or Ubuntu, install the compiler, GNU Make, pkg-config, and OpenBLAS development headers. Then use the same positional source command from the repository root.</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>build-essential<span class="w"> </span>pkg-config<span class="w"> </span>libopenblas-dev
+make<span class="w"> </span>tests/aSimpleANNNetwork.cpp
+<span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>./build/bin/aSimpleANNNetwork<span class="w"> </span><span class="m">20000</span>
+</code></pre></div>
+<h3 id="macos">macOS<a class="headerlink" href="#macos" title="Permanent link">&para;</a></h3>
+<p>With Homebrew, install <code>openblas</code> and <code>pkgconf</code>. Export the OpenBLAS pkg-config path before running CMake:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">PKG_CONFIG_PATH</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>brew<span class="w"> </span>--prefix<span class="w"> </span>openblas<span class="k">)</span><span class="s2">/lib/pkgconfig</span><span class="si">${</span><span class="nv">PKG_CONFIG_PATH</span><span class="p">:+:</span><span class="nv">$PKG_CONFIG_PATH</span><span class="si">}</span><span class="s2">"</span>
+</code></pre></div>
+<p>The Makefile can use Apple Clang or Homebrew GCC. If the <code>/usr/bin/make</code> launcher reports <code>Failed to locate 'make'</code> while the standalone Command Line Tools are installed, point the current terminal at those tools before invoking <code>make</code>.</p>
+<div class="highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">DEVELOPER_DIR</span><span class="o">=</span>/Library/Developer/CommandLineTools
+make<span class="w"> </span>--version
+</code></pre></div>
+<p>For the verified Homebrew GCC 14 setup, select that compiler and apply the SDK header workaround in the same terminal.</p>
+<div class="highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">CXX</span><span class="o">=</span>g++-14
+<span class="nb">export</span><span class="w"> </span><span class="nv">CXXFLAGS</span><span class="o">=</span><span class="s2">"</span><span class="si">${</span><span class="nv">CXXFLAGS</span><span class="p">:+</span><span class="nv">$CXXFLAGS</span><span class="p"> </span><span class="si">}</span><span class="s2">-D_Alignof=alignof"</span>
+make<span class="w"> </span>tests/aSimpleANNNetwork.cpp
+</code></pre></div>
+<p>For the CMake workflow on that setup, keep the same environment for configuration and building and use a fresh build directory. CMake reads <code>CXX</code> and <code>CXXFLAGS</code> when it first configures that directory.</p>
+<h3 id="windows">Windows<a class="headerlink" href="#windows" title="Permanent link">&para;</a></h3>
+<p>Install <a href="https://www.msys2.org/">MSYS2</a> and open its <a href="https://www.msys2.org/docs/environments/">UCRT64 environment</a>. Use that shell to install the compiler and OpenBLAS, build the program, and run it. The UCRT64 shell puts the dependency DLLs on <code>PATH</code>.</p>
+<div class="highlight"><pre><span></span><code>pacman<span class="w"> </span>-S<span class="w"> </span>--needed<span class="w"> </span>make<span class="w"> </span>mingw-w64-ucrt-x86_64-gcc<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>mingw-w64-ucrt-x86_64-pkgconf<span class="w"> </span>mingw-w64-ucrt-x86_64-openblas
+make<span class="w"> </span>tests/aSimpleANNNetwork.cpp
+<span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>./build/bin/aSimpleANNNetwork.exe<span class="w"> </span><span class="m">20000</span>
+</code></pre></div>
+<p>The Makefile adds <code>.exe</code> to Windows outputs. Package details are available for <a href="https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-gcc">GCC</a>, <a href="https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-pkgconf">pkgconf</a>, and <a href="https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-openblas">OpenBLAS</a>.</p>
 <h2 id="run-the-ann-example">Run the ANN example<a class="headerlink" href="#run-the-ann-example" title="Permanent link">&para;</a></h2>
 <p>On Debian or Ubuntu, install <code>g++</code>, <code>cmake</code>, <code>pkg-config</code>, and <code>libopenblas-dev</code>. Then build and run:</p>
 <div class="highlight"><pre><span></span><code>cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build/cpp17<span class="w"> </span>-DCMAKE_BUILD_TYPE<span class="o">=</span>Release
 cmake<span class="w"> </span>--build<span class="w"> </span>build/cpp17<span class="w"> </span>--target<span class="w"> </span>aSimpleANNNetwork
 <span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>./build/cpp17/aSimpleANNNetwork<span class="w"> </span><span class="m">20000</span>
 </code></pre></div>
-<p>The default is C++17. For a C++20 build, configure a fresh directory with <code>-B build/cpp20 -DCMAKE_CXX_STANDARD=20</code>.</p>
+<p>CMake defaults to C++17. For a C++20 build, configure a fresh directory with <code>-B build/cpp20 -DCMAKE_CXX_STANDARD=20</code>.</p>
 <p>The example trains a two-layer network to approximate <code>sin(x)</code>. It prints the sum of squared errors every 1,000 steps and at the final step. Pass a positive iteration count for a short smoke run, or omit it to use the default configured in <code>tests/aSimpleANNNetwork.cpp</code>. Weight initialization and data order are randomized.</p>
 <p><img alt="One ANN step. The code reuses inputs and parameters, clears parameter gradients, runs the forward pass, backpropagates from squared errors, and updates the parameters." src="../diagrams/training-loop.svg" /></p>
-<h3 id="macos">macOS<a class="headerlink" href="#macos" title="Permanent link">&para;</a></h3>
-<p>With Homebrew OpenBLAS, export its pkg-config path before running CMake:</p>
-<div class="highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">PKG_CONFIG_PATH</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>brew<span class="w"> </span>--prefix<span class="w"> </span>openblas<span class="k">)</span><span class="s2">/lib/pkgconfig</span><span class="si">${</span><span class="nv">PKG_CONFIG_PATH</span><span class="p">:+:</span><span class="nv">$PKG_CONFIG_PATH</span><span class="si">}</span><span class="s2">"</span>
-</code></pre></div>
-<p>To compile the example directly with Homebrew GCC 14:</p>
-<div class="highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>build
-<span class="nv">openblas_prefix</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>brew<span class="w"> </span>--prefix<span class="w"> </span>openblas<span class="k">)</span><span class="s2">"</span>
-g++-14<span class="w"> </span>-std<span class="o">=</span>c++20<span class="w"> </span>-O3<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>-I<span class="s2">"</span><span class="nv">$openblas_prefix</span><span class="s2">/include"</span><span class="w"> </span>tests/aSimpleANNNetwork.cpp<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>-L<span class="s2">"</span><span class="nv">$openblas_prefix</span><span class="s2">/lib"</span><span class="w"> </span>-lopenblas<span class="w"> </span>-o<span class="w"> </span>build/rash-ann
-<span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>./build/rash-ann<span class="w"> </span><span class="m">20000</span>
-</code></pre></div>
-<p>If Apple's tool lookup or a GCC 14 SDK header fails on your installation, the verified local workaround was to prefix the GCC command with <code>DEVELOPER_DIR=/Library/Developer/CommandLineTools</code> and add <code>-D_Alignof=alignof</code>. For the CMake workflow on that setup, export <code>DEVELOPER_DIR</code> for both configure and build, select <code>CXX=g++-14</code> before configuring, and pass that definition through <code>-DCMAKE_CXX_FLAGS=-D_Alignof=alignof</code> in a fresh build directory.</p>
 <h2 id="use-rash-in-your-own-program">Use RASH in your own program<a class="headerlink" href="#use-rash-in-your-own-program" title="Permanent link">&para;</a></h2>
 <p>Include <code>rash/rash.hpp</code>. For a direct build, add the repository root to your include search path and link OpenBLAS. With CMake, you can add the checkout via <code>add_subdirectory(path/to/rash)</code> and link your executable with <code>target_link_libraries(my_app PRIVATE RASH::rash)</code>.</p>
 <div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;iostream&gt;</span>
