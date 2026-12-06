@@ -24,14 +24,8 @@ class TextReader {
 
     std::optional<std::string> next() {
         std::string line;
-        if (!std::getline(stream_, line)) {
-            if (stream_.bad() || !stream_.eof()) {
-                throw std::runtime_error("Cannot read text file: " + path_.string());
-            }
-            return std::nullopt;
-        }
+        if (!readLine(line)) return std::nullopt;
         if (!stream_.eof() && !line.empty() && line.back() == '\r') line.pop_back();
-        ++nextIndex_;
         return line;
     }
 
@@ -40,8 +34,11 @@ class TextReader {
         if (index < 0) throw std::out_of_range("TextReader index must be nonnegative");
         const auto target = static_cast<std::size_t>(index);
         if (target < nextIndex_) reset();
-        while (nextIndex_ < target) {
-            if (!next()) return std::nullopt;
+        if (nextIndex_ < target) {
+            std::string skipped;
+            while (nextIndex_ < target) {
+                if (!readLine(skipped)) return std::nullopt;
+            }
         }
         return next();
     }
@@ -54,6 +51,17 @@ class TextReader {
     }
 
    private:
+    bool readLine(std::string& line) {
+        if (std::getline(stream_, line)) {
+            ++nextIndex_;
+            return true;
+        }
+        if (stream_.bad() || !stream_.eof()) {
+            throw std::runtime_error("Cannot read text file: " + path_.string());
+        }
+        return false;
+    }
+
     std::filesystem::path path_;
     std::ifstream stream_;
     std::size_t nextIndex_ = 0;

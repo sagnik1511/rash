@@ -63,6 +63,44 @@ void indexedReads() {
     expectError<std::invalid_argument>([&] { csv.read(-1); }, "Reader accepted a negative index");
 }
 
+void selectedColumns() {
+    const Fixture file("\xEF\xBB\xBFid,note,value\r\n"
+                       "1,\"unused, field\r\nwith \"\"quotes\"\"\",\r\n"
+                       "2,\"selected\r\nfield\",7\r\n"
+                       "3,,8");
+    CsvReader csv(file.path, ',', true, CsvReader::Columns{2, 0, 2, 1});
+    require(csv.header() == Row{"value", "id", "value", "note"}, "Header projection lost order or duplicates");
+    require(csv.read(1) == Row{"7", "2", "7", "selected\r\nfield"}, "Skipped multiline row or projected fields incorrectly");
+    require(csv.next() == Row{"8", "3", "8", ""}, "Lost final projected row");
+    require(!csv.next(), "Projected read did not stop at EOF");
+    require(csv.read(0) == Row{"", "1", "", "unused, field\r\nwith \"quotes\""}, "Projected read failed after rewind");
+
+    CsvReader empty(file.path, ',', true, CsvReader::Columns{});
+    require(empty.header() == Row{}, "Empty selection did not project the header");
+    require(empty.read(2) == Row{} && !empty.next(), "Empty selection confused a valid record with EOF");
+    CsvReader narrow(file.path, ',', true, CsvReader::Columns{0});
+    require(narrow.next() == Row{"1"}, "Single-column read lost its field");
+}
+
+void validatesDiscardedCsv() {
+    for (const auto invalid : {"1,\"unclosed\n2,ok", "1,\"closed\"tail\n2,ok", "1,mid\"quote\n2,ok"}) {
+        const Fixture file(invalid);
+        CsvReader projected(file.path, ',', false, CsvReader::Columns{0});
+        expectError<std::runtime_error>([&] { projected.next(); }, "Malformed discarded field was accepted");
+        expectError<std::runtime_error>([&] { projected.read(1); }, "Malformed skipped record was accepted on retry");
+        CsvReader whole(file.path);
+        expectError<std::runtime_error>([&] { whole.read(1); }, "Malformed skipped record was accepted");
+    }
+    const Fixture shortRows("id,value\n1\n2,ok");
+    CsvReader csv(shortRows.path, ',', true, CsvReader::Columns{1});
+    expectError<std::runtime_error>([&] { csv.next(); }, "Missing projected column was accepted");
+    expectError<std::runtime_error>([&] { csv.next(); }, "Retry skipped a record with a missing column");
+    require(csv.read(1) == Row{"ok"}, "Index scan should validate syntax of an unreturned ragged row");
+    expectError<std::runtime_error>(
+        [&] { CsvReader invalid(shortRows.path, ',', true, CsvReader::Columns{2}); },
+        "Missing projected header column was accepted");
+}
+
 void emptyAndHeaderOnly() {
     {
         const Fixture file("");
@@ -125,6 +163,8 @@ int main() {
     return rash_test::runCases({
         {"parse quoted CSV records", parsesQuotedRecords},
         {"indexed CSV reads", indexedReads},
+        {"CSV column selection", selectedColumns},
+        {"CSV validation while discarding data", validatesDiscardedCsv},
         {"empty and header-only CSV", emptyAndHeaderOnly},
         {"malformed CSV", rejectsMalformedInput},
         {"CSV DataLoader batches", batchesFromFile},

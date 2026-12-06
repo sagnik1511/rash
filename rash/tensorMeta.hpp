@@ -493,7 +493,7 @@ class TensorMeta {
     // Add a broadcast gradient into this tensor, summing over the expanded axes.
     void addBroadcastGradient(const TensorMeta& incoming) {
         if (tensorSize == incoming.tensorSize) {
-            *this += incoming;
+            addSameShape(incoming);
             return;
         }
 
@@ -523,6 +523,11 @@ class TensorMeta {
     }
 
    private:
+    void addSameShape(const TensorMeta& other) {
+        std::transform(rawData.begin(), rawData.end(), other.rawData.begin(), rawData.begin(),
+                       [](double left, double right) { return left + right; });
+    }
+
     template <std::size_t Operands, typename Visit>
     static void forEachBroadcastRow(const std::vector<int>& shape, int count,
                                     const std::array<std::vector<int>, Operands>& strides, Visit visit) {
@@ -602,11 +607,10 @@ class TensorMeta {
      * @throws std::runtime_error if the shapes are not compatible.
      */
     TensorMeta& operator+=(const TensorMeta& other) {
-        auto op = [](double val1, double val2) { return val1 + val2; };
         if (tensorSize == other.tensorSize) {
-            std::transform(rawData.begin(), rawData.end(), other.rawData.begin(), rawData.begin(), op);
+            addSameShape(other);
         } else {
-            *this = TensorMeta::broadcast(*this, other, op);
+            *this = *this + other;
         }
         return *this;
     }

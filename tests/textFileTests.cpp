@@ -18,9 +18,10 @@ void check(bool condition, const char* message) {
 
 class Fixture {
    public:
-    explicit Fixture(std::filesystem::path path) : path(path) {
+    explicit Fixture(std::filesystem::path path, const std::string& contents = "first\r\n\nUTF-8 \xc3\xa9\nlast\r")
+        : path(path) {
         std::ofstream output(path, std::ios::binary);
-        output << "first\r\n\nUTF-8 \xc3\xa9\nlast\r";
+        output << contents;
         output.close();
         check(static_cast<bool>(output), "Could not write text fixture");
     }
@@ -43,6 +44,18 @@ class Lines final : public rash::DataLoader<std::string> {
    private:
     rash::data::TextReader reader_;
 };
+
+void sparseTextReads() {
+    const auto longLine = std::string(128 * 1024, 'x');
+    const Fixture file("rash-text-sparse-test.txt", longLine + "\r\n\nsecond\r\n" + longLine + "\nlast\r");
+    rash::data::TextReader reader(file.path);
+    check(reader.read(2) == "second", "Indexed skip lost a blank line following a long CRLF line");
+    check(reader.read(4) == "last\r", "Sparse read changed an unterminated line");
+    check(!reader.read(8) && !reader.next(), "Sparse read did not stay exhausted");
+    check(reader.read(1) == "", "Rewind and skip lost a blank line");
+    check(reader.next() == "second", "Sequential read did not follow sparse access");
+    check(reader.read(0) == longLine, "Rewind changed the original bytes");
+}
 
 void transformText() {
     using namespace rash::data;
@@ -74,6 +87,7 @@ void transformText() {
 int main() {
     try {
         transformText();
+        sparseTextReads();
         const Fixture file("rash-text-reader-test.txt");
         rash::data::TextReader reader(file.path);
         check(reader.next() == "first", "CRLF line");

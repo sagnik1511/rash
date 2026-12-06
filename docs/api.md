@@ -184,13 +184,15 @@ These file readers live in `rash::data`. Include a narrow header to use one inde
 
 | Header | Entry point | Result |
 | --- | --- | --- |
-| `rash/data/csv.hpp` | `CsvReader(path, delimiter = ',', hasHeader = false)` | `next()` and `read(index)` return an optional row of strings. Quoted fields may contain delimiters, escaped quotes, and newlines. A UTF-8 BOM is skipped. `header()` exposes the optional header row. |
+| `rash/data/csv.hpp` | `CsvReader(path, delimiter = ',', hasHeader = false)` | `next()` and `read(index)` return an optional row of strings. Quoted fields may contain delimiters, escaped quotes, and newlines. A UTF-8 BOM is skipped. `header()` exposes the optional header row. Pass `CsvReader::Columns` as a fourth argument to select fields. |
 | `rash/data/text.hpp` | `TextReader(path)` | `next()` and `read(index)` return an optional string. LF and CRLF are accepted, blank lines are preserved, and other bytes pass through unchanged. |
 | `rash/data/image.hpp` | `readImage(path)` | An image from binary PGM (P5) or PPM (P6), with `height`, `width`, `channels`, and 8-bit `pixels` in `C × H × W` order. Each RGB channel occupies one contiguous row-major plane. Source samples up to 16 bits are scaled to 0–255. |
 | `rash/data/audio.hpp` | `readWav(path)` | A RIFF/WAVE integer-PCM clip with `sampleRate`, `frames`, `channels`, and interleaved `samples` as doubles in `[-1, 1)`. Supports 8-, 16-, 24-, and 32-bit PCM. |
 | `rash/data/audio.hpp` with `RASH_ENABLE_FFMPEG_AUDIO` | `readAudio(path)` | The same `Audio` structure from `.wav`, `.mp3`, or `.m4a` (AAC or ALAC). The file extension selects the reader, ignoring case. |
 
-File readers accept `std::filesystem::path`. CSV and text return `std::nullopt` at EOF and support `reset()`. Their `read(int index)` starts at zero and scans from the current position, rewinding for an earlier index. This keeps memory independent of the number of records. Use sequential indexing for training without repeated file scans.
+File readers accept `std::filesystem::path`. CSV and text return `std::nullopt` at EOF and support `reset()`. Their `read(int index)` accepts a zero-based index and scans from the current position. An earlier index rewinds the reader. This keeps memory independent of the number of records. Use sequential indexing for training without repeated file scans.
+
+CSV column selection applies to the header and every returned row. Indices are zero-based. Requested order and repeated indices are preserved. An empty `CsvReader::Columns{}` validates records and returns an empty row for each one. A requested column missing from the header or a returned record raises `std::runtime_error`. Skipped rows and unselected fields still undergo CSV syntax validation, including quote and multiline handling. Indexed text reads reuse one buffer for skipped lines and preserve the bytes of the returned line.
 
 For JPEG and PNG, define `RASH_ENABLE_STB_IMAGE` for the target, supply `stb_image.h` on its include path, and use `readStbImage(path, requestedChannels = 0)` from `rash/data/image.hpp`. Define `STB_IMAGE_IMPLEMENTATION` before the first inclusion of the RASH image header in exactly one source file. Channel count zero uses the decoded source channel count. Values 1–4 request grayscale, grayscale with alpha, RGB, or RGBA. The result uses the same `C × H × W` layout. [Upstream stb_image header](https://github.com/nothings/stb/blob/master/stb_image.h)
 

@@ -55,7 +55,24 @@ batch 1
 2 yellow
 ```
 
-The constructor's third argument marks the first CSV record as a header. Fields remain strings. Choose the label column and convert numeric fields when you prepare tensors. Calling `samples.reset()` starts the next epoch at record zero. The reader automatically rewinds if the requested index goes backward.
+The constructor's third argument marks the first CSV record as a header. Fields remain strings. Choose the label column and convert numeric fields when you prepare tensors. Calling `samples.reset()` starts the next epoch at record zero. The reader automatically rewinds if the requested index goes backward. It validates intervening records as it scans them.
+
+### Read only the columns a dataset uses
+
+For a dataset that uses just the label, construct the reader with a fourth argument listing the zero-based column indices.
+
+```cpp
+#include "rash/data/csv.hpp"
+
+int main() {
+    using rash::data::CsvReader;
+    CsvReader labels("samples.csv", ',', true, CsvReader::Columns{0});
+    return labels.header() == CsvReader::Row{"label"} &&
+           labels.next() == CsvReader::Row{"0"} ? 0 : 1;
+}
+```
+
+The selected header and data fields follow the requested order. Use `CsvReader::Columns{1, 0}` to return the description before the label. A requested field must exist in each returned record. The reader still checks quoting and record boundaries in the fields it discards.
 
 ## Read text, images, and audio
 

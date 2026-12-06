@@ -532,3 +532,74 @@ The follow-up uses the original publishing PNGs and animated interior overlays a
 The README composites each PNG with its matching overlay into one transparent WebP. Reducing the first 144 px encode at quality 82 to 112 px at quality 76 reduced Glacier from 485,958 to 315,022 bytes and Graphite from 436,768 to 288,182 bytes. Both encodes use the same 49 frames and single circuit. Chrome verified palette selection and the reduced-motion PNG fallback at the README's 96 px display size. The navbar overlays regenerate byte for byte.
 
 Continuous playback uses 48 distinct frames over three seconds. The WebPs set the repeat count to unlimited and omit the duplicate endpoint. The looping navbar overlays are 128,122 bytes for Glacier and 103,292 bytes for Graphite. The looping README marks are 313,414 and 286,044 bytes, respectively.
+
+## API overhead profile
+
+The current-code baseline is commit `a39ef73`. This profile used macOS arm64, Apple Clang 21, C++20, and `-O3 -DNDEBUG`. Tensor runs used OpenBLAS 0.3.29 with one thread. Times are medians of seven separate runs per path. Comparisons alternate baseline and candidate order. The candidates are isolated probes, and the production headers used by this checkout still use the baseline paths.
+
+| Workload | Current | Probe | What the probe omitted |
+| --- | ---: | ---: | --- |
+| CSV, every 64th data record | 197.17 ms | 82.84 ms | Constructing field strings and row vectors for skipped records |
+| CSV, one column from every record | 197.65 ms | 90.01 ms | Constructing strings for eleven unrequested columns |
+| Text, every 64th line | 17.29 ms | 13.48 ms | Reallocating a string for each skipped line |
+| Batched matmul, eight 2 × 2 products per call | 258.82 ms | 237.88 ms | Copying two batch-shape prefixes before broadcasting |
+| Batched matmul, eight 32 × 32 products per call | 14.74 ms | 14.42 ms | The same shape copies, with overlapping timing ranges |
+| Tiny ANN training, 30,000 steps | 347.82 ms | 342.99 ms | Carry bookkeeping for rank-two broadcast rows, with overlapping timing ranges |
+
+The CSV probes still scan skipped bytes and validate separators, quotes, and multiline records. The projection probe materializes only column 11. Its result is a candidate for an opt-in API. Sequential CSV reads that returned all fields were within run-to-run variation when only the skip path changed. Replacing skipped text reads with `std::istream::ignore` took 105.00 ms in a separate comparison against 17.42 ms for the current reader. Reusing a scratch string with `std::getline` performed better in the tested workload. Median reader process peak RSS remained between 1.33 and 1.46 MiB across the probes. These measurements establish a time benefit for the selected fixtures.
+
+The training baseline took 354.20 ms and made 1,650,036 calls to C++ `operator new` in the separate allocation build. Phase instrumentation measured 183.73 ms forward, 160.03 ms backward, and 1.08 ms updating parameters. Training RSS stayed at 2.53 MiB at 1,000, 10,000, and 20,000 steps. The discarded-branch benchmark stayed at 2.25 MiB at the same checkpoints. A four-second macOS sample of the extended ANN run showed ReLU forward, memory initialization, BLAS kernels, and broadcast gradient accumulation among the largest groups of top-of-stack samples. The rank-two broadcast probe improved the isolated bias-add case from 29.93 to 27.63 ms. The full training ranges overlapped.
+
+### Reproduce the workloads
+
+Use `benchmarks/profile.cpp` and the build flags under [CPU hot-path pass](#cpu-hot-path-pass). Run `training --phases`, `training`, `broadcast`, `broadcast-gradient`, and `retention` in separate processes. Build with `-DRASH_BENCH_ALLOCATIONS` for allocation counts. For a longer sampling target, change the benchmark's training iteration count to 650,000 in a temporary copy.
+
+For the reader probes, generate 120,000 CSV records with CRLF separators. Each record starts with `"a ""quoted"", value with embedded\nnewline"` containing a literal newline, then ten `abcdefghijklmnopqrstuvwxyz-0123456789` fields, then `selected-column`. Generate 120,000 text lines by repeating `long text payload ` 24 times per line and ending each line with CRLF. Request indices `0, 64, 128, …` for the sparse cases. Sum the last field's length plus its first byte for CSV, and the line's length plus its first byte for text. The baseline and probes had matching checksums. C++17 reader edge checks covered malformed skipped CSV records, multiline and final records, EOF, and rewinding.
+
+The matmul shapes are `[1, 4, width, width]` and `[2, 1, width, width]`, filled with 0.5 and 0.25. After 1,000 warmup calls, measure 400,000 calls at width 2 and 1,000 calls at width 32. Both paths call the same BLAS routine and produced identical checksums.
+
+## Redundant shape-check pass
+
+The equal-shape branch of `TensorMeta::addBroadcastGradient` used to call `operator+=`, which compared the same shapes again. Both entry points now share the element-wise addition loop after one successful shape comparison. The broadcast path still validates the incoming gradient shape.
+
+| Workload | Current before change | Shared loop | Baseline and changed ranges |
+| --- | ---: | ---: | --- |
+| Three million equal-shape additions | 18.123 ms | 13.532 ms | 17.991–18.763 / 13.473–13.990 ms |
+| ANN, 30,000 training steps | 355.551 ms | 350.382 ms | 349.628–364.523 / 347.488–356.611 ms |
+| Mixed arithmetic, 20,000 backward passes | 397.236 ms | 381.363 ms | 381.633–408.979 / 377.568–392.813 ms |
+| Matmul backward, 20,000 passes | 125.070 ms | 125.033 ms | 123.347–129.001 / 123.174–125.619 ms |
+
+Medians of eight rotated runs per build using the `a39ef73` baseline, Apple Clang 21 on macOS arm64, C++20, `-O3 -DNDEBUG`, and OpenBLAS 0.3.29 with one thread. Checksums matched. The focused workload creates two `[2, 2, 2, 1]` metadata tensors, fills the incoming gradient with 0.25, and calls `gradient.addBroadcastGradient(incoming)` ten thousand times before timing three million calls. Observe the gradient storage in the loop and accumulate `gradient.rawData[i % 8]` into a checksum. Run `training`, `arithmetic`, and `matmul-backward` with `benchmarks/profile.cpp` for the other cases. Only the focused workload showed a clean timing separation. Median training RSS at 20,000 steps was 2.56 MiB before and after. The separate allocation builds each made 1,650,036 calls to C++ `operator new` during training. The tensor and tensor metadata suites and the tensor regression suite passed in both C++17 and C++20. The regression suite also passed with AddressSanitizer and UndefinedBehaviorSanitizer.
+
+A separate probe replaced the division used to check shape overflow with a widened product and range check. It took 160.34 ms versus 161.33 ms for three million small tensor constructions, with overlapping ranges. The original overflow logic is retained. Matrix debug assertions already compile out in the measured release build.
+
+## CSV and text reader pass
+
+The shipped CSV reader shares syntax validation across full rows, projected rows, and skipped rows. It copies contiguous field contents in chunks and uses the last full row's width as a capped capacity hint. The text reader reuses one scratch string within an indexed scan.
+
+| Workload on 120,000-record fixture | Baseline | Updated | Median peak RSS, before / after |
+| --- | ---: | ---: | ---: |
+| CSV, return every 64th record | 196.68 ms | 43.35 ms | 1.41 / 1.41 MiB |
+| CSV, return every full record | 197.34 ms | 94.77 ms | 1.41 / 1.41 MiB |
+| CSV, return one column from every record | 198.19 ms | 49.85 ms | 1.42 / 1.34 MiB |
+| CSV, return every full record with one-character fields | 27.18 ms | 17.56 ms | 1.39 / 1.34 MiB |
+| Text, return every 64th line | 17.39 ms | 13.73 ms | 1.47 / 1.48 MiB |
+| Text, return every line | 17.86 ms | 18.04 ms | 1.47 / 1.48 MiB |
+
+Apple Clang 21 on macOS arm64, C++20, and `-O3 -DNDEBUG`. Times and process peak RSS are medians of seven runs per workload and build after warming the file cache, with baseline and updated runs alternated. Returned-data checksums matched. The sequential text timing ranges overlapped. For the single-column comparison, the baseline builds a full row and consumes only the last field.
+
+Use the fixtures in the [API overhead profile](#reproduce-the-workloads), plus a short-field fixture made from 120,000 copies of `1,2,3,4,5,6,7,8,9,0,1,2\n`. The checked-in benchmark can compile against the original headers and the updated ones.
+
+```sh
+mkdir -p build/reader-profile/base
+git archive a39ef73 rash/data | tar -x -C build/reader-profile/base
+reader_cxx=${CXX:-c++}
+"$reader_cxx" -std=c++20 -O3 -DNDEBUG -Ibuild/reader-profile/base \
+  benchmarks/readerProfile.cpp -o build/reader-profile/before
+"$reader_cxx" -std=c++20 -O3 -DNDEBUG -DRASH_PROFILE_CSV_COLUMNS -I. \
+  benchmarks/readerProfile.cpp -o build/reader-profile/after
+build/reader-profile/before csv-all records.csv
+build/reader-profile/after csv-column records.csv
+```
+
+Use `csv-all` or `csv-sparse` for full-row CSV tests and `text-all` or `text-sparse` with the text fixture. CSV and text tests passed under AddressSanitizer and UndefinedBehaviorSanitizer. The updated parser also matched full-row and selected-field results and format errors against the previous reader on 2,000 generated fixtures.
