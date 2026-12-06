@@ -54,6 +54,7 @@ Releases = [
     { "0.0.0.12" = "releases/0.0.0.12.md" },
     { "0.0.0.13" = "releases/0.0.0.13.md" },
     { "0.0.0.14" = "releases/0.0.0.14.md" },
+    { "0.0.0.15" = "releases/0.0.0.15.md" },
 ]
 
 [project.theme]

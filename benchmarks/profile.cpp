@@ -187,6 +187,39 @@ static Result matmul(int iterations) {
     return result;
 }
 
+static Result arithmetic(int iterations) {
+    Tensor x(filled({64, 64}) + 0.7, true, "x");
+    Tensor y(filled({64, 64}) + 1.3, true, "y");
+    Tensor bias(filled({64}) + 0.5, true, "bias");
+    Result result;
+    for (int step = 1; step <= iterations; ++step) {
+        x.zeroGrad();
+        y.zeroGrad();
+        bias.zeroGrad();
+        auto loss = ((x * y + bias) / y - x).pow(2);
+        loss.backward();
+        for (std::size_t checkpoint = 0; checkpoint < rssCheckpoints.size(); ++checkpoint) {
+            if (step == rssCheckpoints[checkpoint]) result.rssMiB[checkpoint] = residentMemoryMiB();
+        }
+    }
+    result.checksum = static_cast<double>(x.fetchGrad().sum()) + static_cast<double>(y.fetchGrad().sum())
+                      + static_cast<double>(bias.fetchGrad().sum());
+    return result;
+}
+
+static Result matmulBackward(int iterations) {
+    Tensor left(filled({32, 32}) + 0.1, true, "left");
+    Tensor right(filled({32, 32}) + 0.2, true, "right");
+    for (int step = 0; step < iterations; ++step) {
+        left.zeroGrad();
+        right.zeroGrad();
+        Tensor::matmul(left, right).backward();
+    }
+    Result result;
+    result.checksum = static_cast<double>(left.fetchGrad().sum()) + static_cast<double>(right.fetchGrad().sum());
+    return result;
+}
+
 static Result power(int iterations) {
     Tensor input(filled({4096}), true, "power input");
     for (int i = 0; i < iterations; ++i) {
@@ -301,7 +334,8 @@ int main(int argc, char** argv) {
     };
     const Workload workloads[]{{"training", 30000, nullptr}, {"broadcast", 240, broadcast},
                                {"broadcast-gradient", 240, broadcastGradient}, {"reduce", 240, reduce},
-                               {"matmul", 100, matmul}, {"power", 2000, power}, {"softmax", 500, softmax},
+                               {"matmul", 100, matmul}, {"matmul-backward", 20000, matmulBackward},
+                               {"arithmetic", 20000, arithmetic}, {"power", 2000, power}, {"softmax", 500, softmax},
                                {"retention", 20000, retention},
 #ifdef RASH_BENCH_EXP2
                                {"exp2", 20000, exp2Backward},

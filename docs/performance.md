@@ -217,3 +217,37 @@ OPENBLAS_NUM_THREADS=1 build/profile/exp2-after exp2
 ```
 
 Repeat with `-DRASH_BENCH_ALLOCATIONS` on both builds for allocation counts. The workload reports resident memory checkpoints on macOS.
+
+## Mixed arithmetic backward pass
+
+The initial screen used fixed workloads for two-layer training, a mixed elementwise expression, matrix products with and without backward, broadcasting, broadcast reduction, a standalone reduction, Softmax, cubic power, and long-loop retention. The workloads have different shapes and iteration counts. In the mixed expression, separate instrumentation around each backward callback attributed about 138 ms and 200,000 allocation calls to division and about 89 ms and 80,000 calls to multiplication over 20,000 steps. These were the two largest callback times in that expression.
+
+The updated path accumulates same-shape multiplication and division numerator gradients into existing buffers. For the denominator of a division, it computes the broadcasted derivative in one buffer and scales it in place. The existing broadcast reduction adds contributions back to the operand shape.
+
+The comparison uses commit `c9da119` as the baseline. Both builds used macOS arm64, Apple Clang 21 in C++20 mode, `-O3 -DNDEBUG`, and OpenBLAS 0.3.29 with one thread. Inputs are fixed, there is no per-step logging, and each workload warms up before measurement. Timings are medians of seven alternating runs. Allocation calls come from separate instrumented binaries and count C++ `operator new` calls.
+
+| Workload | Baseline time | Updated time | Baseline allocations | Updated allocations |
+| --- | ---: | ---: | ---: | ---: |
+| Mixed arithmetic forward and backward, 20,000 steps | 526.19 ms | 439.45 ms | 980,036 | 780,036 |
+| Long-loop graph retention, 20,000 steps | 40.83 ms | 38.08 ms | 420,007 | 380,007 |
+| Two-layer ANN, 30,000 steps | 411.25 ms | 410.31 ms | 1,650,036 | 1,650,036 |
+| 32 × 32 matmul forward and backward, 20,000 steps | 145.25 ms | 145.21 ms | 200,024 | 200,024 |
+| Softmax forward and backward, 500 steps | 112.23 ms | 111.43 ms | 10,006 | 10,006 |
+
+The mixed expression ran about 16% faster and saved 200,000 allocation calls. Its timing ranges were 519.27–528.01 ms before and 438.14–452.38 ms after. The ANN, matmul, and Softmax timings were within run-to-run variation. All reported checksums matched. The mixed expression's median RSS was flat at about 2.84 MiB before and 2.80 MiB after, sampled at 1,000, 10,000, and 20,000 steps. These are resident memory samples.
+
+### Reproduce the comparison
+
+```sh
+mkdir -p build/profile/arithmetic-base
+git archive c9da119 rash | tar -x -C build/profile/arithmetic-base
+cxx=${CXX:-c++}
+"$cxx" -std=c++20 -O3 -DNDEBUG -Ibuild/profile/arithmetic-base \
+  benchmarks/profile.cpp $(pkg-config --cflags-only-I --libs openblas) -o build/profile/arithmetic-before
+"$cxx" -std=c++20 -O3 -DNDEBUG -I. \
+  benchmarks/profile.cpp $(pkg-config --cflags-only-I --libs openblas) -o build/profile/arithmetic-after
+OPENBLAS_NUM_THREADS=1 build/profile/arithmetic-before arithmetic
+OPENBLAS_NUM_THREADS=1 build/profile/arithmetic-after arithmetic
+```
+
+Run both binaries with `training`, `retention`, `matmul-backward`, or `softmax` for the comparison workloads. Use `training --phases` to report its phases, and repeat with `-DRASH_BENCH_ALLOCATIONS` on both builds to count allocations.

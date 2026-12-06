@@ -118,6 +118,19 @@ class TensorImpl {
         }
     }
 
+    // Write contributions directly when the gradient and both inputs already share a layout.
+    template <typename Op>
+    void accumulateBinaryGradient(const TensorMeta& incoming, const TensorMeta& values, Op op) {
+        if (hasGrad && grad.hasSameShape(incoming) && grad.hasSameShape(values)) {
+            for (std::size_t i = 0; i < grad.rawData.size(); ++i) {
+                const double contribution = op(incoming.rawData[i], values.rawData[i]);
+                grad.rawData[i] += contribution;
+            }
+        } else {
+            accumulateGrad(TensorMeta::broadcast(incoming, values, op));
+        }
+    }
+
     /**
      * @brief Updates the gradient with a new value.
      *
@@ -297,9 +310,9 @@ class Tensor {
                 const auto& p1 = node.prev[1];
 
                 if (p0->requiresGrad)
-                    p0->accumulateGrad(incGrad * p1->data_);
+                    p0->accumulateBinaryGradient(incGrad, p1->data_, std::multiplies<double>{});
                 if (p1->requiresGrad)
-                    p1->accumulateGrad(incGrad * p0->data_);
+                    p1->accumulateBinaryGradient(incGrad, p0->data_, std::multiplies<double>{});
             };
         }
 
@@ -319,9 +332,16 @@ class Tensor {
                 const auto& p1 = node.prev[1];
 
                 if (p0->requiresGrad)
-                    p0->accumulateGrad(incGrad / p1->data_);
-                if (p1->requiresGrad)
-                    p1->accumulateGrad(-incGrad * (p0->data_ / (p1->data_ * p1->data_)));
+                    p0->accumulateBinaryGradient(incGrad, p1->data_, std::divides<double>{});
+                if (p1->requiresGrad) {
+                    auto contribution = TensorMeta::broadcast(p0->data_, p1->data_, [](double left, double right) {
+                        return left / (right * right);
+                    });
+                    for (std::size_t i = 0; i < contribution.rawData.size(); ++i) {
+                        contribution.rawData[i] = (0.0 - incGrad.rawData[i]) * contribution.rawData[i];
+                    }
+                    p1->accumulateGrad(std::move(contribution));
+                }
             };
         }
 

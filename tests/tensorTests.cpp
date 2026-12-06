@@ -95,6 +95,32 @@ void elementwiseGradientMatchesFiniteDifference() {
     });
 }
 
+void repeatedBinaryGradients() {
+    Tensor left({2, -4}, {2}, true, "left");
+    Tensor right({4, 2}, {2}, true, "right");
+    const auto train = [&] { (left * right + left / right).backward(); };
+
+    train();
+    expect(left.fetchGrad(), {2}, {4.25, 2.5});
+    expect(right.fetchGrad(), {2}, {1.875, -3.0});
+    train();
+    expect(left.fetchGrad(), {2}, {8.5, 5.0});
+    expect(right.fetchGrad(), {2}, {3.75, -6.0});
+
+    left.zeroGrad();
+    right.zeroGrad();
+    train();
+    expect(left.fetchGrad(), {2}, {4.25, 2.5});
+    expect(right.fetchGrad(), {2}, {1.875, -3.0});
+
+    Tensor rows({2, 4}, {2, 1}, true, "rows");
+    Tensor columns({2, 4}, {1, 2}, true, "columns");
+    (rows / columns).backward();
+    (rows / columns).backward();
+    expect(rows.fetchGrad(), {2, 1}, {1.5, 1.5});
+    expect(columns.fetchGrad(), {1, 2}, {-3.0, -0.75});
+}
+
 void unaryMathGradientsMatchFiniteDifferences() {
     const std::vector<int> shape{2, 2};
     const std::vector<double> values{0.15, 0.4, 0.65, 0.85};
@@ -306,6 +332,7 @@ int main() {
         {"fresh graphs and constants", freshGraphsAndConstants},
         {"transpose with a weighted gradient", transposeWithWeightedGradient},
         {"elementwise finite differences", elementwiseGradientMatchesFiniteDifference},
+        {"repeated binary gradient accumulation", repeatedBinaryGradients},
         {"unary math finite differences", unaryMathGradientsMatchFiniteDifferences},
         {"unary math domains and shapes", unaryMathDomainsAndShapes},
         {"exponential and logarithm boundaries", exponentialAndLogarithmBoundaries},
