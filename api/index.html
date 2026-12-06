@@ -2070,7 +2070,7 @@
 <tr>
 <td><code>rash/data/csv.hpp</code></td>
 <td><code>CsvReader(path, delimiter = ',', hasHeader = false)</code></td>
-<td><code>next()</code> and <code>read(index)</code> return an optional row of strings. Quoted fields may contain delimiters, escaped quotes, and newlines. A UTF-8 BOM is skipped. <code>header()</code> exposes the optional header row.</td>
+<td><code>next()</code> and <code>read(index)</code> return an optional row of strings. Quoted fields may contain delimiters, escaped quotes, and newlines. A UTF-8 BOM is skipped. <code>header()</code> exposes the optional header row. Pass <code>CsvReader::Columns</code> as a fourth argument to select fields.</td>
 </tr>
 <tr>
 <td><code>rash/data/text.hpp</code></td>
@@ -2094,7 +2094,8 @@
 </tr>
 </tbody>
 </table>
-<p>File readers accept <code>std::filesystem::path</code>. CSV and text return <code>std::nullopt</code> at EOF and support <code>reset()</code>. Their <code>read(int index)</code> starts at zero and scans from the current position, rewinding for an earlier index. This keeps memory independent of the number of records. Use sequential indexing for training without repeated file scans.</p>
+<p>File readers accept <code>std::filesystem::path</code>. CSV and text return <code>std::nullopt</code> at EOF and support <code>reset()</code>. Their <code>read(int index)</code> accepts a zero-based index and scans from the current position. An earlier index rewinds the reader. This keeps memory independent of the number of records. Use sequential indexing for training without repeated file scans.</p>
+<p>CSV column selection applies to the header and every returned row. Indices are zero-based. Requested order and repeated indices are preserved. An empty <code>CsvReader::Columns{}</code> validates records and returns an empty row for each one. A requested column missing from the header or a returned record raises <code>std::runtime_error</code>. Skipped rows and unselected fields still undergo CSV syntax validation, including quote and multiline handling. Indexed text reads reuse one buffer for skipped lines and preserve the bytes of the returned line.</p>
 <p>For JPEG and PNG, define <code>RASH_ENABLE_STB_IMAGE</code> for the target, supply <code>stb_image.h</code> on its include path, and use <code>readStbImage(path, requestedChannels = 0)</code> from <code>rash/data/image.hpp</code>. Define <code>STB_IMAGE_IMPLEMENTATION</code> before the first inclusion of the RASH image header in exactly one source file. Channel count zero uses the decoded source channel count. Values 1–4 request grayscale, grayscale with alpha, RGB, or RGBA. The result uses the same <code>C × H × W</code> layout. <a href="https://github.com/nothings/stb/blob/master/stb_image.h">Upstream stb_image header</a></p>
 <p>The optional <code>readAudio()</code> function uses FFmpeg 5.1 or newer for MP3 and M4A. The CMake target <code>RASH::ffmpeg_audio</code> supplies the feature definition and links the codec libraries. It preserves the decoded sample rate and channel order and returns interleaved doubles. Lossy decoding can leave encoder padding at the end of a clip or produce peaks outside the nominal −1 to 1 range. The output reflects the decoded samples without clipping. See the <a href="../tutorials/07-dataset-files/#read-mp3-and-m4a">audio setup</a> for linking.</p>
 <p>Each image call decodes a single image and each audio call decodes an entire clip. CSV fields and text are kept as strings. Each reader reports file or format errors with an exception. See the <a href="../tutorials/07-dataset-files/">file-loading tutorial</a> for using the readers inside <code>fetch_item</code>.</p>

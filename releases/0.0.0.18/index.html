@@ -1469,6 +1469,9 @@
 <li>
 <p>Add Glacier and Graphite branding with light and dark banners and theme-aware logo selection. See the <a href="../../branding/">brand assets</a>.</p>
 </li>
+<li>
+<p>Add opt-in CSV column selection. Indexed CSV reads skip constructing unreturned rows and still validate discarded records and fields. Indexed text reads reuse a buffer for skipped lines. See the <a href="../../tutorials/07-dataset-files/#read-only-the-columns-a-dataset-uses">file-loading tutorial</a>.</p>
+</li>
 </ul>
 <h2 id="verification">Verification<a class="headerlink" href="#verification" title="Permanent link">&para;</a></h2>
 <p>All fifteen CTest entries passed locally on macOS with Apple Clang in C++17 mode and GCC 14 in C++20 mode. The loader and all four file-reader suites passed under AddressSanitizer and UndefinedBehaviorSanitizer. The CSV and PNG tutorial examples ran in both language modes, and the strict Zensical build passed. The optional adapter was also exercised locally with PNG and JPEG fixtures. Linux, Windows, and Docker verification remain in CI.</p>
@@ -1478,6 +1481,7 @@
 <p>After adding slicing and differentiable permutation, all sixteen CTest entries passed on macOS in C++17 and C++20. The tensor suites and 1,800 generated checks against Python slicing passed under AddressSanitizer and UndefinedBehaviorSanitizer. The layout tutorial matched its expected output in both language modes, and the strict Zensical build passed.</p>
 <p>After consolidating the media headers, all sixteen CTest entries passed in C++17 and C++20 with FFmpeg enabled. The native audio and image tests passed in the default build, and the optional image suite passed sanitizer checks. The media tutorials ran in both language modes and a two-source build decoded JPEG and PNG.</p>
 <p>With the dataset transforms added, all sixteen CTest entries passed locally in C++17 and C++20. The image, audio, and text suites passed AddressSanitizer and UndefinedBehaviorSanitizer. The real-file augmentation tutorial ran in evaluation and training modes in both C++ versions. The strict Zensical build passed.</p>
+<p>After the CSV and text reader optimizations, the CSV, text, and DataLoader suites passed with Apple Clang in C++17 and C++20. The CSV and text suites passed under AddressSanitizer and UndefinedBehaviorSanitizer. CSV batching and column selection tutorial examples ran in both language modes.</p>
 
 
 
