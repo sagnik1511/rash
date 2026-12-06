@@ -495,6 +495,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/06-batching/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Train in batches
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/07-dataset-files/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Read dataset files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -657,6 +711,28 @@
   
     <nav class="md-nav" aria-label="Configure and test">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#run-just-the-dataset-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Run just the dataset tests
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#test-the-optional-mp3-and-m4a-reader" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Test the optional MP3 and M4A reader
+      </span>
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#run-just-the-network-tests" class="md-nav__link">
@@ -1307,6 +1383,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../releases/0.0.0.18/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0.0.0.18
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -1366,6 +1469,28 @@
   
     <nav class="md-nav" aria-label="Configure and test">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#run-just-the-dataset-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Run just the dataset tests
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#test-the-optional-mp3-and-m4a-reader" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Test the optional MP3 and M4A reader
+      </span>
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#run-just-the-network-tests" class="md-nav__link">
@@ -1483,7 +1608,7 @@ cmake<span class="w"> </span>--build<span class="w"> </span>build/cpp17<span cla
 ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/cpp17<span class="w"> </span>--output-on-failure
 </code></pre></div>
 <p>Use a separate build directory to change compiler or language mode. Set <code>CXX=g++</code>, <code>CXX=clang++</code>, or an explicit compiler path before configuring. For the C++20 check, use <code>-B build/cpp20 -DCMAKE_CXX_STANDARD=20</code>. On macOS, see the <a href="../quickstart/#macos">OpenBLAS and GCC setup</a>.</p>
-<p>CTest runs four standalone examples, three tensor test suites, an optimizer suite, a network suite, and a two-source-file header integration test. The ANN smoke test uses 20,000 steps. You can pass a different positive step count to the ANN executable. CTest runs plotting demos in separate directories under <code>test-runs/</code>, where they write <code>data.dat</code> and <code>plot.gnu</code>. They also generate <code>plot.png</code> when <code>gnuplot</code> is installed.</p>
+<p>CTest runs four standalone examples, three tensor test suites, an optimizer suite, a network suite, a data loader suite, four file-reader suites, and a two-source-file header integration test. The ANN smoke test uses 20,000 steps. You can pass a different positive step count to the ANN executable. CTest runs plotting demos in separate directories under <code>test-runs/</code>, where they write <code>data.dat</code> and <code>plot.gnu</code>. They also generate <code>plot.png</code> when <code>gnuplot</code> is installed.</p>
 <p>Every test source directly includes at least one public RASH header. Use the narrow header for the API under test, such as <code>rash/tensor.hpp</code>, or use the umbrella header <code>rash/rash.hpp</code>. CMake checks the registered sources, including both files in the header integration test. The positional Makefile checks sources under <code>tests/</code> before compiling.</p>
 <table>
 <thead>
@@ -1510,6 +1635,10 @@ ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/cpp17<span 
 <td><code>optimizerTests</code> checks gradient retention, aliased parameters, momentum, Adam bias correction, and invalid settings.</td>
 </tr>
 <tr>
+<td>Data loading</td>
+<td><code>dataLoaderTests</code> checks lazy reads, partial batches, resizing, exhaustion, and retry behavior, as well as stacked tensor shapes and values, partial tensor batches, and mismatched sample shapes. The CSV, image, audio, and text suites decode real fixture files and check values and errors.</td>
+</tr>
+<tr>
 <td>Network modules and forward modes</td>
 <td><code>networkTests</code> checks shapes, shared parameters, scoped inference, repeated training, and graph lifetime.</td>
 </tr>
@@ -1527,6 +1656,16 @@ ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/cpp17<span 
 </tr>
 </tbody>
 </table>
+<h3 id="run-just-the-dataset-tests">Run just the dataset tests<a class="headerlink" href="#run-just-the-dataset-tests" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>cmake<span class="w"> </span>--build<span class="w"> </span>build/cpp17<span class="w"> </span>--target<span class="w"> </span>dataLoaderTests<span class="w"> </span>csvFileTests<span class="w"> </span>imageFileTests<span class="w"> </span>audioFileTests<span class="w"> </span>textFileTests
+ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/cpp17<span class="w"> </span>-L<span class="w"> </span><span class="s1">'^dataloader$'</span><span class="w"> </span>--output-on-failure
+</code></pre></div>
+<h3 id="test-the-optional-mp3-and-m4a-reader">Test the optional MP3 and M4A reader<a class="headerlink" href="#test-the-optional-mp3-and-m4a-reader" title="Permanent link">&para;</a></h3>
+<p>Install FFmpeg 5.1 or newer and its development headers. The test fixture generator uses the FFmpeg command-line tool with its libmp3lame, AAC, and ALAC encoders.</p>
+<div class="highlight"><pre><span></span><code>cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build/ffmpeg<span class="w"> </span>-DRASH_ENABLE_FFMPEG_AUDIO<span class="o">=</span>ON
+cmake<span class="w"> </span>--build<span class="w"> </span>build/ffmpeg<span class="w"> </span>--target<span class="w"> </span>compressedAudioTests
+ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/ffmpeg<span class="w"> </span>-R<span class="w"> </span><span class="s1">'^compressedAudioTests$'</span><span class="w"> </span>--output-on-failure
+</code></pre></div>
 <h3 id="run-just-the-network-tests">Run just the network tests<a class="headerlink" href="#run-just-the-network-tests" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code>cmake<span class="w"> </span>--build<span class="w"> </span>build/cpp17<span class="w"> </span>--target<span class="w"> </span>networkTests
 ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/cpp17<span class="w"> </span>-L<span class="w"> </span><span class="s1">'^network$'</span><span class="w"> </span>--output-on-failure
@@ -1557,7 +1696,7 @@ ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/sanitized<s
 <h2 id="release-verification">Release verification<a class="headerlink" href="#release-verification" title="Permanent link">&para;</a></h2>
 <ol>
 <li>Run CTest in both the C++17 baseline and C++20 modes, and the sanitizer pass. Check the language mode and compiler in each build directory.</li>
-<li>Run the Docker test image if Docker is available. On GitHub, the C++ workflow checks Linux GCC and Clang, macOS Apple Clang, the tensor, optimizer, and network suites on Windows UCRT64, and both language modes in the Ubuntu Docker image. Record which checks ran locally and which are awaiting CI.</li>
+<li>Run the Docker test image if Docker is available. On GitHub, the C++ workflow checks Linux GCC and Clang, macOS Apple Clang, the tensor, optimizer, network, and data loader suites on Windows UCRT64, and both language modes in the Ubuntu Docker image. Record which checks ran locally and which are awaiting CI.</li>
 <li>Build the docs in strict mode and verify the release page from the site navigation.</li>
 <li>Add or update the <a href="../releases/">release record</a> with changes, compatibility, verified checks, and any remaining rollout gates. Use a four-part version and record the actual implementation commit and date when available.</li>
 </ol>

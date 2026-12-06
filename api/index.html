@@ -495,6 +495,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/06-batching/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Train in batches
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/07-dataset-files/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Read dataset files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -660,6 +714,45 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Activations
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#dataloader" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        DataLoader
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="DataLoader">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tensordataloader" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        TensorDataLoader
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#file-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        File readers
       </span>
     </span>
   </a>
@@ -1307,6 +1400,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../releases/0.0.0.18/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0.0.0.18
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -1421,6 +1541,45 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Activations
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#dataloader" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        DataLoader
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="DataLoader">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tensordataloader" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        TensorDataLoader
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#file-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        File readers
       </span>
     </span>
   </a>
@@ -1769,6 +1928,79 @@
 <span class="k">auto</span><span class="w"> </span><span class="n">probabilities</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">Softmax</span><span class="p">{}(</span><span class="n">logits</span><span class="p">);</span>
 </code></pre></div>
 <p>Sigmoid and Softmax avoid exponentiating large positive inputs. Softmax subtracts the largest logit of each slice and computes the coupled backward gradient without allocating a Jacobian matrix.</p>
+<h2 id="dataloader">DataLoader<a class="headerlink" href="#dataloader" title="Permanent link">&para;</a></h2>
+<p>Include <code>rash/dataLoader.hpp</code> for the loader or <code>rash/rash.hpp</code> to use it with tensors. Derive from <code>rash::DataLoader&lt;Sample&gt;</code>, pass the batch size to its constructor, and override <code>std::optional&lt;Sample&gt; fetch_item(int index)</code>. The index starts at zero. Return <code>std::nullopt</code> at EOF. The loader reads only as far as it needs to produce the current batch.</p>
+<p>The callable form is also available. <code>rash::DataLoader(batchSize, fetch)</code> accepts a callable that returns <code>std::optional&lt;Sample&gt;</code> and takes a <code>std::size_t</code> index. For a source with a known length, <code>rash::DataLoader(sampleCount, batchSize, fetch)</code> accepts a callable that returns a sample directly.</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>next()</code></td>
+<td>Returns an <code>std::optional&lt;std::vector&lt;Sample&gt;&gt;</code>. It fetches indices in order, includes the final partial batch, and returns <code>std::nullopt</code> when exhausted.</td>
+</tr>
+<tr>
+<td><code>reset()</code></td>
+<td>Rewinds the loader's index to zero and clears its end-of-data state. Rewind a custom sequential stream separately. Indexed file readers handle the return to index zero.</td>
+</tr>
+<tr>
+<td><code>setBatchSize(size)</code></td>
+<td>Sets a positive size for future batches at the current index.</td>
+</tr>
+</tbody>
+</table>
+<p><code>next()</code> owns only the batch it is building and transfers that batch to the caller. A zero or negative batch size throws <code>std::invalid_argument</code>. If fetching throws, the loader keeps the same batch position. The reader should signal actual exhaustion with <code>std::nullopt</code> and raise errors separately. A retry fetches that batch again, so callbacks with side effects should account for repeated reads.</p>
+<p>See the <a href="../tutorials/06-batching/">batching tutorial</a> for converting samples to inputs and targets.</p>
+<h3 id="tensordataloader">TensorDataLoader<a class="headerlink" href="#tensordataloader" title="Permanent link">&para;</a></h3>
+<p>Include <code>rash/tensorDataLoader.hpp</code> or <code>rash/rash.hpp</code>. Derive from <code>rash::TensorDataLoader</code>, pass the batch size to its constructor, and implement <code>std::optional&lt;rash::TensorMeta&gt; fetch_item(int index)</code>. Return <code>std::nullopt</code> at EOF. <code>next()</code> returns <code>std::optional&lt;rash::Tensor&gt;</code> with gradient tracking disabled.</p>
+<p>The first axis is the number of samples actually read. For example, audio samples with shape <code>{frames, channels}</code> yield <code>{batch, frames, channels}</code>, and images with shape <code>{height, width, channels}</code> yield <code>{batch, height, width, channels}</code>. Sample shapes must match within a batch. Shape or read errors leave the batch position unchanged. Use <code>setBatchSize()</code> and <code>reset()</code> as with <code>DataLoader</code>.</p>
+<p>See the <a href="../tutorials/07-dataset-files/#batch-audio-as-tensors">audio batch example</a> for converting a decoded clip into a <code>TensorMeta</code> sample.</p>
+<h2 id="file-readers">File readers<a class="headerlink" href="#file-readers" title="Permanent link">&para;</a></h2>
+<p>These file readers live in <code>rash::data</code>. Include a narrow header to use one independently, or use <code>rash/rash.hpp</code> to combine built-in readers with tensors and layers.</p>
+<table>
+<thead>
+<tr>
+<th>Header</th>
+<th>Entry point</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rash/data/csv.hpp</code></td>
+<td><code>CsvReader(path, delimiter = ',', hasHeader = false)</code></td>
+<td><code>next()</code> and <code>read(index)</code> return an optional row of strings. Quoted fields may contain delimiters, escaped quotes, and newlines. A UTF-8 BOM is skipped. <code>header()</code> exposes the optional header row.</td>
+</tr>
+<tr>
+<td><code>rash/data/text.hpp</code></td>
+<td><code>TextReader(path)</code></td>
+<td><code>next()</code> and <code>read(index)</code> return an optional string. LF and CRLF are accepted, blank lines are preserved, and other bytes pass through unchanged.</td>
+</tr>
+<tr>
+<td><code>rash/data/image.hpp</code></td>
+<td><code>readImage(path)</code></td>
+<td>An image from binary PGM (P5) or PPM (P6), with <code>height</code>, <code>width</code>, <code>channels</code>, and interleaved 8-bit <code>pixels</code> in <code>H × W × C</code> order. RGB channel order is used for color. Source samples up to 16 bits are scaled to 0–255.</td>
+</tr>
+<tr>
+<td><code>rash/data/audio.hpp</code></td>
+<td><code>readWav(path)</code></td>
+<td>A RIFF/WAVE integer-PCM clip with <code>sampleRate</code>, <code>frames</code>, <code>channels</code>, and interleaved <code>samples</code> as doubles in <code>[-1, 1)</code>. Supports 8-, 16-, 24-, and 32-bit PCM.</td>
+</tr>
+<tr>
+<td><code>rash/data/ffmpegAudio.hpp</code></td>
+<td><code>readAudio(path)</code></td>
+<td>The same <code>Audio</code> structure from <code>.wav</code>, <code>.mp3</code>, or <code>.m4a</code> (AAC or ALAC). The file extension selects the reader, ignoring case.</td>
+</tr>
+</tbody>
+</table>
+<p>File readers accept <code>std::filesystem::path</code>. CSV and text return <code>std::nullopt</code> at EOF and support <code>reset()</code>. Their <code>read(int index)</code> starts at zero and scans from the current position, rewinding for an earlier index. This keeps memory independent of the number of records. Use sequential indexing for training without repeated file scans.</p>
+<p>For JPEG and PNG, include <code>rash/data/stbImage.hpp</code> and use <code>readStbImage(path, requestedChannels = 0)</code>. Supply <code>stb_image.h</code> on your include path and define <code>STB_IMAGE_IMPLEMENTATION</code> before including the adapter in exactly one source file. Channel count zero uses the decoded source channel count. Values 1–4 request grayscale, grayscale with alpha, RGB, or RGBA. The result uses the same interleaved image layout. <a href="https://github.com/nothings/stb/blob/master/stb_image.h">Upstream stb_image header</a></p>
+<p>The optional <code>readAudio()</code> header uses FFmpeg 5.1 or newer for MP3 and M4A. It preserves the decoded sample rate and channel order and returns interleaved doubles. Lossy decoding can leave encoder padding at the end of a clip or produce peaks outside the nominal −1 to 1 range. The output reflects the decoded samples without clipping. See the <a href="../tutorials/07-dataset-files/#read-mp3-and-m4a">audio setup</a> for linking.</p>
+<p>Each image call decodes a single image and each audio call decodes an entire clip. CSV fields and text are kept as strings. Each reader reports file or format errors with an exception. See the <a href="../tutorials/07-dataset-files/">file-loading tutorial</a> for using the readers inside <code>fetch_item</code>.</p>
 <h2 id="network-and-linear">Network and Linear<a class="headerlink" href="#network-and-linear" title="Permanent link">&para;</a></h2>
 <p>Derive from <code>rash::Network</code> and define <code>Tensor forwardImpl(Inputs inputs, bool train)</code>. <code>Inputs</code> is a <code>std::initializer_list&lt;Tensor&gt;</code>. Use ordinary tensor operations in the body, and pass <code>train</code> to child layers. A single-input layer can be called as <code>layer(input, train)</code>.</p>
 <table>

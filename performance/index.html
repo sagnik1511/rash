@@ -495,6 +495,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/06-batching/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Train in batches
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/07-dataset-files/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Read dataset files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -913,6 +967,84 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#dataloader-memory-profile" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        DataLoader memory profile
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="DataLoader memory profile">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reproduce-the-loading-comparison" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reproduce the loading comparison
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#on-disk-text-batching" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On-disk text batching
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="On-disk text batching">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#wav-decode-scratch-space" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        WAV decode scratch space
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mp3-and-m4a-decode-buffers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        MP3 and M4A decode buffers
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stacking-tensormeta-samples" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Stacking TensorMeta samples
+      </span>
+    </span>
+  </a>
   
 </li>
       
@@ -1509,6 +1641,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../releases/0.0.0.18/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0.0.0.18
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -1850,6 +2009,84 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#dataloader-memory-profile" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        DataLoader memory profile
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="DataLoader memory profile">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reproduce-the-loading-comparison" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reproduce the loading comparison
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#on-disk-text-batching" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On-disk text batching
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="On-disk text batching">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#wav-decode-scratch-space" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        WAV decode scratch space
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mp3-and-m4a-decode-buffers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        MP3 and M4A decode buffers
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stacking-tensormeta-samples" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Stacking TensorMeta samples
+      </span>
+    </span>
+  </a>
   
 </li>
       
@@ -2541,6 +2778,165 @@ cmake<span class="w"> </span>--build<span class="w"> </span>build/size-compact<s
 make<span class="w"> </span>benchmarks/profile.cpp<span class="w"> </span><span class="nv">SMALL</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">CXXFLAGS</span><span class="o">=</span><span class="s2">"</span><span class="si">${</span><span class="nv">CXXFLAGS</span><span class="p">:+</span><span class="nv">$CXXFLAGS</span><span class="p"> </span><span class="si">}</span><span class="s2">-DRASH_BENCH_NETWORK -DNDEBUG"</span><span class="w"> </span><span class="nv">OUTPUT</span><span class="o">=</span>build/bin/profile-link-only
 make<span class="w"> </span>benchmarks/profile.cpp<span class="w"> </span><span class="nv">SMALL</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">CXXFLAGS</span><span class="o">=</span><span class="s2">"</span><span class="si">${</span><span class="nv">CXXFLAGS</span><span class="p">:+</span><span class="nv">$CXXFLAGS</span><span class="p"> </span><span class="si">}</span><span class="s2">-DRASH_BENCH_NETWORK -DNDEBUG -Os"</span><span class="w"> </span><span class="nv">OUTPUT</span><span class="o">=</span>build/bin/profile-size
 </code></pre></div>
+<h2 id="dataloader-memory-profile">DataLoader memory profile<a class="headerlink" href="#dataloader-memory-profile" title="Permanent link">&para;</a></h2>
+<p>The eager baseline materializes the dataset into one vector before processing it in batches. The streaming path fetches the same indexed data through <code>DataLoader</code> and releases each batch after processing. Its reader signals EOF when the generated samples run out. Both workloads generate 640,000 rows of 16 doubles and process 20,000 batches of 32 rows. The subclass generates rows on demand through <code>fetch_item(int index)</code>.</p>
+<p>The builds used Apple Clang 21 in C++20 mode with <code>-O3 -DNDEBUG</code> on macOS arm64. Both workloads warm up before measurement. Timings are medians of seven alternating runs. Allocation counts come from a separate build that counts C++ <code>operator new</code> calls. Resident memory includes the allocator and process overhead.</p>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th style="text-align: right;">Eager dataset</th>
+<th style="text-align: right;">Callable reader</th>
+<th style="text-align: right;"><code>fetch_item()</code> subclass</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Median runtime</td>
+<td style="text-align: right;">23.76 ms</td>
+<td style="text-align: right;">17.46 ms</td>
+<td style="text-align: right;">17.03 ms</td>
+</tr>
+<tr>
+<td>Median resident memory at batches 1,000, 10,000, and 20,000</td>
+<td style="text-align: right;">84.11 MiB at each sample</td>
+<td style="text-align: right;">2.05 MiB at each sample</td>
+<td style="text-align: right;">2.06 MiB at each sample</td>
+</tr>
+<tr>
+<td>C++ allocation calls</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">20,000</td>
+<td style="text-align: right;">20,000</td>
+</tr>
+</tbody>
+</table>
+<p>All three paths produced the same checksum. The two streaming timings overlapped across runs. The eager path allocates one vector for all rows. Each DataLoader batch allocates a vector sized for at most 32 rows and releases it before the next iteration. The benchmark measures a generated source. File access and decoding can contribute to runtime in other workloads.</p>
+<h3 id="reproduce-the-loading-comparison">Reproduce the loading comparison<a class="headerlink" href="#reproduce-the-loading-comparison" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>build/profile
+<span class="nv">cxx</span><span class="o">=</span><span class="si">${</span><span class="nv">CXX</span><span class="k">:-</span><span class="nv">c</span><span class="p">++</span><span class="si">}</span>
+<span class="s2">"</span><span class="nv">$cxx</span><span class="s2">"</span><span class="w"> </span>-std<span class="o">=</span>c++20<span class="w"> </span>-O3<span class="w"> </span>-DNDEBUG<span class="w"> </span>-DRASH_BENCH_DATALOADER<span class="w"> </span>-I.<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>benchmarks/profile.cpp<span class="w"> </span><span class="k">$(</span>pkg-config<span class="w"> </span>--cflags-only-I<span class="w"> </span>--libs<span class="w"> </span>openblas<span class="k">)</span><span class="w"> </span>-o<span class="w"> </span>build/profile/data-loading
+<span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>build/profile/data-loading<span class="w"> </span>dataset-eager
+<span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>build/profile/data-loading<span class="w"> </span>dataset-stream
+</code></pre></div>
+<p>For the callable comparison, replace the subclass construction in <code>streamedDataset()</code> with a callable-based loader that calls <code>fetchDatasetRow(index)</code> for the same indices and returns <code>std::nullopt</code> at the sample count. Repeat with <code>-DRASH_BENCH_ALLOCATIONS</code> to count allocations.</p>
+<h2 id="on-disk-text-batching">On-disk text batching<a class="headerlink" href="#on-disk-text-batching" title="Permanent link">&para;</a></h2>
+<p>This <code>rash-opz</code> pass compares a plain C++ eager file reader with the new <code>TextReader</code> through <code>DataLoader</code>. Both read the same 640,000 LF-terminated lines of 128 bytes. The streaming case releases each batch of 32 lines after consuming it. Both counted 640,000 lines and 81,920,000 payload bytes.</p>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th style="text-align: right;">Wall time, median</th>
+<th style="text-align: right;">Peak RSS, median</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Eager <code>std::getline</code> into a vector</td>
+<td style="text-align: right;">82.15 ms</td>
+<td style="text-align: right;">138.47 MiB</td>
+</tr>
+<tr>
+<td><code>TextReader</code> in batches of 32</td>
+<td style="text-align: right;">62.18 ms</td>
+<td style="text-align: right;">1.48 MiB</td>
+</tr>
+</tbody>
+</table>
+<p>Five alternating runs per path after warmup, on macOS arm64 with Apple Clang 21, C++20, and <code>-O3 -DNDEBUG</code>. This file-only build uses the standard library. The baseline uses the existing C++ eager pattern because RASH previously supplied no file reader. The recorded peak is for the child process on this text workload. CSV has a similar record-at-a-time contract. Image and audio memory depend on the decoded sizes of the files in each batch.</p>
+<div class="highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>build
+python3<span class="w"> </span>-c<span class="w"> </span><span class="s2">"from pathlib import Path; Path('build/lines.txt').write_bytes((b'x' * 128 + b'\\n') * 640000)"</span>
+clang++<span class="w"> </span>-std<span class="o">=</span>c++20<span class="w"> </span>-O3<span class="w"> </span>-DNDEBUG<span class="w"> </span>-I.<span class="w"> </span>benchmarks/textFileProfile.cpp<span class="w"> </span>-o<span class="w"> </span>build/textFileProfile
+<span class="c1"># On macOS, run each path several times after a warmup.</span>
+/usr/bin/time<span class="w"> </span>-l<span class="w"> </span>build/textFileProfile<span class="w"> </span>eager<span class="w"> </span>build/lines.txt
+/usr/bin/time<span class="w"> </span>-l<span class="w"> </span>build/textFileProfile<span class="w"> </span>stream<span class="w"> </span>build/lines.txt
+</code></pre></div>
+<p>The local run read per-process peak RSS from <code>os.wait4()</code> because the sandbox blocked the system query used by <code>/usr/bin/time -l</code>.</p>
+<h3 id="wav-decode-scratch-space">WAV decode scratch space<a class="headerlink" href="#wav-decode-scratch-space" title="Permanent link">&para;</a></h3>
+<p>The WAV reader decodes samples in a fixed 16 KiB buffer. A matched alternative replaced only that buffer with <code>std::vector&lt;unsigned char&gt; buffer(dataSize)</code>, reading the whole encoded payload before conversion. On macOS arm64 with GCC 14.2, C++20, and <code>-O3 -DNDEBUG</code>, five paired runs gave these medians.</p>
+<table>
+<thead>
+<tr>
+<th>Scratch allocation</th>
+<th style="text-align: right;">Wall time</th>
+<th style="text-align: right;">Peak RSS</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Entire encoded payload</td>
+<td style="text-align: right;">53.79 ms</td>
+<td style="text-align: right;">35.33 MiB</td>
+</tr>
+<tr>
+<td>Fixed 16 KiB buffer</td>
+<td style="text-align: right;">51.22 ms</td>
+<td style="text-align: right;">24.30 MiB</td>
+</tr>
+</tbody>
+</table>
+<p>To reproduce the workload, generate a stereo 48 kHz, 16-bit PCM WAV with 1,440,000 identical frames <code>(-1024, 2048)</code>. Call <code>readWav()</code> eight times in a fresh process per run, add the second decoded sample to the checksum each time, and destroy the returned clip before the next call. Both paths produced <code>0.625</code>. Use <code>getrusage(RUSAGE_SELF)</code> for peak RSS on macOS. The timing ranges overlapped, and the memory result applies to a whole-clip decode of this fixture. The returned sample vector still holds the decoded clip.</p>
+<p>For CSV, the straightforward quoted-field parser and a span-scanning alternative both consumed 640,000 rows of 16 fields with the same checksum. The paired timing ranges overlapped (288–437 ms and 297–418 ms), so the simpler parser remains in use.</p>
+<h2 id="mp3-and-m4a-decode-buffers">MP3 and M4A decode buffers<a class="headerlink" href="#mp3-and-m4a-decode-buffers" title="Permanent link">&para;</a></h2>
+<p>The optional FFmpeg reader converts each decoded frame directly into the result vector. The comparison build converts into a temporary vector for each frame and appends that vector. This is a comparison between implementations of the new API.</p>
+<table>
+<thead>
+<tr>
+<th>Frame conversion</th>
+<th style="text-align: right;">Wall time, median</th>
+<th style="text-align: right;">Peak RSS, median</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Temporary vector and append</td>
+<td style="text-align: right;">125.37 ms</td>
+<td style="text-align: right;">69.08 MiB</td>
+</tr>
+<tr>
+<td>Direct to the result vector</td>
+<td style="text-align: right;">122.39 ms</td>
+<td style="text-align: right;">69.09 MiB</td>
+</tr>
+</tbody>
+</table>
+<p>Seven alternating runs per path after warmup, with Apple Clang 21, C++20, <code>-O3 -DNDEBUG</code>, and FFmpeg 7.1.1 on macOS arm64. Both decoded 23,052,288 samples and produced the same checksum of approximately 0.604183. Timing ranges overlapped and peak RSS was effectively unchanged. Direct conversion removes one temporary allocation and copy per decoded frame. The returned clip still owns all decoded samples.</p>
+<p>To reproduce, generate a 30-second stereo AAC clip and decode it eight times in a fresh process for each run. Read <code>samples[1001]</code> into a checksum and release the clip before the next call. Measure the loop with <code>std::chrono::steady_clock</code> and the process peak with <code>getrusage(RUSAGE_SELF)</code> on macOS.</p>
+<div class="highlight"><pre><span></span><code>ffmpeg<span class="w"> </span>-nostdin<span class="w"> </span>-v<span class="w"> </span>error<span class="w"> </span>-f<span class="w"> </span>lavfi<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-i<span class="w"> </span><span class="s1">'aevalsrc=0.25*sin(2*PI*440*t)|0.125*cos(2*PI*880*t):s=48000:d=30'</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-c:a<span class="w"> </span>aac<span class="w"> </span>stereo.m4a
+</code></pre></div>
+<h2 id="stacking-tensormeta-samples">Stacking TensorMeta samples<a class="headerlink" href="#stacking-tensormeta-samples" title="Permanent link">&para;</a></h2>
+<p>The tensor loader appends one sample at a time into the output vector. The manual baseline collects a full batch of <code>TensorMeta</code> samples first, then copies their values into a reserved output vector. An experimental tensor loader grew its output vector on demand without a reserve hint. All three produced checksum 131008.</p>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th style="text-align: right;">Wall time, median</th>
+<th style="text-align: right;">Peak RSS, median</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Collect samples and stack manually</td>
+<td style="text-align: right;">34.01 ms</td>
+<td style="text-align: right;">25.44 MiB</td>
+</tr>
+<tr>
+<td>Direct stacking with normal vector growth</td>
+<td style="text-align: right;">54.56 ms</td>
+<td style="text-align: right;">25.78 MiB</td>
+</tr>
+<tr>
+<td>Direct stacking with a bounded reserve hint</td>
+<td style="text-align: right;">31.42 ms</td>
+<td style="text-align: right;">14.13 MiB</td>
+</tr>
+</tbody>
+</table>
+<p>Seven runs per path after warmup, rotating the order, with Apple Clang 21 and C++20 <code>-O3 -DNDEBUG</code> on macOS arm64. The direct loader keeps at most one sample payload alongside its growing output. It waits until the second sample before reserving and caps speculative reservation at 16 MiB. The cap only affects the initial reservation. A larger decoded batch can still require additional space.</p>
+<p>To reproduce, return 2,048 generated <code>TensorMeta</code> samples of shape <code>{128, 128, 3}</code>, every value filled with its zero-based sample index. Read 32 samples at a time, sum the first and last value of each batch, and release it. The manual path first calls <code>DataLoader&lt;TensorMeta&gt;::next()</code>, reserves the full output size, then copies each sample into that output. For the no-hint comparison, omit the <code>reserve()</code> call in <code>TensorDataLoader</code>. Time the loop with <code>std::chrono::steady_clock</code> and read process peak RSS with <code>getrusage(RUSAGE_SELF)</code> on macOS. This measures in-memory collation, independent of file decoding or model execution.</p>
 
 
 

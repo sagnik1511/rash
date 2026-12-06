@@ -52,6 +52,9 @@
         <loc>https://sagnik1511.github.io/rash/releases/0.0.0.17/</loc>
       </url>
       <url>
+        <loc>https://sagnik1511.github.io/rash/releases/0.0.0.18/</loc>
+      </url>
+      <url>
         <loc>https://sagnik1511.github.io/rash/releases/0.0.0.2/</loc>
       </url>
       <url>
@@ -92,5 +95,11 @@
       </url>
       <url>
         <loc>https://sagnik1511.github.io/rash/tutorials/05-tensor-math/</loc>
+      </url>
+      <url>
+        <loc>https://sagnik1511.github.io/rash/tutorials/06-batching/</loc>
+      </url>
+      <url>
+        <loc>https://sagnik1511.github.io/rash/tutorials/07-dataset-files/</loc>
       </url>
 </urlset>

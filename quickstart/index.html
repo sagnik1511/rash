@@ -636,6 +636,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/06-batching/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Train in batches
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/07-dataset-files/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Read dataset files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -1307,6 +1361,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../releases/0.0.0.18/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0.0.0.18
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -1576,6 +1657,7 @@ cmake<span class="w"> </span>--build<span class="w"> </span>build/cpp17<span cla
 <span class="p">}</span>
 </code></pre></div>
 <p>Use <code>requiresGrad = false</code> for inference inputs and constants that do not need gradients. Inference skips backward graph recording when all operands have gradients disabled. Each backward pass consumes its recorded graph. To train again, clear parameter gradients, build a fresh graph, call backward, and then update the parameters. See the <a href="../architecture/#gradient-contract">gradient contract</a>.</p>
+<p>For file-only programs, the built-in <a href="../api/#file-readers">file-reader headers</a> and <code>rash/dataLoader.hpp</code> compile with the standard library alone. See the <a href="../tutorials/07-dataset-files/">dataset tutorial</a> for connecting an on-disk dataset to batches and enabling JPEG or PNG.</p>
 <h2 id="run-tests-in-docker">Run tests in Docker<a class="headerlink" href="#run-tests-in-docker" title="Permanent link">&para;</a></h2>
 <p>The optional Ubuntu image builds RASH and the tests in C++17 mode by default. It runs CTest when started.</p>
 <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>build<span class="w"> </span>-t<span class="w"> </span>rash-test<span class="w"> </span>.
