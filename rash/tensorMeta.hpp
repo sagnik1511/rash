@@ -2,6 +2,7 @@
 #include <cblas.h>
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cmath>
 #include <cstddef>
@@ -302,24 +303,21 @@ class TensorMeta {
         }
 
         TensorMeta out(fetchBroadcastedSize(dat1, dat2));
-        std::vector<int> indices(out.ndim(), 0);
-        const auto stride1 = broadcastStrides(dat1.tensorSize, out.ndim());
-        const auto stride2 = broadcastStrides(dat2.tensorSize, out.ndim());
-        int offset1 = 0;
-        int offset2 = 0;
-        for (int idx = 0; idx < out.numel; ++idx) {
-            out.rawData[idx] = op(dat1.rawData[offset1], dat2.rawData[offset2]);
-            for (int dim = out.ndim() - 1; dim >= 0; --dim) {
-                if (++indices[dim] < out.tensorSize[dim]) {
-                    offset1 += stride1[dim];
-                    offset2 += stride2[dim];
-                    break;
-                }
-                offset1 -= (out.tensorSize[dim] - 1) * stride1[dim];
-                offset2 -= (out.tensorSize[dim] - 1) * stride2[dim];
-                indices[dim] = 0;
+        const std::array strides{broadcastStrides(dat1.tensorSize, out.ndim()),
+                                 broadcastStrides(dat2.tensorSize, out.ndim())};
+        forEachBroadcastRow(out.tensorSize, out.numel, strides, [&](int start, const auto& offsets, int width) {
+            const auto* left = dat1.rawData.data() + offsets[0];
+            const auto* right = dat2.rawData.data() + offsets[1];
+            auto* output = out.rawData.data() + start;
+            const int leftStep = strides[0].back();
+            const int rightStep = strides[1].back();
+
+            if (leftStep == 1 && rightStep == 1) {
+                for (int col = 0; col < width; ++col) output[col] = op(left[col], right[col]);
+            } else {
+                for (int col = 0; col < width; ++col) output[col] = op(left[col * leftStep], right[col * rightStep]);
             }
-        }
+        });
         return out;
     }
 
@@ -348,23 +346,45 @@ class TensorMeta {
             }
         }
 
-        const auto strides = broadcastStrides(tensorSize, incoming.ndim());
-        std::vector<int> indices(incoming.ndim(), 0);
-        int offset = 0;
-        for (double value : incoming.rawData) {
-            rawData[offset] += value;
-            for (int dim = incoming.ndim() - 1; dim >= 0; --dim) {
-                if (++indices[dim] < incoming.tensorSize[dim]) {
-                    offset += strides[dim];
-                    break;
+        const std::array<std::vector<int>, 1> strides{broadcastStrides(tensorSize, incoming.ndim())};
+        forEachBroadcastRow(incoming.tensorSize, incoming.numel, strides,
+                            [&](int start, const auto& offsets, int width) {
+            const auto* source = incoming.rawData.data() + start;
+            auto* destination = rawData.data() + offsets[0];
+            if (strides[0].back() == 0) {
+                double sum = *destination;
+                for (int col = 0; col < width; ++col) sum += source[col];
+                *destination = sum;
+            } else {
+                for (int col = 0; col < width; ++col) destination[col] += source[col];
+            }
+        });
+    }
+
+   private:
+    template <std::size_t Operands, typename Visit>
+    static void forEachBroadcastRow(const std::vector<int>& shape, int count,
+                                    const std::array<std::vector<int>, Operands>& strides, Visit visit) {
+        if (count == 0) return;
+
+        const int lastAxis = static_cast<int>(shape.size()) - 1;
+        const int width = shape.back();
+        std::vector<int> indices(lastAxis, 0);
+        std::array<int, Operands> offsets{};
+        for (int start = 0; start < count; start += width) {
+            visit(start, offsets, width);
+            for (int axis = lastAxis - 1; axis >= 0; --axis) {
+                const bool advance = ++indices[axis] < shape[axis];
+                const int step = advance ? 1 : 1 - shape[axis];
+                for (std::size_t operand = 0; operand < Operands; ++operand) {
+                    offsets[operand] += step * strides[operand][axis];
                 }
-                offset -= (incoming.tensorSize[dim] - 1) * strides[dim];
-                indices[dim] = 0;
+                if (advance) break;
+                indices[axis] = 0;
             }
         }
     }
 
-   private:
     static std::vector<int> broadcastStrides(const std::vector<int>& shape, int rank) {
         std::vector<int> strides(rank, 0);
         int stride = 1;
@@ -922,7 +942,13 @@ class TensorMeta {
     static std::tuple<int, int, int, std::vector<int>> fetchReduceAxInfo(const TensorMeta& meta, int axis,
                                                                          bool keepDims = false) {
         axis = normalizeAxis(axis, meta.ndim());
-        std::vector<int> outShape = fetchSqueezedShape(meta.tensorSize, {axis}, keepDims);
+        auto outShape = meta.tensorSize;
+        if (keepDims) {
+            outShape[axis] = 1;
+        } else {
+            outShape.erase(outShape.begin() + axis);
+            if (outShape.empty()) outShape.push_back(1);
+        }
         int jump = 1;
         int numBatches = 1;
         for (int i = 0; i < meta.ndim(); i++) {
@@ -933,7 +959,7 @@ class TensorMeta {
         }
         int incrementBatchIdx = jump * meta.tensorSize[axis];
 
-        return std::make_tuple(jump, numBatches, incrementBatchIdx, outShape);
+        return std::make_tuple(jump, numBatches, incrementBatchIdx, std::move(outShape));
     }
 
     /**
@@ -987,9 +1013,24 @@ class TensorMeta {
         TensorMeta out(std::move(outShape));
         if (initVal != 0.0) out.updateAll(initVal);
 
-        for (int idx = 0; idx < meta.numel; ++idx) {
-            int outIdx = ((idx / incrementBatchIdx) * jump) + (idx % jump);
-            out.rawData[outIdx] = op(out.rawData[outIdx], meta.rawData[idx]);
+        if (meta.numel == 0) return out;
+
+        if (jump == 1) {
+            for (int batch = 0; batch < numBatches; ++batch) {
+                const auto* input = meta.rawData.data() + batch * incrementBatchIdx;
+                double value = out.rawData[batch];
+                for (int i = 0; i < incrementBatchIdx; ++i) value = op(value, input[i]);
+                out.rawData[batch] = value;
+            }
+            return out;
+        }
+
+        for (int batch = 0; batch < numBatches; ++batch) {
+            const auto* input = meta.rawData.data() + batch * incrementBatchIdx;
+            auto* output = out.rawData.data() + batch * jump;
+            for (int offset = 0; offset < incrementBatchIdx; offset += jump) {
+                for (int col = 0; col < jump; ++col) output[col] = op(output[col], input[offset + col]);
+            }
         }
 
         return out;
@@ -997,17 +1038,17 @@ class TensorMeta {
 
     static TensorMeta sum(const TensorMeta& meta, std::vector<int> dims = {}, bool keepDims = false) {
         auto op = [](double a, double b) { return a + b; };
-        return reduce(meta, dims, op, keepDims);
+        return reduce(meta, std::move(dims), op, keepDims);
     }
 
     static TensorMeta max(const TensorMeta& meta, std::vector<int> dims = {}, bool keepDims = false) {
         auto op = [](double a, double b) { return std::max(a, b); };
-        return reduce(meta, dims, op, keepDims, -DOUBLE_MAX);
+        return reduce(meta, std::move(dims), op, keepDims, -DOUBLE_MAX);
     }
 
     static TensorMeta min(const TensorMeta& meta, std::vector<int> dims = {}, bool keepDims = false) {
         auto op = [](double a, double b) { return std::min(a, b); };
-        return reduce(meta, dims, op, keepDims, DOUBLE_MAX);
+        return reduce(meta, std::move(dims), op, keepDims, DOUBLE_MAX);
     }
 
     static TensorMeta mean(const TensorMeta& meta, std::vector<int> dims = {}, bool keepDims = false) {
@@ -1022,13 +1063,21 @@ class TensorMeta {
         return out / static_cast<double>(divisor);
     }
 
-    TensorMeta sum(std::vector<int> dims = {}, bool keepDims = false) { return sum(*this, dims, keepDims); }
+    TensorMeta sum(std::vector<int> dims = {}, bool keepDims = false) {
+        return sum(*this, std::move(dims), keepDims);
+    }
     TensorMeta sum(std::initializer_list<int> dims, bool keepDims = false) { return sum(*this, dims, keepDims); }
-    TensorMeta min(std::vector<int> dims = {}, bool keepDims = false) { return min(*this, dims, keepDims); }
+    TensorMeta min(std::vector<int> dims = {}, bool keepDims = false) {
+        return min(*this, std::move(dims), keepDims);
+    }
     TensorMeta min(std::initializer_list<int> dims, bool keepDims = false) { return min(*this, dims, keepDims); }
-    TensorMeta max(std::vector<int> dims = {}, bool keepDims = false) { return max(*this, dims, keepDims); }
+    TensorMeta max(std::vector<int> dims = {}, bool keepDims = false) {
+        return max(*this, std::move(dims), keepDims);
+    }
     TensorMeta max(std::initializer_list<int> dims, bool keepDims = false) { return max(*this, dims, keepDims); }
-    TensorMeta mean(std::vector<int> dims = {}, bool keepDims = false) { return mean(*this, dims, keepDims); }
+    TensorMeta mean(std::vector<int> dims = {}, bool keepDims = false) {
+        return mean(*this, std::move(dims), keepDims);
+    }
     TensorMeta mean(std::initializer_list<int> dims, bool keepDims = false) { return mean(*this, dims, keepDims); }
 
     // Shape transformations

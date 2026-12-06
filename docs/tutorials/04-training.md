@@ -43,8 +43,8 @@ int main() {
         }
         errors.backward();
 
-        weight.updateData(weight.fetchData() - weight.fetchGrad() * learningRate);
-        bias.updateData(bias.fetchData() - bias.fetchGrad() * learningRate);
+        weight.applyGradient(learningRate);
+        bias.applyGradient(learningRate);
     }
 
     const rash::TensorMeta newInput({5}, {1, 1});
@@ -65,6 +65,6 @@ bias 1.0000
 prediction at x=5 11.0000
 ```
 
-The logged loss reduces a data snapshot for display. Backward stays on `errors`, whose elements each receive an initial gradient of 1, giving the gradient of the sum. Update the parameters only after backward, and clear their gradients before the next step. The prediction at `x = 5` runs directly on `TensorMeta` snapshots, so it creates no training graph.
+The logged loss reduces a data snapshot for display. Backward stays on `errors`, whose elements each receive an initial gradient of 1, giving the gradient of the sum. Use `applyGradient()` after backward to update the parameters in place, and clear their gradients before the next step. The prediction at `x = 5` runs directly on `TensorMeta` snapshots, so it creates no training graph.
 
 [Build this example](index.md#build-and-run-a-lesson) · [Run the two-layer ANN](../quickstart.md#run-the-ann-example)

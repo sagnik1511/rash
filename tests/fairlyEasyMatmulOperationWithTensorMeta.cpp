@@ -1,4 +1,4 @@
-// g++ -std=c++20 tests/fairlyEasyMatmulOperationWithTensorMeta.cpp -o matmul -lopenblas
+// make tests/fairlyEasyMatmulOperationWithTensorMeta.cpp
 #include <iostream>
 
 #include "../rash/tensorMeta.hpp"

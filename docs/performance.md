@@ -32,6 +32,18 @@ int main() {
 
 The fixed code exits successfully. The original callback captured its result strongly, which made the weak pointer remain live. An unreachable training branch hit the same ownership problem. `tests/tensorRegression.cpp` includes both checks.
 
+## Record optimization results
+
+Use the same benchmark for the baseline and the optimized build. Fix the input or seed, shape, iteration count, compiler and language mode, build flags, OpenBLAS version and thread count, and logging settings. Measure the affected phase separately when a whole-program timing would hide the change. For a timing comparison, record the number of runs and the statistic used. For memory growth, compare several iteration counts and distinguish current RSS, peak RSS, and allocation events.
+
+Add a short entry to this guide for each optimization session. Include the revision or working-tree state, the reproduction command, the workload and environment, and the correctness checks that passed. Report each metric with units and both measurements.
+
+| Workload | Metric | Baseline | After | Interpretation |
+| --- | --- | ---: | ---: | --- |
+| Operation or loop with fixed inputs | Elapsed time, RSS, or allocation count | Measured value | Measured value | Scope, variability, or tradeoff |
+
+If the difference is within measurement noise, record that result. If a profile cannot run, state the blocker and mark the metric pending. Keep previous measurements tied to their original workload and revision.
+
 ## Recorded comparison
 
 These measurements characterize one workload on one machine. Use them to understand the mechanisms and repeat the experiment with your own shapes when making performance claims.
@@ -45,3 +57,39 @@ The RSS probe built the same program against the original `5297697` headers and 
 | 20,000 | 132.5 MiB | 2.20 MiB |
 
 A separate release-build allocation probe on `512 × 512` double tensors counted 51 → 2 allocations for 2D matmul, 262,155 → 7 for transpose, and 40 → 3 for inference ReLU. Each revised operation made one payload-sized allocation. These counts describe allocation events during the operation. Measure peak RSS and elapsed time separately when comparing those metrics.
+
+## CPU hot-path pass
+
+The `0.0.0.12` candidate was compared with source commit `6c8ec5e` on macOS arm64 using Apple Clang 21, C++20, `-O3 -DNDEBUG`, and OpenBLAS 0.3.29 with one thread. The workloads use fixed values, no per-step logging, and a warmup before measurement. Times are medians of five separate runs per build, alternating the order. Allocation counts come from a separate build that counts C++ `operator new` calls, excluding OpenBLAS's internal allocations.
+
+| Workload | Baseline ms | After ms | Baseline allocations | After allocations |
+| --- | ---: | ---: | ---: | ---: |
+| Two-layer training, 30,000 steps | 588.64 | 420.34 | 4,230,042 | 1,650,036 |
+| Add a 512-element bias to 1,024 rows, 240 calls | 301.22 | 34.40 | 1,204 | 1,204 |
+| Reduce a broadcast gradient of the same shape, 240 calls | 291.70 | 21.58 | 484 | 484 |
+| Sum 1,024 rows of 512 elements, 240 calls | 519.20 | 95.10 | 1,682 | 722 |
+| Plain 384 × 384 GEMM, 100 calls | 106.45 | 106.31 | 202 | 202 |
+| Softmax with weighted backward on 256 × 128 logits, 500 calls | 182.06 | 113.77 | 14,006 | 10,006 |
+| Discarded exponential branch, 20,000 steps | 42.67 | 38.96 | 580,007 | 420,007 |
+
+The training workload's final loss checksum was identical in both builds. In a separate phase-timed run, the forward, backward, and update totals moved from 268.68, 288.03, and 29.01 ms to 214.33, 193.12, and 1.27 ms, respectively. These phase measurements use three runs and a separate timer around each phase.
+
+The plain GEMM comparison was within observed timing variability. In the discarded-branch workload, resident memory stayed flat at approximately 2.30 MiB before and 2.25 MiB after, sampled at 1,000, 10,000, and 20,000 steps. The small RSS difference does not establish a peak-memory improvement.
+
+### Reproduce the comparison
+
+From the repository root, compile the same benchmark against the baseline headers and the current headers. The baseline macro selects the previous ANN weight layout and parameter update expression. Other workloads use the same public operations in both builds.
+
+```sh
+mkdir -p build/profile/base
+git archive 6c8ec5e rash | tar -x -C build/profile/base
+cxx=${CXX:-c++}
+"$cxx" -std=c++20 -O3 -DNDEBUG -DRASH_BENCH_BASELINE -Ibuild/profile/base \
+  benchmarks/profile.cpp $(pkg-config --cflags-only-I --libs openblas) -o build/profile/before
+"$cxx" -std=c++20 -O3 -DNDEBUG -I. \
+  benchmarks/profile.cpp $(pkg-config --cflags-only-I --libs openblas) -o build/profile/after
+OPENBLAS_NUM_THREADS=1 build/profile/before training
+OPENBLAS_NUM_THREADS=1 build/profile/after training
+```
+
+Use `broadcast`, `broadcast-gradient`, `reduce`, `matmul`, `softmax`, or `retention` to run the other workloads. Build separate binaries with `-DRASH_BENCH_ALLOCATIONS` for allocation counts. Use `training --phases` to collect phase timings. The retention workload reports RSS checkpoints on macOS. For local compiler setup, see [macOS](quickstart.md#macos).

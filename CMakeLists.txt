@@ -9,10 +9,9 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(RASH_OPENBLAS REQUIRED IMPORTED_TARGET GLOBAL openblas)
-# OpenBLAS may use OpenMP internally. Its CBLAS consumers do not need that compiler flag.
-set(openblas_consumer_options ${RASH_OPENBLAS_CFLAGS_OTHER})
-list(REMOVE_ITEM openblas_consumer_options -fopenmp)
-set_property(TARGET PkgConfig::RASH_OPENBLAS PROPERTY INTERFACE_COMPILE_OPTIONS "${openblas_consumer_options}")
+# Use the installed CBLAS headers and library without OpenBLAS's build flags.
+# For example, Homebrew can emit the pair -Xpreprocessor -fopenmp.
+set_property(TARGET PkgConfig::RASH_OPENBLAS PROPERTY INTERFACE_COMPILE_OPTIONS "")
 
 add_library(rash INTERFACE)
 add_library(RASH::rash ALIAS rash)

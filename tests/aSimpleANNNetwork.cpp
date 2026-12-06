@@ -1,4 +1,4 @@
-// g++ -std=c++20 tests/aSimpleANNNetwork.cpp -o rash-ann -lopenblas
+// make tests/aSimpleANNNetwork.cpp
 
 #include <charconv>
 #include <cmath>
@@ -66,14 +66,14 @@ int main(int argc, char** argv) {
     Tensor y(std::move(ydat), false, "y");
 
     // First Layer
-    Tensor w1 = Tensor::rand({hiddenDimSize, 1}, true, "W1");
+    Tensor w1 = Tensor::rand({1, hiddenDimSize}, true, "W1");
     Tensor b1 = Tensor::rand({hiddenDimSize}, true, "b1");
 
     // ReLU
     ReLU relu;
 
     // Hidden Layer
-    Tensor w2 = Tensor::rand({1, hiddenDimSize}, true, "W2");
+    Tensor w2 = Tensor::rand({hiddenDimSize, 1}, true, "W2");
     Tensor b2 = Tensor::rand({1}, true, "b2");
 
     // Training Loop
@@ -83,10 +83,10 @@ int main(int argc, char** argv) {
         w2.zeroGrad(), b2.zeroGrad();
 
         // Make Predictions from the ANN
-        Tensor hidden = relu(Tensor::matmul(X, w1.T()) + b1);
+        Tensor hidden = relu(Tensor::matmul(X, w1) + b1);
         hidden.updateTag("Hidden");
 
-        Tensor pred = Tensor::matmul(hidden, w2.T()) + b2;
+        Tensor pred = Tensor::matmul(hidden, w2) + b2;
         pred.updateTag("pred");
 
         // Backward seeds each element with one, minimizing the sum of squared errors.
@@ -104,11 +104,11 @@ int main(int argc, char** argv) {
         diff.backward();
 
         // Update Grads
-        w1.updateData(w1.fetchData() - (w1.fetchGrad() * lr));
-        b1.updateData(b1.fetchData() - (b1.fetchGrad() * lr));
+        w1.applyGradient(lr);
+        b1.applyGradient(lr);
 
-        w2.updateData(w2.fetchData() - (w2.fetchGrad() * lr));
-        b2.updateData(b2.fetchData() - (b2.fetchGrad() * lr));
+        w2.applyGradient(lr);
+        b2.applyGradient(lr);
     }
     return 0;
 }

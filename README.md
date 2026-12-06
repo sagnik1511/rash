@@ -29,7 +29,7 @@ int main() {
 }
 ```
 
-C++17 is the minimum and default. Use `-DCMAKE_CXX_STANDARD=20` to build in C++20 mode. Link against OpenBLAS or use the CMake target `RASH::rash`. The [quickstart](docs/quickstart.md) covers direct compiler commands and the test suite.
+C++17 is the minimum and CMake default. The single-file Makefile defaults to C++20. Link against OpenBLAS or use the CMake target `RASH::rash`. The [quickstart](docs/quickstart.md) covers direct compiler commands and the test suite.
 
 ## Documentation site
 

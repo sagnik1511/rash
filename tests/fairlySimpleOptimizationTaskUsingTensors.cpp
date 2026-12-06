@@ -32,8 +32,8 @@ int main() {
         const double gradB = static_cast<double>(b.fetchGrad());
         lr1 = gradA * 0.001;
         lr2 = gradB * 0.001;
-        a.updateData(a.fetchData() - gradA * lr1);
-        b.updateData(b.fetchData() - gradB * lr2);
+        a.applyGradient(lr1);
+        b.applyGradient(lr2);
 
         if (iter % 1000 == 0) {
             std::cout << "Loss at iteration " << iter << " = " << value << '\n';

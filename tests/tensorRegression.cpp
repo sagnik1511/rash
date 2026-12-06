@@ -1,4 +1,4 @@
-// clang++ -std=c++20 tests/tensorRegression.cpp -o tensor-regression -lopenblas
+// make tests/tensorRegression.cpp
 #include <cmath>
 #include <limits>
 #include <memory>
@@ -59,6 +59,29 @@ void graphLifetimeAndGradients() {
     auto tag = input;
     for (int i = 0; i < 16; ++i) tag = tag + tag;
     require(tag.impl->tag.size() < 32, "Derived operation tags grew with the graph");
+}
+
+void largeGraphAndInPlaceUpdate() {
+    Tensor leaf(1.0, true, "leaf");
+    auto output = leaf;
+    for (int i = 0; i < 256; ++i) {
+        output = output + leaf;
+    }
+    output.backward();
+    expect(leaf.fetchGrad(), {1}, {257});
+
+    Tensor parameter({2.0, -3.0}, {2}, true, "parameter");
+    auto alias = parameter;
+    const auto before = parameter.fetchData();
+    const double* storage = parameter.impl->data_.rawData.data();
+    parameter.applyGradient(0.5);
+    expect(parameter.fetchData(), {2}, {2, -3});
+    parameter.updateGrad(TensorMeta({4.0, -2.0}, {2}));
+    parameter.applyGradient(0.5);
+    expect(alias.fetchData(), {2}, {0, -2});
+    expect(before, {2}, {2, -3});
+    expect(parameter.fetchGrad(), {2}, {4, -2});
+    require(parameter.impl->data_.rawData.data() == storage, "Gradient update replaced data storage");
 }
 
 void elementwiseAndBroadcastGradients() {
@@ -219,6 +242,8 @@ void publicBoundaries() {
     expect(matrix.min(), {1}, {-6});
     expect(matrix.mean(), {1}, {-3.5});
     expect(matrix.mean({-1}, true), {2, 1}, {-2, -5});
+    expect(matrix.sum({0}, true), {1, 3}, {-5, -7, -9});
+    expect(matrix.max({0}), {3}, {-1, -2, -3});
     expect(matrix.sum({0, -1}, true), {1, 1}, {-21});
     expect(matrix.permute({-1, 0}), {3, 2}, {-1, -4, -2, -5, -3, -6});
     expect(matrix.unsqueeze(-1).squeeze(-1), {2, 3}, {-1, -2, -3, -4, -5, -6});
@@ -265,6 +290,7 @@ void publicBoundaries() {
 
 int main() {
     graphLifetimeAndGradients();
+    largeGraphAndInPlaceUpdate();
     elementwiseAndBroadcastGradients();
     pointwiseActivations();
     softmaxAxesAndGradients();

@@ -17,11 +17,10 @@ Install a C++17 or C++20 compiler, OpenBLAS, and `pkg-config`. Run these command
 
 ```sh
 mkdir -p build/tutorials
-g++ -std=c++17 -O2 -I. build/tutorials/main.cpp \
-  $(pkg-config --cflags-only-I --libs openblas) -o build/tutorials/lesson
+make build/tutorials/main.cpp OUTPUT=build/tutorials/lesson
 OPENBLAS_NUM_THREADS=1 ./build/tutorials/lesson
 ```
 
-Use `-std=c++20` to build the same lesson in C++20 mode. If your compiler is installed as `g++-14` or `clang++`, substitute that executable. For the Homebrew OpenBLAS path and local GCC workaround, see the [macOS setup](../quickstart.md#macos).
+The Makefile defaults to C++20. To build the lessons in C++17, change `CXX_STANDARD ?= 20` to `CXX_STANDARD ?= 17` in the root Makefile, or pass `CXX_STANDARD=17` for one build. Set `CXX` to select `g++-14` or `clang++`. See the [Linux](../quickstart.md#linux), [macOS](../quickstart.md#macos), or [Windows](../quickstart.md#windows) setup. In the Windows UCRT64 shell, run `./build/tutorials/lesson.exe`.
 
 [Start with tensors and shapes](01-tensors.md)

@@ -19,7 +19,8 @@ Historical versions were assigned from Git history. Their status refers to the s
 | [0.0.0.8](0.0.0.8.md) | Committed | 2025-04-17 | [`c51cfe0`](https://github.com/sagnik1511/rash/commit/c51cfe07269c99cdea7d669d17d54be870dce14a) | Allow generated documentation output |
 | [0.0.0.9](0.0.0.9.md) | Committed | 2025-04-17 | [`6e431ab`](https://github.com/sagnik1511/rash/commit/6e431ab185c75c28daaf336183e8676e5a6cb922) | Publish the repository root |
 | [0.0.0.10](0.0.0.10.md) | Committed | 2025-04-17 | [`5297697`](https://github.com/sagnik1511/rash/commit/52976971789cfeef8689a348cf17000366c08ce0) | Restore the documentation publish directory |
-| [0.0.0.11](0.0.0.11.md) | Pending | 2026-12-06 | Working tree based on [`5297697`](https://github.com/sagnik1511/rash/commit/52976971789cfeef8689a348cf17000366c08ce0) | C++17 baseline, C++20 support, autograd and activation updates, and Zensical docs |
+| [0.0.0.11](0.0.0.11.md) | Committed | 2026-12-06 | [`6c8ec5e`](https://github.com/sagnik1511/rash/commit/6c8ec5ea6b073397603f1c74c465e8df48470436) | C++17 baseline, C++20 support, autograd and activation updates, and Zensical docs |
+| [0.0.0.12](0.0.0.12.md) | Pending | 2026-12-06 | Working tree based on [`6c8ec5e`](https://github.com/sagnik1511/rash/commit/6c8ec5ea6b073397603f1c74c465e8df48470436) | Tensor hot paths, backward scheduling, and in-place gradient updates |
 
 ## Maintain the history
 

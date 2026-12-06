@@ -1,0 +1,268 @@
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <cstdlib>
+#include <iomanip>
+#include <iostream>
+#include <iterator>
+#include <new>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#ifdef __APPLE__
+#include <mach/mach.h>
+#endif
+
+#include "rash/rash.hpp"
+
+#ifdef RASH_BENCH_ALLOCATIONS
+static bool countAllocations = false;
+static std::size_t allocationCount = 0;
+
+void* operator new(std::size_t size) {
+    if (countAllocations) ++allocationCount;
+    if (void* address = std::malloc(size == 0 ? 1 : size)) return address;
+    throw std::bad_alloc();
+}
+void operator delete(void* address) noexcept { std::free(address); }
+void operator delete(void* address, std::size_t) noexcept { std::free(address); }
+#endif
+
+using Clock = std::chrono::steady_clock;
+using rash::Tensor;
+using rash::TensorMeta;
+
+static void observe(const TensorMeta& value) {
+#if defined(__clang__) || defined(__GNUC__)
+    asm volatile("" : : "g"(value.rawData.data()) : "memory");
+#else
+    (void)value;
+#endif
+}
+
+static TensorMeta filled(std::vector<int> shape, double scale = 1.0) {
+    TensorMeta values(std::move(shape));
+    for (std::size_t i = 0; i < values.rawData.size(); ++i) {
+        values.rawData[i] = scale * (static_cast<double>(i % 251) / 250.0 - 0.5);
+    }
+    return values;
+}
+
+static void update(Tensor& parameter, double rate) {
+#ifdef RASH_BENCH_BASELINE
+    parameter.updateData(parameter.fetchData() - parameter.fetchGrad() * rate);
+#else
+    parameter.applyGradient(rate);
+#endif
+}
+
+struct Result {
+    double checksum = 0;
+    std::array<double, 3> phaseMs{};
+    std::array<double, 3> rssMiB{};
+};
+
+static Result training(int iterations, bool phases) {
+    constexpr double rate = 1e-4;
+    const auto shape = std::vector<int>{100, 1};
+    TensorMeta samples(shape);
+    TensorMeta targets(shape);
+    for (int i = 0; i < 100; ++i) {
+        samples.rawData[i] = i * 0.06;
+        targets.rawData[i] = std::sin(samples.rawData[i]);
+    }
+    Tensor x(std::move(samples), false, "x");
+    Tensor y(std::move(targets), false, "y");
+#ifdef RASH_BENCH_BASELINE
+    Tensor w1(filled({15, 1}, 0.5) + 0.4, true, "w1");
+    Tensor w2(filled({1, 15}, 0.5) + 0.4, true, "w2");
+#else
+    Tensor w1(filled({1, 15}, 0.5) + 0.4, true, "w1");
+    Tensor w2(filled({15, 1}, 0.5) + 0.4, true, "w2");
+#endif
+    Tensor b1(filled({15}, 0.5) + 0.4, true, "b1");
+    Tensor b2(0.1, true, "b2");
+    rash::ReLU relu;
+    Result result;
+
+    for (int step = 0; step < iterations; ++step) {
+        w1.zeroGrad();
+        w2.zeroGrad();
+        b1.zeroGrad();
+        b2.zeroGrad();
+
+        const auto start = phases ? Clock::now() : Clock::time_point{};
+#ifdef RASH_BENCH_BASELINE
+        auto hidden = relu(Tensor::matmul(x, w1.T()) + b1);
+        auto pred = Tensor::matmul(hidden, w2.T()) + b2;
+#else
+        auto hidden = relu(Tensor::matmul(x, w1) + b1);
+        auto pred = Tensor::matmul(hidden, w2) + b2;
+#endif
+        auto loss = (pred - y).pow(2);
+        const auto forwardEnd = phases ? Clock::now() : Clock::time_point{};
+        loss.backward();
+        const auto backwardEnd = phases ? Clock::now() : Clock::time_point{};
+        update(w1, rate);
+        update(w2, rate);
+        update(b1, rate);
+        update(b2, rate);
+        if (phases) {
+            const auto end = Clock::now();
+            using Milliseconds = std::chrono::duration<double, std::milli>;
+            result.phaseMs[0] += Milliseconds(forwardEnd - start).count();
+            result.phaseMs[1] += Milliseconds(backwardEnd - forwardEnd).count();
+            result.phaseMs[2] += Milliseconds(end - backwardEnd).count();
+        }
+        if (step + 1 == iterations) result.checksum = static_cast<double>(loss.fetchData().sum());
+    }
+    return result;
+}
+
+static Result broadcast(int iterations) {
+    const auto input = filled({1024, 512});
+    const auto bias = filled({512});
+    Result result;
+    for (int i = 0; i < iterations; ++i) {
+        auto output = input + bias;
+        observe(output);
+        result.checksum += output.rawData[i];
+    }
+    return result;
+}
+
+static Result broadcastGradient(int iterations) {
+    const auto incoming = filled({1024, 512});
+    TensorMeta grad(std::vector<int>{512});
+    Result result;
+    for (int i = 0; i < iterations; ++i) {
+        grad.updateAll(0.0);
+        grad.addBroadcastGradient(incoming);
+        observe(grad);
+        result.checksum += grad.rawData[i];
+    }
+    return result;
+}
+
+static Result reduce(int iterations) {
+    const auto input = filled({1024, 512});
+    Result result;
+    for (int i = 0; i < iterations; ++i) {
+        auto output = TensorMeta::sum(input, {1});
+        observe(output);
+        result.checksum += output.rawData[i];
+    }
+    return result;
+}
+
+static Result matmul(int iterations) {
+    const auto input = filled({384, 384});
+    Result result;
+    for (int i = 0; i < iterations; ++i) {
+        auto output = TensorMeta::matmul(input, input);
+        observe(output);
+        result.checksum += output.rawData[i];
+    }
+    return result;
+}
+
+static Result softmax(int iterations) {
+    Tensor logits(filled({256, 128}), true, "logits");
+    Tensor weights(filled({128}), false, "weights");
+    rash::Softmax activation;
+    Result result;
+    for (int i = 0; i < iterations; ++i) {
+        logits.zeroGrad();
+        auto probabilities = activation(logits);
+        auto scores = probabilities * weights;
+        scores.backward();
+        observe(logits.impl->grad);
+        result.checksum += logits.impl->grad.rawData[i];
+    }
+    return result;
+}
+
+static double residentMemoryMiB() {
+#ifdef __APPLE__
+    mach_task_basic_info_data_t info{};
+    mach_msg_type_number_t count = MACH_TASK_BASIC_INFO_COUNT;
+    if (task_info(mach_task_self(), MACH_TASK_BASIC_INFO,
+                  reinterpret_cast<task_info_t>(&info), &count) == KERN_SUCCESS) {
+        return info.resident_size / (1024.0 * 1024.0);
+    }
+#endif
+    return 0.0;
+}
+
+static Result retention(int iterations) {
+    constexpr std::array<int, 3> checkpoints{1000, 10000, 20000};
+    Tensor parameter(filled({256}), true, "parameter");
+    Result result;
+    for (int i = 1; i <= iterations; ++i) {
+        parameter.zeroGrad();
+        auto shared = parameter + parameter;
+        auto unused = shared.exp();
+        auto loss = shared * shared;
+        loss.backward();
+        for (std::size_t checkpoint = 0; checkpoint < checkpoints.size(); ++checkpoint) {
+            if (i == checkpoints[checkpoint]) result.rssMiB[checkpoint] = residentMemoryMiB();
+        }
+    }
+    result.checksum = parameter.fetchGrad().rawData.front();
+    return result;
+}
+
+int main(int argc, char** argv) {
+    if (argc < 2 || argc > 3) {
+        std::cerr << "Usage: profile WORKLOAD [--phases]\n";
+        return 1;
+    }
+    const std::string_view workload = argv[1];
+    const bool phases = argc == 3 && std::string_view(argv[2]) == "--phases" && workload == "training";
+    if (argc == 3 && !phases) {
+        std::cerr << "--phases is available for training\n";
+        return 1;
+    }
+
+    struct Workload {
+        std::string_view name;
+        int iterations;
+        Result (*run)(int);
+    };
+    const Workload workloads[]{{"training", 30000, nullptr}, {"broadcast", 240, broadcast},
+                               {"broadcast-gradient", 240, broadcastGradient}, {"reduce", 240, reduce},
+                               {"matmul", 100, matmul}, {"softmax", 500, softmax}, {"retention", 20000, retention}};
+    const auto entry = std::find_if(std::begin(workloads), std::end(workloads),
+                                    [&](const Workload& item) { return item.name == workload; });
+    if (entry == std::end(workloads)) {
+        std::cerr << "Unknown workload " << workload << '\n';
+        return 1;
+    }
+    const auto run = [&](int iterations) { return entry->run ? entry->run(iterations) : training(iterations, phases); };
+    run(entry->iterations / 20);
+#ifdef RASH_BENCH_ALLOCATIONS
+    countAllocations = true;
+#endif
+    const auto start = Clock::now();
+    const auto result = run(entry->iterations);
+    const auto elapsed = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+#ifdef RASH_BENCH_ALLOCATIONS
+    countAllocations = false;
+#endif
+
+    std::cout << std::setprecision(16) << "ms=" << elapsed << " checksum=" << result.checksum;
+    if (phases) {
+        std::cout << " forward_ms=" << result.phaseMs[0] << " backward_ms=" << result.phaseMs[1]
+                  << " update_ms=" << result.phaseMs[2];
+    }
+    if (workload == "retention" && result.rssMiB[0] != 0.0) {
+        std::cout << " rss_mib_1000=" << result.rssMiB[0] << " rss_mib_10000=" << result.rssMiB[1]
+                  << " rss_mib_20000=" << result.rssMiB[2];
+    }
+#ifdef RASH_BENCH_ALLOCATIONS
+    std::cout << " new_calls=" << allocationCount;
+#endif
+    std::cout << '\n';
+}

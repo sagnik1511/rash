@@ -2,15 +2,75 @@
 
 [Documentation](index.md) · [Architecture](architecture.md) · [Development](development.md)
 
-RASH is a header-only library with a C++17 baseline, C++20 support, and an OpenBLAS dependency. Install a compiler, OpenBLAS, and, for the CMake workflow, CMake 3.21 or newer and `pkg-config`. Run the examples from the repository root.
+RASH is a header-only library with a C++17 baseline, C++20 support, and an OpenBLAS dependency. Install a compiler, OpenBLAS, and `pkg-config`. The CMake workflow also requires CMake 3.21 or newer. Run the examples from the repository root.
 
 | Environment | Language mode | Verification |
 | --- | --- | --- |
 | macOS arm64, Homebrew GCC 14 or Apple Clang 21 | C++20 and C++17 | Locally tested with OpenBLAS 0.3.29. |
 | Ubuntu 24.04, GCC and Clang | C++20, plus GCC C++17 | Covered by the C++ workflow. See the [release record](releases/0.0.0.11.md#validation) for run status. |
+| Windows, MSYS2 UCRT64 with GCC | C++17 and C++20 | Makefile regression checks configured in CI. |
 | Ubuntu Docker test image | C++17 and C++20 | Covered by the Docker jobs. |
 
 For a guided introduction, start with the [runnable tutorials](tutorials/index.md).
+
+## Compile one source file
+
+Use the Makefile for a single C++ source. It finds OpenBLAS, adds the RASH include path, and writes the executable under `build/bin/`. If macOS reports that it cannot locate `make`, see the [macOS toolchain setup](#macos) before running the command.
+
+```sh
+make tests/aSimpleANNNetwork.cpp
+OPENBLAS_NUM_THREADS=1 ./build/bin/aSimpleANNNetwork 20000
+```
+
+Pass a different `.cpp` path as the first argument to compile it. Use `OUTPUT` to choose the executable path. Plain `make` builds the ANN, and the Makefile uses C++20 by default. To compile and train with C++17, change `CXX_STANDARD ?= 20` to `CXX_STANDARD ?= 17` in the root Makefile and run the same commands. You can also pass `CXX_STANDARD=17` for a single build. Use `CXX` or `CXXFLAGS` to reuse a compiler and extra flags across builds.
+
+### Linux
+
+On Debian or Ubuntu, install the compiler, GNU Make, pkg-config, and OpenBLAS development headers. Then use the same positional source command from the repository root.
+
+```sh
+sudo apt install build-essential pkg-config libopenblas-dev
+make tests/aSimpleANNNetwork.cpp
+OPENBLAS_NUM_THREADS=1 ./build/bin/aSimpleANNNetwork 20000
+```
+
+### macOS
+
+With Homebrew, install `openblas` and `pkgconf`. Export the OpenBLAS pkg-config path before running CMake:
+
+```sh
+export PKG_CONFIG_PATH="$(brew --prefix openblas)/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+```
+
+The Makefile can use Apple Clang or Homebrew GCC. If the `/usr/bin/make` launcher reports `Failed to locate 'make'` while the standalone Command Line Tools are installed, point the current terminal at those tools before invoking `make`.
+
+```sh
+export DEVELOPER_DIR=/Library/Developer/CommandLineTools
+make --version
+```
+
+For the verified Homebrew GCC 14 setup, select that compiler and apply the SDK header workaround in the same terminal.
+
+```sh
+export CXX=g++-14
+export CXXFLAGS="${CXXFLAGS:+$CXXFLAGS }-D_Alignof=alignof"
+make tests/aSimpleANNNetwork.cpp
+```
+
+For the CMake workflow on that setup, keep the same environment for configuration and building and use a fresh build directory. CMake reads `CXX` and `CXXFLAGS` when it first configures that directory.
+
+### Windows
+
+Install [MSYS2](https://www.msys2.org/) and open its [UCRT64 environment](https://www.msys2.org/docs/environments/). Use that shell to install the compiler and OpenBLAS, build the program, and run it. The UCRT64 shell puts the dependency DLLs on `PATH`.
+
+```sh
+pacman -S --needed make mingw-w64-ucrt-x86_64-gcc \
+  mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-openblas
+make tests/aSimpleANNNetwork.cpp
+OPENBLAS_NUM_THREADS=1 ./build/bin/aSimpleANNNetwork.exe 20000
+```
+
+The Makefile adds `.exe` to Windows outputs. Package details are available for [GCC](https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-gcc), [pkgconf](https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-pkgconf), and [OpenBLAS](https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-openblas).
 
 ## Run the ANN example
 
@@ -22,32 +82,11 @@ cmake --build build/cpp17 --target aSimpleANNNetwork
 OPENBLAS_NUM_THREADS=1 ./build/cpp17/aSimpleANNNetwork 20000
 ```
 
-The default is C++17. For a C++20 build, configure a fresh directory with `-B build/cpp20 -DCMAKE_CXX_STANDARD=20`.
+CMake defaults to C++17. For a C++20 build, configure a fresh directory with `-B build/cpp20 -DCMAKE_CXX_STANDARD=20`.
 
 The example trains a two-layer network to approximate `sin(x)`. It prints the sum of squared errors every 1,000 steps and at the final step. Pass a positive iteration count for a short smoke run, or omit it to use the default configured in `tests/aSimpleANNNetwork.cpp`. Weight initialization and data order are randomized.
 
 ![One ANN step. The code reuses inputs and parameters, clears parameter gradients, runs the forward pass, backpropagates from squared errors, and updates the parameters.](diagrams/training-loop.svg)
-
-### macOS
-
-With Homebrew OpenBLAS, export its pkg-config path before running CMake:
-
-```sh
-export PKG_CONFIG_PATH="$(brew --prefix openblas)/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
-```
-
-To compile the example directly with Homebrew GCC 14:
-
-```sh
-mkdir -p build
-openblas_prefix="$(brew --prefix openblas)"
-g++-14 -std=c++20 -O3 \
-  -I"$openblas_prefix/include" tests/aSimpleANNNetwork.cpp \
-  -L"$openblas_prefix/lib" -lopenblas -o build/rash-ann
-OPENBLAS_NUM_THREADS=1 ./build/rash-ann 20000
-```
-
-If Apple's tool lookup or a GCC 14 SDK header fails on your installation, the verified local workaround was to prefix the GCC command with `DEVELOPER_DIR=/Library/Developer/CommandLineTools` and add `-D_Alignof=alignof`. For the CMake workflow on that setup, export `DEVELOPER_DIR` for both configure and build, select `CXX=g++-14` before configuring, and pass that definition through `-DCMAKE_CXX_FLAGS=-D_Alignof=alignof` in a fresh build directory.
 
 ## Use RASH in your own program
 

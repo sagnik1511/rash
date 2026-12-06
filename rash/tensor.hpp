@@ -1,9 +1,11 @@
 #pragma once
 
 #include <atomic>
+#include <cstddef>
 #include <functional>
 #include <iostream>
 #include <memory>
+#include <memory_resource>
 #include <stdexcept>
 #include <unordered_map>
 #include <vector>
@@ -46,8 +48,12 @@ class TensorImpl {
     void backward() {
         if (!requiresGrad || !_backward) return;
 
-        std::unordered_map<TensorImpl*, std::size_t> pending{{this, 0}};
-        std::vector<TensorImpl*> order{this};
+        // Small graphs can schedule backward entirely in local scratch storage.
+        alignas(std::max_align_t) std::byte storage[2048];
+        std::pmr::monotonic_buffer_resource scratch(storage, sizeof(storage));
+        std::pmr::unordered_map<TensorImpl*, std::size_t> pending(&scratch);
+        pending.emplace(this, 0);
+        std::pmr::vector<TensorImpl*> order({this}, &scratch);
         for (std::size_t i = 0; i < order.size(); ++i) {
             for (const auto& parent : order[i]->prev) {
                 if (!parent->requiresGrad) continue;
@@ -123,6 +129,14 @@ class TensorImpl {
      * @param updData The new data value.
      */
     void updateData(TensorMeta updData) { data_ = std::move(updData); }
+
+    void applyGradient(double learningRate) {
+        if (!hasGrad) return;
+        for (std::size_t i = 0; i < data_.rawData.size(); ++i) {
+            const double scaledGradient = grad.rawData[i] * learningRate;
+            data_.rawData[i] -= scaledGradient;
+        }
+    }
 
    private:
     bool hasGrad = false;
@@ -413,6 +427,11 @@ class Tensor {
                 if (p0->requiresGrad) {
                     if (n == 0) {
                         p0->accumulateGrad(TensorMeta(incGrad.shape()));
+                    } else if (n == 2) {
+                        p0->accumulateGrad(TensorMeta::broadcast(
+                            p0->data_, incGrad, [](double value, double gradient) {
+                                return (value * 2.0) * gradient;
+                            }));
                     } else {
                         p0->accumulateGrad((TensorMeta::pow(p0->data_, double(n) - 1.0) * double(n)) * incGrad);
                     }
@@ -454,6 +473,10 @@ class Tensor {
      * @brief Retrieves the data of the tensor.
      */
     TensorMeta fetchData() const { return impl->data_; }
+
+    /// Subtract a scaled, accumulated gradient in place after backward.
+    /// If no gradient has been materialized, leave the data unchanged.
+    void applyGradient(double learningRate) { impl->applyGradient(learningRate); }
 
     void updateData(TensorMeta updatedData) {
         if (!impl->data_.hasSameShape(updatedData)) {

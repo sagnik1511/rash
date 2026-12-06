@@ -32,10 +32,10 @@ int main() {
         lossHistory << iter << ' ' << value << '\n';
         loss.backward();
 
-        a.updateData(a.fetchData() - a.fetchGrad() * learningRate);
-        b.updateData(b.fetchData() - b.fetchGrad() * learningRate);
-        c.updateData(c.fetchData() - c.fetchGrad() * learningRate);
-        d.updateData(d.fetchData() - d.fetchGrad() * learningRate);
+        a.applyGradient(learningRate);
+        b.applyGradient(learningRate);
+        c.applyGradient(learningRate);
+        d.applyGradient(learningRate);
 
         if (iter % 100 == 0 || iter + 1 == iterations) {
             std::cout << "Loss at iteration " << iter << " = " << value << '\n';

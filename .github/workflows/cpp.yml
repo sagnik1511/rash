@@ -33,18 +33,51 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           brew list --versions openblas >/dev/null || brew install openblas
+          command -v pkg-config >/dev/null || brew install pkgconf
           echo "PKG_CONFIG_PATH=$(brew --prefix openblas)/lib/pkgconfig" >> "$GITHUB_ENV"
 
       - name: Configure
         env:
           CXX: ${{ matrix.compiler }}
-        run: cmake -S . -B build/ci -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=${{ matrix.standard }}
+        run: |
+          pkg-config --cflags openblas
+          cmake -S . -B build/ci -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=${{ matrix.standard }}
 
       - name: Build
         run: cmake --build build/ci --parallel
 
       - name: Test
         run: ctest --test-dir build/ci --output-on-failure
+
+      - name: Check positional Makefile build
+        env:
+          CXX: ${{ matrix.compiler }}
+        run: |
+          make tests/fairlyEasyMatmulOperationWithTensorMeta.cpp CXX_STANDARD=${{ matrix.standard }}
+          OPENBLAS_NUM_THREADS=1 ./build/bin/fairlyEasyMatmulOperationWithTensorMeta
+
+  windows:
+    name: Windows MSYS2 UCRT64 · GCC
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            make
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-openblas
+            mingw-w64-ucrt-x86_64-pkgconf
+
+      - name: Build and test C++20 and C++17
+        shell: msys2 {0}
+        run: |
+          make tests/tensorRegression.cpp CXX=g++
+          OPENBLAS_NUM_THREADS=1 ./build/bin/tensorRegression.exe
+          make tests/tensorRegression.cpp CXX=g++ CXX_STANDARD=17 OUTPUT=build/bin/tensorRegression17.exe
+          OPENBLAS_NUM_THREADS=1 ./build/bin/tensorRegression17.exe
 
   docker:
     name: Ubuntu Docker · C++${{ matrix.standard }}
