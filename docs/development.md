@@ -21,7 +21,7 @@ Every test source directly includes at least one public RASH header. Use the nar
 | Change | Checks to prioritize |
 | --- | --- |
 | Graph ownership, branching, or accumulation | `tensorTests` and `tensorRegression`. Check one-shot backward, fresh graph accumulation, abandoned outputs, and repeated operands. |
-| Layout, reductions, broadcasting, or BLAS | `tensorMetaTests` and `tensorRegression`. Check shapes, values, invalid inputs, and empty or independently broadcast batches. |
+| Layout, reductions, broadcasting, or BLAS | `tensorMetaTests` and `tensorRegression`. Check shapes, values, invalid inputs, and empty or independently broadcast batches. Run `tensorTests` for gradient scattering through slices and inverse permutation. |
 | Activation or training-step behavior | `tensorTests`, `tensorRegression`, and `aSimpleANNNetwork`. ANN completion is a smoke test with randomized initialization. |
 | Optimizer updates and state | `optimizerTests` checks gradient retention, aliased parameters, momentum, Adam bias correction, and invalid settings. |
 | Data loading | `dataLoaderTests` checks lazy reads, partial batches, resizing, exhaustion, and retry behavior, as well as stacked tensor shapes and values, partial tensor batches, and mismatched sample shapes. The CSV, image, audio, and text suites decode real fixture files and check values and errors. |

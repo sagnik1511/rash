@@ -40,7 +40,15 @@ inline Image readStbImage(const std::filesystem::path& path, int requestedChanne
 
     const int channels = requestedChannels == 0 ? channelsInFile : requestedChannels;
     const auto count = image_detail::sampleCount(height, width, channels);
-    return Image{height, width, channels, std::vector<std::uint8_t>(pixels.get(), pixels.get() + count)};
+    if (channels == 1) {
+        return Image{height, width, channels, std::vector<std::uint8_t>(pixels.get(), pixels.get() + count)};
+    }
+
+    Image image{height, width, channels, std::vector<std::uint8_t>(count)};
+    const auto* source = pixels.get();
+    image_detail::writeChannelPlanes(image, 0, count / static_cast<std::size_t>(channels),
+                                    [source](std::size_t index) { return source[index]; });
+    return image;
 }
 
 } // namespace rash::data

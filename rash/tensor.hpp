@@ -9,6 +9,7 @@
 #include <limits>
 #include <memory>
 #include <memory_resource>
+#include <optional>
 #include <stdexcept>
 #include <string_view>
 #include <unordered_map>
@@ -439,6 +440,46 @@ class Tensor {
         return unaryMath(TensorMeta::expm1, "expm1", [](double value, double, double gradient) {
             return gradient * std::exp(value);
         });
+    }
+
+    /// Slice axes in order. Omitted trailing ranges select their entire axes.
+    Tensor slice(const std::vector<Slice>& ranges) const {
+        auto plan = impl->data_.planSlice(ranges);
+        Tensor out(impl->data_.gatherSlice(plan), detail::recordOperation(impl->requiresGrad), "slice");
+        if (out.impl->requiresGrad) {
+            out.impl->prev = {impl};
+            out.impl->_backward = [plan = std::move(plan)](const TensorImpl& node, const TensorMeta& incoming) {
+                const auto& parent = node.prev[0];
+                if (parent->requiresGrad) {
+                    parent->accumulateGrad(parent->data_.scatterSlice(plan, incoming));
+                }
+            };
+        }
+        return out;
+    }
+
+    /// Slice one axis, keeping it in the output shape.
+    Tensor slice(int axis, std::optional<int> start,
+                 std::optional<int> stop, int step = 1) const {
+        return slice(impl->data_.axisSlice(axis, {start, stop, step}));
+    }
+
+    /// Reorder all axes. Backward applies the inverse permutation to the incoming gradient.
+    Tensor permute(const std::vector<int>& order) const {
+        Tensor out(impl->data_.permute(order), detail::recordOperation(impl->requiresGrad), "permute");
+        if (out.impl->requiresGrad) {
+            const int rank = impl->data_.ndim();
+            std::vector<int> inverse(rank);
+            for (int axis = 0; axis < rank; ++axis) {
+                inverse[TensorMeta::normalizeAxis(order[axis], rank)] = axis;
+            }
+            out.impl->prev = {impl};
+            out.impl->_backward = [inverse = std::move(inverse)](const TensorImpl& node, const TensorMeta& incoming) {
+                const auto& parent = node.prev[0];
+                if (parent->requiresGrad) parent->accumulateGrad(incoming.permute(inverse));
+            };
+        }
+        return out;
     }
 
     /**

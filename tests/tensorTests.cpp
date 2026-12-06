@@ -11,6 +11,7 @@
 
 using rash::Tensor;
 using rash_test::expect;
+using rash_test::expectError;
 using rash_test::expectNear;
 using rash_test::require;
 
@@ -139,6 +140,34 @@ void transposeWithWeightedGradient() {
     expect(transposed.fetchData(), {3, 2, 2}, {1, 7, 4, 10, 2, 8, 5, 11, 3, 9, 6, 12});
     (transposed * weights).backward();
     expect(input.fetchGrad(), {2, 2, 3}, {1, 5, 9, 3, 7, 11, 2, 6, 10, 4, 8, 12});
+}
+
+void permuteAndSliceGradients() {
+    Tensor input({0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}, {2, 2, 3}, true, "input");
+    const auto permuted = input.permute({-1, 0, 1});
+    expect(permuted.fetchData(), {3, 2, 2}, {0, 3, 6, 9, 1, 4, 7, 10, 2, 5, 8, 11});
+    const Tensor weights({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}, {3, 2, 2}, false, "weights");
+    (permuted * weights).backward();
+    expect(input.fetchGrad(), {2, 2, 3}, {1, 5, 9, 2, 6, 10, 3, 7, 11, 4, 8, 12});
+
+    input.zeroGrad();
+    const auto cut = input.permute({2, 0, 1}).slice({{std::nullopt, std::nullopt, -2}, {}, {1, 2}});
+    expect(cut.fetchData(), {2, 2, 1}, {5, 11, 3, 9});
+    const Tensor cutWeights({2, 4, 8, 16}, {2, 2, 1}, false, "slice weights");
+    (cut * cutWeights + cut).backward();
+    expect(input.fetchGrad(), {2, 2, 3}, {0, 0, 0, 9, 0, 3, 0, 0, 0, 17, 0, 5});
+
+    input.zeroGrad();
+    input.slice(1, 0, 0).backward();
+    expect(input.fetchGrad(), {2, 2, 3}, std::vector<double>(12, 0));
+    expectError<std::invalid_argument>([&] { input.permute({0, 1, 1}); }, "Accepted duplicate axes");
+    expectError<std::invalid_argument>([&] { input.permute({1, 0}); }, "Accepted mismatched rank");
+    expectError<std::out_of_range>([&] { input.permute({0, 1, -4}); }, "Accepted an invalid axis");
+
+    const Tensor plain({0, 1, 2, 3}, {2, 2}, false, "plain");
+    const auto reshaped = plain.slice(1, 0, 1).permute({1, 0});
+    expect(reshaped.fetchData(), {1, 2}, {0, 2});
+    require(!reshaped.impl->requiresGrad && reshaped.impl->prev.empty(), "Layout operation recorded a graph");
 }
 
 void elementwiseGradientMatchesFiniteDifference() {
@@ -388,6 +417,7 @@ int main() {
         {"unseeded and empty initialization", unseededAndEmptyInitialization},
         {"fresh graphs and constants", freshGraphsAndConstants},
         {"transpose with a weighted gradient", transposeWithWeightedGradient},
+        {"permute and slice gradients", permuteAndSliceGradients},
         {"elementwise finite differences", elementwiseGradientMatchesFiniteDifference},
         {"repeated binary gradient accumulation", repeatedBinaryGradients},
         {"unary math finite differences", unaryMathGradientsMatchFiniteDifferences},

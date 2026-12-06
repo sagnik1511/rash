@@ -17,9 +17,22 @@ A `Tensor` is a shared handle. Copies refer to the same value, gradient, and bac
 | Apply elementwise operations | Binary `+`, `-`, `*`, `/`, unary `-`, [unary math](#unary-math), and [`atan2(y, x)`](#two-argument-arctangent) | Binary arithmetic accepts broadcast-compatible tensor operands. These operations can record backward. |
 | Compare values | `>`, `>=`, `<`, `<=` | Returns a tensor of numeric mask values with gradient tracking disabled. |
 | Apply a matrix operation | `Tensor::matmul(left, right)`, `T()` | Matmul supports vectors, matrices, and batches. `T()` reverses axes and creates a new value. |
+| Slice or reorder axes | `slice(axis, start, stop, step = 1)`, `slice(ranges)`, `permute(order)` | Return a new contiguous tensor and record backward when enabled. See [slicing and axis order](#slicing-and-axis-order). |
 | Train | `backward()`, `zeroGrad()`, `applyGradient(learningRate)`, `updateData(TensorMeta)` | Backward consumes the recorded graph and seeds each root element with one. Reset leaf gradients before the next step as needed. Update parameters after backward. Values passed to `updateData()` or `updateGrad()` must match the tensor shape. `applyGradient()` subtracts the scaled, stored gradient in place and leaves the gradient available for inspection. A tensor with no stored gradient stays unchanged. |
 
 The [gradient contract](architecture.md#gradient-contract) explains the all-ones seed, shared branches, and operand lifetimes. Use `fetchData().sum()` for a reporting-only reduction.
+
+### Slicing and axis order
+
+`Tensor` and `TensorMeta` support the same slicing and permutation syntax.
+
+- `x.slice(axis, start, stop, step = 1)` selects a range on one axis. The start is included and the stop is excluded. Negative axes and indices count from the end. Bounds are clipped to the axis. A negative step walks backward, and zero throws `std::invalid_argument`. Use `std::nullopt` for either bound to extend to that edge in the direction of the step.
+- `x.slice({{start, stop, step}, ...})` selects ranges on successive axes starting with axis zero. An empty range `{}` selects the whole axis, as do omitted trailing ranges. Slicing preserves the rank and keeps axes of length one or zero.
+- `x.permute(order)` lists the original axis for each output axis. Each input axis must appear exactly once. Negative axes count from the end. For image batches, `x.permute({0, 2, 3, 1})` converts `N × C × H × W` to `N × H × W × C`.
+
+Both operations create owning results. For `Tensor`, slicing scatters gradients back into the selected input positions and permutation applies the inverse axis order in backward. `T()` reverses the order of all axes.
+
+[Try a slice and permutation](tutorials/01-tensors.md#slice-and-reorder-axes)
 
 ### Initialization
 
@@ -115,7 +128,7 @@ See the [tensor math tutorial](tutorials/05-tensor-math.md) for a full example w
 | Multiply matrices | `TensorMeta::matmul(left, right)` |
 | Apply unary math | `TensorMeta::exp(x)`, `exp2(x)`, `expm1(x)`, `pow(x, n)`, `sqrt(x)`, `log(x)`, `log2(x)`, `log10(x)`, `log1p(x)`, `sin(x)`, `cos(x)`, `tan(x)`, `asin(x)`, `acos(x)`, `atan(x)`, `sinh(x)`, `cosh(x)`, `abs(x)` |
 | Compute signed angles | `TensorMeta::atan2(y, x)` |
-| Transform layout | `permute(order)`, `transpose(dim1 = -1, dim2 = -2)`, `T()`, `squeeze(dim = 0)`, `unsqueeze(dim = 0)` |
+| Transform layout | `slice(axis, start, stop, step = 1)`, `slice(ranges)`, `permute(order)`, `transpose(dim1 = -1, dim2 = -2)`, `T()`, `squeeze(dim = 0)`, `unsqueeze(dim = 0)` |
 | Reduce for reporting | `sum(dims, keepDims)`, `mean(dims, keepDims)`, `min(dims, keepDims)`, `max(dims, keepDims)` |
 
 `TensorMeta` arithmetic takes place outside the differentiation graph. Layout transformations return owning values. Reductions default to all axes and drop reduced dimensions unless `keepDims` is true. Negative axes count from the end. An all-axis reduction without `keepDims` uses scalar shape `{1}`.
@@ -159,7 +172,7 @@ See the [batching tutorial](tutorials/06-batching.md) for converting samples to 
 
 Include `rash/tensorDataLoader.hpp` or `rash/rash.hpp`. Derive from `rash::TensorDataLoader`, pass the batch size to its constructor, and implement `std::optional<rash::TensorMeta> fetch_item(int index)`. Return `std::nullopt` at EOF. `next()` returns `std::optional<rash::Tensor>` with gradient tracking disabled.
 
-The first axis is the number of samples actually read. For example, audio samples with shape `{frames, channels}` yield `{batch, frames, channels}`, and images with shape `{height, width, channels}` yield `{batch, height, width, channels}`. Sample shapes must match within a batch. Shape or read errors leave the batch position unchanged. Use `setBatchSize()` and `reset()` as with `DataLoader`.
+The first axis is the number of samples actually read. For example, audio samples with shape `{frames, channels}` yield `{batch, frames, channels}`, and images with shape `{channels, height, width}` yield `{batch, channels, height, width}`. Sample shapes must match within a batch. Shape or read errors leave the batch position unchanged. Use `setBatchSize()` and `reset()` as with `DataLoader`.
 
 See the [audio batch example](tutorials/07-dataset-files.md#batch-audio-as-tensors) for converting a decoded clip into a `TensorMeta` sample.
 
@@ -171,13 +184,13 @@ These file readers live in `rash::data`. Include a narrow header to use one inde
 | --- | --- | --- |
 | `rash/data/csv.hpp` | `CsvReader(path, delimiter = ',', hasHeader = false)` | `next()` and `read(index)` return an optional row of strings. Quoted fields may contain delimiters, escaped quotes, and newlines. A UTF-8 BOM is skipped. `header()` exposes the optional header row. |
 | `rash/data/text.hpp` | `TextReader(path)` | `next()` and `read(index)` return an optional string. LF and CRLF are accepted, blank lines are preserved, and other bytes pass through unchanged. |
-| `rash/data/image.hpp` | `readImage(path)` | An image from binary PGM (P5) or PPM (P6), with `height`, `width`, `channels`, and interleaved 8-bit `pixels` in `H × W × C` order. RGB channel order is used for color. Source samples up to 16 bits are scaled to 0–255. |
+| `rash/data/image.hpp` | `readImage(path)` | An image from binary PGM (P5) or PPM (P6), with `height`, `width`, `channels`, and 8-bit `pixels` in `C × H × W` order. Each RGB channel occupies one contiguous row-major plane. Source samples up to 16 bits are scaled to 0–255. |
 | `rash/data/audio.hpp` | `readWav(path)` | A RIFF/WAVE integer-PCM clip with `sampleRate`, `frames`, `channels`, and interleaved `samples` as doubles in `[-1, 1)`. Supports 8-, 16-, 24-, and 32-bit PCM. |
 | `rash/data/ffmpegAudio.hpp` | `readAudio(path)` | The same `Audio` structure from `.wav`, `.mp3`, or `.m4a` (AAC or ALAC). The file extension selects the reader, ignoring case. |
 
 File readers accept `std::filesystem::path`. CSV and text return `std::nullopt` at EOF and support `reset()`. Their `read(int index)` starts at zero and scans from the current position, rewinding for an earlier index. This keeps memory independent of the number of records. Use sequential indexing for training without repeated file scans.
 
-For JPEG and PNG, include `rash/data/stbImage.hpp` and use `readStbImage(path, requestedChannels = 0)`. Supply `stb_image.h` on your include path and define `STB_IMAGE_IMPLEMENTATION` before including the adapter in exactly one source file. Channel count zero uses the decoded source channel count. Values 1–4 request grayscale, grayscale with alpha, RGB, or RGBA. The result uses the same interleaved image layout. [Upstream stb_image header](https://github.com/nothings/stb/blob/master/stb_image.h)
+For JPEG and PNG, include `rash/data/stbImage.hpp` and use `readStbImage(path, requestedChannels = 0)`. Supply `stb_image.h` on your include path and define `STB_IMAGE_IMPLEMENTATION` before including the adapter in exactly one source file. Channel count zero uses the decoded source channel count. Values 1–4 request grayscale, grayscale with alpha, RGB, or RGBA. The result uses the same `C × H × W` layout. [Upstream stb_image header](https://github.com/nothings/stb/blob/master/stb_image.h)
 
 The optional `readAudio()` header uses FFmpeg 5.1 or newer for MP3 and M4A. It preserves the decoded sample rate and channel order and returns interleaved doubles. Lossy decoding can leave encoder padding at the end of a clip or produce peaks outside the nominal −1 to 1 range. The output reflects the decoded samples without clipping. See the [audio setup](tutorials/07-dataset-files.md#read-mp3-and-m4a) for linking.
 

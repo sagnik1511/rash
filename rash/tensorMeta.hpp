@@ -6,9 +6,11 @@
 #include <cassert>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <initializer_list>
 #include <iostream>
 #include <limits>
+#include <optional>
 #include <random>
 #include <set>
 #include <stdexcept>
@@ -30,6 +32,13 @@ inline std::mt19937& defaultRandomEngine() {
 }
 
 }  // namespace detail
+
+/// Half-open slice bounds. Empty bounds extend to the edge in the direction of step.
+struct Slice {
+    std::optional<int> start = std::nullopt;
+    std::optional<int> stop = std::nullopt;
+    int step = 1;
+};
 
 /**
  * @class TensorMeta
@@ -60,6 +69,136 @@ class TensorMeta {
         if (axis < 0) axis += rank;
         if (axis < 0 || axis >= rank) throw std::out_of_range("Tensor axis is out of range");
         return axis;
+    }
+
+    friend class Tensor;
+
+    struct SlicePlan {
+        std::vector<int> shape;
+        std::vector<std::int64_t> strides;
+        std::int64_t offset = 0;
+        int count = 0;
+        int block = 1;
+        std::int64_t blockStride = 1;
+        int outerRank = 0;
+
+        template <class Copy>
+        void forEachBlock(Copy copy) const {
+            if (count == 0) return;
+            if (block == count) {
+                copy(static_cast<std::size_t>(offset), 0, block);
+                return;
+            }
+
+            std::vector<int> indices(outerRank, 0);
+            auto source = offset;
+            for (int destination = 0; destination < count; destination += block) {
+                copy(static_cast<std::size_t>(source), destination, block);
+                for (int axis = outerRank - 1; axis >= 0; --axis) {
+                    if (++indices[axis] < shape[axis]) {
+                        source += strides[axis];
+                        break;
+                    }
+                    source -= static_cast<std::int64_t>(shape[axis] - 1) * strides[axis];
+                    indices[axis] = 0;
+                }
+            }
+        }
+    };
+
+    SlicePlan planSlice(const std::vector<Slice>& ranges) const {
+        if (ranges.size() > tensorSize.size()) {
+            throw std::invalid_argument("Too many slice ranges for the tensor rank");
+        }
+        SlicePlan plan;
+        plan.shape = tensorSize;
+        const auto originalStrides = fetchStride(tensorSize);
+        plan.strides.assign(originalStrides.begin(), originalStrides.end());
+        for (std::size_t axis = 0; axis < ranges.size(); ++axis) {
+            const auto& range = ranges[axis];
+            const std::int64_t step = range.step;
+            if (step == 0) throw std::invalid_argument("Slice step must be nonzero");
+            const std::int64_t length = tensorSize[axis];
+            const std::int64_t low = step > 0 ? 0 : -1;
+            const std::int64_t high = step > 0 ? length : length - 1;
+            const auto bound = [&](std::optional<int> index, std::int64_t fallback) {
+                if (!index) return fallback;
+                std::int64_t value = *index;
+                if (value < 0) value += length;
+                return std::clamp(value, low, high);
+            };
+            const auto first = bound(range.start, step > 0 ? low : high);
+            const auto last = bound(range.stop, step > 0 ? high : low);
+            const auto distance = step > 0 ? last - first : first - last;
+            const auto spacing = step > 0 ? step : -step;
+            plan.shape[axis] = distance <= 0 ? 0 : static_cast<int>(1 + (distance - 1) / spacing);
+            plan.offset += first * originalStrides[axis];
+            plan.strides[axis] *= step;
+        }
+        plan.count = tensorSize.empty() ? numel : checkedNumel(plan.shape);
+        if (plan.count == 0) return plan;
+
+        // A trailing contiguous region can be copied as a block in either direction of the operation.
+        plan.outerRank = ndim();
+        while (plan.outerRank > 0) {
+            const int axis = plan.outerRank - 1;
+            if (plan.shape[axis] != 1 && plan.strides[axis] != plan.block) break;
+            plan.block *= plan.shape[axis];
+            --plan.outerRank;
+        }
+        if (plan.block == 1 && plan.outerRank > 0) {
+            // Visit a full strided row before updating the outer coordinates.
+            const int axis = --plan.outerRank;
+            plan.block = plan.shape[axis];
+            plan.blockStride = plan.strides[axis];
+        }
+        return plan;
+    }
+
+    std::vector<Slice> axisSlice(int axis, Slice range) const {
+        const int normalized = normalizeAxis(axis, ndim());
+        std::vector<Slice> ranges(normalized + 1);
+        ranges[normalized] = range;
+        return ranges;
+    }
+
+    TensorMeta gatherSlice(const SlicePlan& plan) const {
+        if (tensorSize.empty()) return *this;
+        std::vector<double> values;
+        if (plan.blockStride == 1) {
+            values.reserve(plan.count);
+            plan.forEachBlock([&](std::size_t source, int, int length) {
+                const auto* begin = rawData.data() + source;
+                values.insert(values.end(), begin, begin + length);
+            });
+        } else {
+            values.resize(plan.count);
+            plan.forEachBlock([&](std::size_t source, int destination, int length) {
+                auto position = static_cast<std::int64_t>(source);
+                for (int index = 0; index < length; ++index, position += plan.blockStride) {
+                    values[destination + index] = rawData[static_cast<std::size_t>(position)];
+                }
+            });
+        }
+        return TensorMeta(std::move(values), plan.shape);
+    }
+
+    TensorMeta scatterSlice(const SlicePlan& plan, const TensorMeta& incoming) const {
+        if (tensorSize.empty()) return incoming;
+        TensorMeta gradient(tensorSize);
+        if (plan.blockStride == 1) {
+            plan.forEachBlock([&](std::size_t source, int destination, int length) {
+                std::copy_n(incoming.rawData.data() + destination, length, gradient.rawData.data() + source);
+            });
+        } else {
+            plan.forEachBlock([&](std::size_t source, int destination, int length) {
+                auto position = static_cast<std::int64_t>(source);
+                for (int index = 0; index < length; ++index, position += plan.blockStride) {
+                    gradient.rawData[static_cast<std::size_t>(position)] = incoming.rawData[destination + index];
+                }
+            });
+        }
+        return gradient;
     }
 
     static std::vector<int> sortedAxes(std::vector<int> axes, int rank) {
@@ -1169,6 +1308,17 @@ class TensorMeta {
     TensorMeta mean(std::initializer_list<int> dims, bool keepDims = false) { return mean(*this, dims, keepDims); }
 
     // Shape transformations
+    /// Slice axes in order. Omitted trailing ranges select their entire axes.
+    TensorMeta slice(const std::vector<Slice>& ranges) const {
+        return gatherSlice(planSlice(ranges));
+    }
+
+    /// Slice one axis, keeping it in the output shape.
+    TensorMeta slice(int axis, std::optional<int> start,
+                     std::optional<int> stop, int step = 1) const {
+        return slice(axisSlice(axis, {start, stop, step}));
+    }
+
     /**
      * @brief Rearranges the dimensions of the tensor according to a given permutation.
      * @param perm The permutation order.

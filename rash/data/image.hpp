@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -16,7 +17,7 @@ struct Image {
     int height;
     int width;
     int channels;
-    // Row-major H x W x C with adjacent channels within each pixel.
+    // Contiguous C x H x W with one row-major plane per channel.
     std::vector<std::uint8_t> pixels;
 };
 
@@ -36,6 +37,21 @@ inline std::size_t sampleCount(int height, int width, int channels)
         throw std::runtime_error("Image dimensions exceed the pixel buffer limit");
     }
     return rows * columns * stride;
+}
+
+// Store a block of complete input pixels into their output channel planes.
+template <typename ReadSample>
+inline void writeChannelPlanes(Image& image, std::size_t firstPixel, std::size_t pixelCount,
+                               ReadSample readSample)
+{
+    const auto channels = static_cast<std::size_t>(image.channels);
+    const auto planeSize = image.pixels.size() / channels;
+    for (std::size_t channel = 0; channel < channels; ++channel) {
+        auto* destination = image.pixels.data() + channel * planeSize + firstPixel;
+        for (std::size_t pixel = 0, sample = channel; pixel < pixelCount; ++pixel, sample += channels) {
+            destination[pixel] = readSample(sample);
+        }
+    }
 }
 
 inline bool isWhitespace(int byte)
@@ -139,26 +155,38 @@ inline Image readImage(const std::filesystem::path& path)
     input.seekg(rasterStart);
 
     Image image{height, width, channels, std::vector<std::uint8_t>(count)};
-    if (bytesPerSample == 1) {
+    if (channels == 1 && bytesPerSample == 1) {
         image_detail::readRaster(input, reinterpret_cast<char*>(image.pixels.data()), count);
         if (maxValue != 255) {
             for (auto& sample : image.pixels) {
                 sample = image_detail::scaleSample(sample, maxValue);
             }
         }
-    } else {
-        std::array<unsigned char, 8192> buffer;
-        for (std::size_t offset = 0; offset < count;) {
-            const auto remaining = count - offset;
-            const auto samples = remaining < buffer.size() / 2 ? remaining : buffer.size() / 2;
-            image_detail::readRaster(input, reinterpret_cast<char*>(buffer.data()), samples * 2);
-            for (std::size_t i = 0; i < samples; ++i) {
-                const unsigned sample = (static_cast<unsigned>(buffer[i * 2]) << 8) |
-                                        buffer[i * 2 + 1];
-                image.pixels[offset + i] = image_detail::scaleSample(sample, maxValue);
-            }
-            offset += samples;
+        return image;
+    }
+
+    // Read whole pixels so each block can be written into the output planes directly.
+    std::array<std::uint8_t, 16 * 1024> buffer;
+    const auto bytesPerPixel = static_cast<std::size_t>(channels) * bytesPerSample;
+    const auto pixelsPerRead = buffer.size() / bytesPerPixel;
+    const auto pixelCount = count / static_cast<std::size_t>(channels);
+    const auto readPlanes = [&](auto readSample) {
+        for (std::size_t offset = 0; offset < pixelCount;) {
+            const auto block = std::min(pixelCount - offset, pixelsPerRead);
+            image_detail::readRaster(input, reinterpret_cast<char*>(buffer.data()), block * bytesPerPixel);
+            image_detail::writeChannelPlanes(image, offset, block, readSample);
+            offset += block;
         }
+    };
+    if (maxValue == 255) {
+        readPlanes([&](std::size_t index) { return buffer[index]; });
+    } else if (bytesPerSample == 1) {
+        readPlanes([&](std::size_t index) { return image_detail::scaleSample(buffer[index], maxValue); });
+    } else {
+        readPlanes([&](std::size_t index) {
+            const unsigned sample = (static_cast<unsigned>(buffer[index * 2]) << 8) | buffer[index * 2 + 1];
+            return image_detail::scaleSample(sample, maxValue);
+        });
     }
     return image;
 }

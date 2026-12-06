@@ -166,27 +166,27 @@ class TensorSamples final : public rash::TensorDataLoader {
         if (index >= 3) return std::nullopt;
         const double base = index * 10;
         std::vector<double> pixels{base, base + 1, base + 2, base + 3, base + 4, base + 5};
-        return Sample(std::move(pixels), mismatched && index == 1 ? std::vector<int>{2, 1, 3}
-                                                                  : std::vector<int>{1, 2, 3});
+        return Sample(std::move(pixels), mismatched && index == 1 ? std::vector<int>{3, 2, 1}
+                                                                  : std::vector<int>{3, 1, 2});
     }
 };
 
 void tensorBatches() {
     TensorSamples loader(2);
     auto first = loader.next();
-    require(first && first->shape() == std::vector<int>{2, 1, 2, 3}, "Wrong batched HWC shape");
+    require(first && first->shape() == std::vector<int>{2, 3, 1, 2}, "Wrong NCHW batch shape");
     require(!first->impl->requiresGrad, "Data batch should not require gradients");
     require(first->fetchData().rawData == std::vector<double>{0, 1, 2, 3, 4, 5, 10, 11, 12, 13, 14, 15},
             "Tensor batch did not preserve row-major sample order");
     require(loader.reads == std::vector<int>{0, 1}, "Tensor loader read ahead");
     auto tail = loader.next();
-    require(tail && tail->shape() == std::vector<int>{1, 1, 2, 3}, "Partial tensor batch lost its leading axis");
+    require(tail && tail->shape() == std::vector<int>{1, 3, 1, 2}, "Partial tensor batch lost its leading axis");
     require(tail->fetchData().rawData == std::vector<double>{20, 21, 22, 23, 24, 25}, "Wrong tail sample");
     require(!loader.next() && loader.reads == std::vector<int>{0, 1, 2, 3}, "Expected cached EOF");
     loader.reset();
     loader.setBatchSize(3);
     const auto epoch = loader.next();
-    require(epoch && epoch->shape() == std::vector<int>{3, 1, 2, 3}, "Tensor loader did not rewind and resize");
+    require(epoch && epoch->shape() == std::vector<int>{3, 3, 1, 2}, "Tensor loader did not rewind and resize");
 }
 
 void tensorBatchShapeRetry() {
@@ -195,7 +195,7 @@ void tensorBatchShapeRetry() {
     expectError<std::invalid_argument>([&] { loader.next(); }, "Accepted a different shape with equal sample size");
     loader.mismatched = false;
     auto batch = loader.next();
-    require(batch && batch->shape() == std::vector<int>{3, 1, 2, 3}, "Tensor retry used the wrong shape");
+    require(batch && batch->shape() == std::vector<int>{3, 3, 1, 2}, "Tensor retry used the wrong shape");
     require(loader.reads == std::vector<int>{0, 1, 0, 1, 2, 3}, "Shape mismatch advanced the loader");
 }
 
@@ -227,7 +227,7 @@ int main() {
         {"bounds and invalid sizes", boundsAndInvalidSizes},
         {"failed fetch keeps batch position", failedFetchKeepsBatchPosition},
         {"move-only samples and fetch", moveOnlySamplesAndFetch},
-        {"tensor batches preserve HWC sample order", tensorBatches},
+        {"tensor batches preserve CHW sample order", tensorBatches},
         {"tensor batch shape mismatch keeps position", tensorBatchShapeRetry},
         {"tensor batches preserve empty axes", tensorBatchEmptyAxis},
     });

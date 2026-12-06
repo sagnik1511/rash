@@ -147,6 +147,26 @@ void layoutAndReductions() {
     expect(empty.max({1}), {2, 3}, std::vector<double>(6, -infinity));
 }
 
+void slicesAcrossAxes() {
+    const TensorMeta input({0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+                            12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23}, {2, 3, 4});
+    expect(input.slice(0, 1, 2), {1, 3, 4}, {12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23});
+    expect(input.slice({{}, {1, 3}, {std::nullopt, std::nullopt, -2}}), {2, 2, 2},
+           {7, 5, 11, 9, 19, 17, 23, 21});
+    expect(input.slice({{1, 2}, {-5, -1}}), {1, 2, 4}, {12, 13, 14, 15, 16, 17, 18, 19});
+    expect(input.slice(-1, std::nullopt, -1, -1), {2, 3, 0}, {});
+    expect(input.slice(-1, std::nullopt, std::nullopt, (std::numeric_limits<int>::min)()),
+           {2, 3, 1}, {3, 7, 11, 15, 19, 23});
+    expect(input.slice({}), input.shape(), input.rawData);
+    expect(TensorMeta(std::vector<int>{2, 0, 4}).slice(1, std::nullopt, std::nullopt, -1),
+           {2, 0, 4}, {});
+    expect(TensorMeta({7.0}, std::vector<int>{}).slice({}), {}, {7.0});
+    expect(TensorMeta().slice({}), {}, {});
+    expectError<std::invalid_argument>([&] { input.slice(0, 0, 1, 0); }, "Accepted a zero step");
+    expectError<std::out_of_range>([&] { input.slice(-4, 0, 1); }, "Accepted an invalid axis");
+    expectError<std::invalid_argument>([&] { input.slice({{}, {}, {}, {}}); }, "Accepted excess ranges");
+}
+
 void independentlyBroadcastMatrixBatches() {
     // Each left matrix broadcasts across the right batch axis and vice versa.
     const TensorMeta left({1, 2, 3, 4, 2, 0, 0, 2}, {2, 1, 2, 2});
@@ -174,6 +194,7 @@ int main() {
         {"random initialization", randomInitialization},
         {"elementwise operations and comparisons", elementwiseAndComparisons},
         {"layout and reductions", layoutAndReductions},
+        {"slices across axes", slicesAcrossAxes},
         {"independently broadcast matrix batches", independentlyBroadcastMatrixBatches},
     });
 }

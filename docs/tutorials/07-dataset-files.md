@@ -60,7 +60,7 @@ The constructor's third argument marks the first CSV record as a header. Fields 
 ## Read text, images, and audio
 
 - **Text.** Use `rash::data::TextReader reader(path)` and return `reader.read(index)` from `fetch_item`. Each line is a `std::string`, including an empty string for a blank line. Apply tokenization or vocabulary mapping before making tensors.
-- **Images.** Use `rash::data::readImage(paths[index])` for binary PGM or PPM. Image pixels are stored in height, width, channel order, with channels interleaved. Grayscale has one channel and RGB has three. The byte at `(row, column, channel)` is at offset `(row * width + column) * channels + channel`. If you convert images of equal dimensions to a batch tensor, use `{batch, height, width, channels}`. Choose a resizing or padding rule before stacking differently sized images.
+- **Images.** Use `rash::data::readImage(paths[index])` for binary PGM or PPM. Image pixels are stored in `{channels, height, width}` order. Grayscale has one plane and RGB has three consecutive planes. The byte at `(channel, row, column)` is at offset `(channel * height + row) * width + column`. Convert each image to `TensorMeta` with shape `{image.channels, image.height, image.width}` so `TensorDataLoader` produces `{batch, channels, height, width}`. Choose a resizing or padding rule before stacking differently sized images.
 - **Audio.** Use `rash::data::readWav(paths[index])` for integer-PCM WAV files or `readAudio(paths[index])` with the optional FFmpeg adapter for MP3, M4A, and WAV. Samples are interleaved in frame, channel order. The result includes the sample rate. Choose how to window or pad clips and whether to resample before stacking them.
 
 For image and audio datasets, `fetch_item(index)` checks the manifest bounds before passing the selected path to the reader. Return `std::nullopt` when the manifest ends. A missing, invalid, or unsupported file raises an exception so a broken sample cannot silently stop the epoch.
@@ -74,14 +74,17 @@ Put `stb_image.h` in your project's include path. In a one-source program, defin
 ```cpp
 #define STB_IMAGE_IMPLEMENTATION
 #include "rash/data/stbImage.hpp"
+#include "rash/tensorMeta.hpp"
 
 int main() {
-    auto image = rash::data::readStbImage("sample.png", 3);
-    return image.channels == 3 && !image.pixels.empty() ? 0 : 1;
+    const auto image = rash::data::readStbImage("sample.png", 3);
+    std::vector<double> values(image.pixels.begin(), image.pixels.end());
+    rash::TensorMeta sample(std::move(values), {image.channels, image.height, image.width});
+    return sample.size(0) == 3 && !sample.rawData.empty() ? 0 : 1;
 }
 ```
 
-Run with a JPEG or PNG file and use its filename in the call. The second argument requests RGB, so the result has shape `{height, width, 3}`. Omit it to keep the decoded channel count. When using the Makefile, pass `CPPFLAGS="-I/path/to/stb"` if the header is outside your compiler's normal include path. For a multi-source build, define the implementation macro in one source file and include the adapter normally everywhere else.
+Run with a JPEG or PNG file and use its filename in the call. The second argument requests RGB, so the result has shape `{3, height, width}`. Omit it to keep the decoded channel count. When using the Makefile, pass `CPPFLAGS="-I/path/to/stb"` if the header is outside your compiler's normal include path. For a multi-source build, define the implementation macro in one source file and include the adapter normally everywhere else.
 
 ## Read MP3 and M4A
 

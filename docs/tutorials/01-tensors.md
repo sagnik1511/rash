@@ -58,4 +58,34 @@ The first multiplication result is the dot product of `[1, 2, 3]` and the first 
 
 Try `init("uniform")` for values between 0 and 1, or `init("skewed")` for a positive, right-skewed distribution. See the [initialization API](../api.md#initialization) to choose an engine or supply your own distribution.
 
+## Slice and reorder axes
+
+This program selects every second column of a matrix and swaps the remaining axes. Backward sends a gradient of one to each selected input value.
+
+```cpp
+#include <iostream>
+
+#include "rash/rash.hpp"
+
+int main() {
+    rash::Tensor input({1, 2, 3, 4, 5, 6}, {2, 3}, true, "input");
+    auto selected = input.slice(-1, 0, 3, 2).permute({1, 0});
+    std::cout << "selected";
+    for (double value : selected.fetchData().rawData) std::cout << ' ' << value;
+    std::cout << '\n';
+
+    selected.backward();
+    std::cout << "gradient";
+    for (double value : input.fetchGrad().rawData) std::cout << ' ' << value;
+    std::cout << '\n';
+}
+```
+
+```text
+selected 1 4 3 6
+gradient 1 0 1 1 0 1
+```
+
+For an `N × C × H × W` batch, `images.slice({{}, {}, {top, bottom}, {left, right}})` crops height and width together. See the [full slicing API](../api.md#slicing-and-axis-order) for negative steps and open bounds.
+
 [Build this example](index.md#build-and-run-a-lesson) · [Continue to autograd](02-autograd.md)

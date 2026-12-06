@@ -466,3 +466,27 @@ The tensor loader appends one sample at a time into the output vector. The manua
 Seven runs per path after warmup, rotating the order, with Apple Clang 21 and C++20 `-O3 -DNDEBUG` on macOS arm64. The direct loader keeps at most one sample payload alongside its growing output. It waits until the second sample before reserving and caps speculative reservation at 16 MiB. The cap only affects the initial reservation. A larger decoded batch can still require additional space.
 
 To reproduce, return 2,048 generated `TensorMeta` samples of shape `{128, 128, 3}`, every value filled with its zero-based sample index. Read 32 samples at a time, sum the first and last value of each batch, and release it. The manual path first calls `DataLoader<TensorMeta>::next()`, reserves the full output size, then copies each sample into that output. For the no-hint comparison, omit the `reserve()` call in `TensorDataLoader`. Time the loop with `std::chrono::steady_clock` and read process peak RSS with `getrusage(RUSAGE_SELF)` on macOS. This measures in-memory collation, independent of file decoding or model execution.
+
+## Channel-first image reads
+
+Both paths below produce the same channel-first image. The baseline reads interleaved pixels with the previous reader and copies them into a separate planar vector. The new PPM path writes into the output planes directly from a 16 KiB read buffer. The PNG adapter still reads the interleaved output supplied by stb_image before writing the channel planes.
+
+| Input | Baseline wall time | Channel-first wall time | Baseline peak RSS | Channel-first peak RSS |
+| --- | ---: | ---: | ---: | ---: |
+| Binary PPM | 54.93 ms | 54.58 ms | 19.45 MiB | 10.44 MiB |
+| PNG via stb_image | 48.46 ms | 48.23 ms | 19.67 MiB | 19.67 MiB |
+
+Medians of seven alternating runs per path after warmup, on macOS arm64 with Apple Clang 21, C++20, and `-O3 -DNDEBUG`. Each process read and released the same 2048 × 1536 RGB image twelve times. Both paths produced checksum 4896 per format. Timing ranges overlapped for both formats.
+
+To reproduce, generate a binary PPM with RGB values `(x % 256, (x / 8) % 256, (47 + 3 * x) % 256)` at column `x` and repeat that row 1,536 times. Encode a lossless RGB PNG from the same fixture. Read the file twelve times, producing `C × H × W` output for both paths. Add samples at plane offsets 111, 555, and 999 in red, green, and blue respectively to the checksum. Measure the loop with `std::chrono::steady_clock` and process peak RSS with `getrusage(RUSAGE_SELF)` on macOS.
+
+## Tensor slicing
+
+Both forward paths reuse the source tensor and allocate one result per slice. The crop copies contiguous runs. The reverse slice reads each strided row into the output before updating its outer indices. The baseline uses dedicated nested loops and reserves the output vector. The first generic implementation instead advanced the full index state for each selected element in strided slices.
+
+| Workload | Dedicated loop | First generic implementation | Final slice | Peak RSS, dedicated / final |
+| --- | ---: | ---: | ---: | ---: |
+| Crop rows 32–159 and columns 32–223 | 14.70 ms | 8.04 ms | 8.52 ms | 10.31 / 10.36 MiB |
+| Read every second column in reverse | 15.59 ms | 120.63 ms | 16.75 ms | 10.31 / 10.36 MiB |
+
+Medians of five rotated runs per path after warmup on macOS arm64 with Apple Clang 21, C++20, and `-O3 -DNDEBUG`. To reproduce, fill a `{16, 192, 256}` tensor with successive doubles starting at 1. Run each operation 100 times and add result elements `(iteration * 557) % outputSize` and `outputSize - 1` to a checksum. Use `x.slice({{}, {32, 160}, {32, 224}})` and `x.slice(-1, std::nullopt, std::nullopt, -2)` for the two cases. Measure elapsed time around the loop with `std::chrono::steady_clock` and peak RSS with `getrusage(RUSAGE_SELF)` on macOS. Checksums matched for every path. The profile covers `TensorMeta` forward slicing. `Tensor::permute()` reuses the existing metadata permutation kernel.
