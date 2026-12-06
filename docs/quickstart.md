@@ -103,7 +103,11 @@ The example trains a two-layer [network](api.md#network-and-linear) to approxima
 
 ## Use RASH in your own program
 
-Use `rash/rash.hpp` for the full API, or include a focused header such as `rash/tensor.hpp` for tensor operations. For a direct build, add the repository root to your include search path and link OpenBLAS. With CMake, you can add the checkout via `add_subdirectory(path/to/rash)` and link your executable with `target_link_libraries(my_app PRIVATE RASH::rash)`.
+Include a RASH header in your source. Use `rash/rash.hpp` for the full API or a focused header such as `rash/tensor.hpp` for tensor operations. RASH is header-only, so the compiler reads the header and compiles the operations your program uses into the executable. Compact linking keeps this include workflow.
+
+For a direct build, add the repository root to your include search path and link OpenBLAS. With CMake, add the checkout via `add_subdirectory(path/to/rash)` and link your executable with `target_link_libraries(my_app PRIVATE RASH::rash)`. The build setup still requires the OpenBLAS development files because the tensor headers include CBLAS declarations.
+
+At runtime, the system loads the OpenBLAS shared library when it appears in the executable's dynamic dependencies. Code that uses matrix multiplication needs that dependency. An executable that contains only elementwise tensor operations may drop it with compact linking. On macOS, check the linker's result with `otool -L`.
 
 ```cpp
 #include <iostream>

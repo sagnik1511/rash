@@ -321,15 +321,25 @@ Repeat with `-DRASH_BENCH_ALLOCATIONS` on both builds for allocation counts. The
 
 ## Compact executable builds
 
-A small tensor program built with `rash/tensor.hpp` was 81,264 bytes, the same size as the version built with `rash/rash.hpp`. The compact build gains came from size-oriented code generation and linker stripping. The OpenBLAS dynamic library is external to these executable files. On macOS, the compact optimizer test no longer loaded it, while the ANN and matmul examples still did.
+A small program built with `rash/tensor.hpp` was 81,264 bytes, the same size as the version built with `rash/rash.hpp`. Both programs included RASH at compile time. The linker reduced executable sizes by removing unused code and symbols. The OpenBLAS shared library is external to these executable files.
 
-The CMake comparison used Apple Clang 21, C++17, Release builds, and OpenBLAS 0.3.29 on macOS arm64. Sizes are file bytes.
+The comparison rebuilt all ten tests from the same sources with compact linking disabled and enabled. Both runs used Apple Clang 21, C++17, Release settings, and OpenBLAS 0.3.29 on macOS arm64. All ten tests passed in both builds. Sizes are measured in bytes, and the last column shows the compact build's direct dynamic dependencies as inspected by `otool -L`.
 
-| Executable | Compact linking disabled | Compact linking | Compact linking with `-Os` |
-| --- | ---: | ---: | ---: |
-| `aSimpleANNNetwork` | 173,392 | 139,728 | 123,472 |
-| `optimizerTests` | 141,680 | 107,072 | 107,152 |
-| `fairlyEasyMatmulOperationWithTensorMeta` | 39,192 | 36,488 | 36,632 |
+| Test executable | Before, bytes | After, bytes | Reduction | OpenBLAS dependency after |
+| --- | ---: | ---: | ---: | --- |
+| `aBitMoreComplexFunction` | 149,832 | 122,440 | 18.3% | No |
+| `aSimpleANNNetwork` | 173,392 | 139,728 | 19.4% | Yes |
+| `fairlyEasyMatmulOperationWithTensorMeta` | 39,192 | 36,488 | 6.9% | Yes |
+| `fairlySimpleOptimizationTaskUsingTensors` | 103,064 | 89,256 | 13.4% | No |
+| `tensorRegression` | 235,136 | 190,624 | 18.9% | Yes |
+| `headerLink` | 99,848 | 86,056 | 13.8% | No |
+| `tensorMetaTests` | 156,816 | 139,488 | 11.0% | Yes |
+| `tensorTests` | 403,320 | 309,000 | 23.4% | Yes |
+| `optimizerTests` | 141,680 | 107,072 | 24.4% | No |
+| `networkTests` | 195,216 | 158,448 | 18.8% | Yes |
+| **Total** | **1,697,496** | **1,378,600** | **18.8%** | |
+
+The compiler dependency files for all 11 test sources list RASH headers. Before compact linking, all ten executables listed OpenBLAS as a dynamic dependency. Four compact executables dropped that unused dependency.
 
 With Homebrew GCC 14 and C++20, the Makefile ANN measured 156,072 bytes with compact linking disabled and 151,648 bytes with compact linking. Apple Clang's ANN measured 105,792 bytes with compact linking, `MinSizeRel`, and `-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON`. Link-time optimization support depends on the toolchain.
 
@@ -338,11 +348,18 @@ The Makefile runtime comparison used Apple Clang in C++20 mode and the determini
 ### Reproduce the build comparison
 
 ```sh
-cmake -S . -B build/size-release -DCMAKE_BUILD_TYPE=Release -DRASH_SMALL_BINARIES=OFF
-cmake -S . -B build/size-compact -DCMAKE_BUILD_TYPE=Release -DRASH_SMALL_BINARIES=ON
-cmake --build build/size-release --target aSimpleANNNetwork optimizerTests
-cmake --build build/size-compact --target aSimpleANNNetwork optimizerTests
-wc -c build/size-{release,compact}/{aSimpleANNNetwork,optimizerTests}
+cmake -S . -B build/size-release -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=17 -DRASH_SMALL_BINARIES=OFF
+cmake -S . -B build/size-compact -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=17 -DRASH_SMALL_BINARIES=ON
+cmake --build build/size-release --parallel
+cmake --build build/size-compact --parallel
+for build_dir in build/size-release build/size-compact; do
+  ctest --test-dir "$build_dir" --output-on-failure
+  for executable in aBitMoreComplexFunction aSimpleANNNetwork fairlyEasyMatmulOperationWithTensorMeta \
+    fairlySimpleOptimizationTaskUsingTensors tensorRegression headerLink tensorMetaTests tensorTests \
+    optimizerTests networkTests; do
+    wc -c "$build_dir/$executable"
+  done
+done
 ```
 
 On macOS, use `otool -L` on the outputs to see their dynamic dependencies.
