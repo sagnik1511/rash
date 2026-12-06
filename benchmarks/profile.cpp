@@ -7,6 +7,7 @@
 #include <iostream>
 #include <iterator>
 #include <new>
+#include <optional>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -188,6 +189,67 @@ static Result training(int iterations, bool phases) {
     }
     return result;
 }
+
+#ifdef RASH_BENCH_DATALOADER
+using DatasetRow = std::array<double, 16>;
+static constexpr int datasetBatchSize = 32;
+
+static DatasetRow fetchDatasetRow(std::size_t index) {
+    DatasetRow row{};
+    for (std::size_t i = 0; i < row.size(); ++i) {
+        row[i] = static_cast<double>((index + i) % 251);
+    }
+    return row;
+}
+
+static void observeDatasetBatch(Result& result, const DatasetRow* batch, std::size_t count, int step) {
+    for (std::size_t row = 0; row < count; ++row) {
+        for (double value : batch[row]) result.checksum += value;
+    }
+    for (std::size_t checkpoint = 0; checkpoint < rssCheckpoints.size(); ++checkpoint) {
+        if (step == rssCheckpoints[checkpoint]) result.rssMiB[checkpoint] = residentMemoryMiB();
+    }
+}
+
+static Result eagerDataset(int iterations) {
+    const auto sampleCount = static_cast<std::size_t>(iterations) * datasetBatchSize;
+    std::vector<DatasetRow> samples;
+    samples.reserve(sampleCount);
+    for (std::size_t i = 0; i < sampleCount; ++i) {
+        samples.push_back(fetchDatasetRow(i));
+    }
+
+    Result result;
+    for (int step = 1; step <= iterations; ++step) {
+        observeDatasetBatch(result, samples.data() + (step - 1) * datasetBatchSize, datasetBatchSize, step);
+    }
+    return result;
+}
+
+class GeneratedDataLoader final : public rash::DataLoader<DatasetRow> {
+   public:
+    explicit GeneratedDataLoader(int sampleCount)
+        : DataLoader(datasetBatchSize), sampleCount_(sampleCount) {}
+
+   private:
+    int sampleCount_;
+
+    std::optional<DatasetRow> fetch_item(int index) override {
+        if (index == sampleCount_) return std::nullopt;
+        return fetchDatasetRow(static_cast<std::size_t>(index));
+    }
+};
+
+static Result streamedDataset(int iterations) {
+    GeneratedDataLoader loader(iterations * datasetBatchSize);
+    Result result;
+    int step = 0;
+    while (auto batch = loader.next()) {
+        observeDatasetBatch(result, batch->data(), batch->size(), ++step);
+    }
+    return result;
+}
+#endif
 
 static Result broadcast(int iterations) {
     const auto input = filled({1024, 512});
@@ -411,6 +473,10 @@ int main(int argc, char** argv) {
                                {"initialize-small", 20000, smallInitialization},
                                {"initialize-large", 300, largeInitialization}, {"arithmetic", 20000, arithmetic}, {"power", 2000, power}, {"softmax", 500, softmax},
                                {"retention", 20000, retention},
+#ifdef RASH_BENCH_DATALOADER
+                               {"dataset-eager", 20000, eagerDataset},
+                               {"dataset-stream", 20000, streamedDataset},
+#endif
 #ifdef RASH_BENCH_NETWORK
                                {"network-forward-train", 30000, predictionTrain},
                                {"network-forward-eval", 30000, predictionEval},

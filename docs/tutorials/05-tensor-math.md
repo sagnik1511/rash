@@ -1,6 +1,6 @@
 # Differentiate tensor math
 
-[Tutorials](index.md) · [Previous lesson](04-training.md)
+[Tutorials](index.md) · [Previous lesson](04-training.md) · [Next lesson](06-batching.md)
 
 Differentiate fractional powers, exponentials, and logarithms, then compute the signed angle of four coordinate pairs with `atan2(y, x)`. In the angle example, each row supplies a y coordinate and each column supplies an x coordinate.
 

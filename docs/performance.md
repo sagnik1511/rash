@@ -371,3 +371,98 @@ make benchmarks/profile.cpp SMALL=0 CXXFLAGS="${CXXFLAGS:+$CXXFLAGS }-DRASH_BENC
 make benchmarks/profile.cpp SMALL=1 CXXFLAGS="${CXXFLAGS:+$CXXFLAGS }-DRASH_BENCH_NETWORK -DNDEBUG" OUTPUT=build/bin/profile-link-only
 make benchmarks/profile.cpp SMALL=1 CXXFLAGS="${CXXFLAGS:+$CXXFLAGS }-DRASH_BENCH_NETWORK -DNDEBUG -Os" OUTPUT=build/bin/profile-size
 ```
+
+## DataLoader memory profile
+
+The eager baseline materializes the dataset into one vector before processing it in batches. The streaming path fetches the same indexed data through `DataLoader` and releases each batch after processing. Its reader signals EOF when the generated samples run out. Both workloads generate 640,000 rows of 16 doubles and process 20,000 batches of 32 rows. The subclass generates rows on demand through `fetch_item(int index)`.
+
+The builds used Apple Clang 21 in C++20 mode with `-O3 -DNDEBUG` on macOS arm64. Both workloads warm up before measurement. Timings are medians of seven alternating runs. Allocation counts come from a separate build that counts C++ `operator new` calls. Resident memory includes the allocator and process overhead.
+
+| Metric | Eager dataset | Callable reader | `fetch_item()` subclass |
+| --- | ---: | ---: | ---: |
+| Median runtime | 23.76 ms | 17.46 ms | 17.03 ms |
+| Median resident memory at batches 1,000, 10,000, and 20,000 | 84.11 MiB at each sample | 2.05 MiB at each sample | 2.06 MiB at each sample |
+| C++ allocation calls | 1 | 20,000 | 20,000 |
+
+All three paths produced the same checksum. The two streaming timings overlapped across runs. The eager path allocates one vector for all rows. Each DataLoader batch allocates a vector sized for at most 32 rows and releases it before the next iteration. The benchmark measures a generated source. File access and decoding can contribute to runtime in other workloads.
+
+### Reproduce the loading comparison
+
+```sh
+mkdir -p build/profile
+cxx=${CXX:-c++}
+"$cxx" -std=c++20 -O3 -DNDEBUG -DRASH_BENCH_DATALOADER -I. \
+  benchmarks/profile.cpp $(pkg-config --cflags-only-I --libs openblas) -o build/profile/data-loading
+OPENBLAS_NUM_THREADS=1 build/profile/data-loading dataset-eager
+OPENBLAS_NUM_THREADS=1 build/profile/data-loading dataset-stream
+```
+
+For the callable comparison, replace the subclass construction in `streamedDataset()` with a callable-based loader that calls `fetchDatasetRow(index)` for the same indices and returns `std::nullopt` at the sample count. Repeat with `-DRASH_BENCH_ALLOCATIONS` to count allocations.
+
+## On-disk text batching
+
+This `rash-opz` pass compares a plain C++ eager file reader with the new `TextReader` through `DataLoader`. Both read the same 640,000 LF-terminated lines of 128 bytes. The streaming case releases each batch of 32 lines after consuming it. Both counted 640,000 lines and 81,920,000 payload bytes.
+
+| Path | Wall time, median | Peak RSS, median |
+| --- | ---: | ---: |
+| Eager `std::getline` into a vector | 82.15 ms | 138.47 MiB |
+| `TextReader` in batches of 32 | 62.18 ms | 1.48 MiB |
+
+Five alternating runs per path after warmup, on macOS arm64 with Apple Clang 21, C++20, and `-O3 -DNDEBUG`. This file-only build uses the standard library. The baseline uses the existing C++ eager pattern because RASH previously supplied no file reader. The recorded peak is for the child process on this text workload. CSV has a similar record-at-a-time contract. Image and audio memory depend on the decoded sizes of the files in each batch.
+
+```sh
+mkdir -p build
+python3 -c "from pathlib import Path; Path('build/lines.txt').write_bytes((b'x' * 128 + b'\\n') * 640000)"
+clang++ -std=c++20 -O3 -DNDEBUG -I. benchmarks/textFileProfile.cpp -o build/textFileProfile
+# On macOS, run each path several times after a warmup.
+/usr/bin/time -l build/textFileProfile eager build/lines.txt
+/usr/bin/time -l build/textFileProfile stream build/lines.txt
+```
+
+The local run read per-process peak RSS from `os.wait4()` because the sandbox blocked the system query used by `/usr/bin/time -l`.
+
+### WAV decode scratch space
+
+The WAV reader decodes samples in a fixed 16 KiB buffer. A matched alternative replaced only that buffer with `std::vector<unsigned char> buffer(dataSize)`, reading the whole encoded payload before conversion. On macOS arm64 with GCC 14.2, C++20, and `-O3 -DNDEBUG`, five paired runs gave these medians.
+
+| Scratch allocation | Wall time | Peak RSS |
+| --- | ---: | ---: |
+| Entire encoded payload | 53.79 ms | 35.33 MiB |
+| Fixed 16 KiB buffer | 51.22 ms | 24.30 MiB |
+
+To reproduce the workload, generate a stereo 48 kHz, 16-bit PCM WAV with 1,440,000 identical frames `(-1024, 2048)`. Call `readWav()` eight times in a fresh process per run, add the second decoded sample to the checksum each time, and destroy the returned clip before the next call. Both paths produced `0.625`. Use `getrusage(RUSAGE_SELF)` for peak RSS on macOS. The timing ranges overlapped, and the memory result applies to a whole-clip decode of this fixture. The returned sample vector still holds the decoded clip.
+
+For CSV, the straightforward quoted-field parser and a span-scanning alternative both consumed 640,000 rows of 16 fields with the same checksum. The paired timing ranges overlapped (288–437 ms and 297–418 ms), so the simpler parser remains in use.
+
+## MP3 and M4A decode buffers
+
+The optional FFmpeg reader converts each decoded frame directly into the result vector. The comparison build converts into a temporary vector for each frame and appends that vector. This is a comparison between implementations of the new API.
+
+| Frame conversion | Wall time, median | Peak RSS, median |
+| --- | ---: | ---: |
+| Temporary vector and append | 125.37 ms | 69.08 MiB |
+| Direct to the result vector | 122.39 ms | 69.09 MiB |
+
+Seven alternating runs per path after warmup, with Apple Clang 21, C++20, `-O3 -DNDEBUG`, and FFmpeg 7.1.1 on macOS arm64. Both decoded 23,052,288 samples and produced the same checksum of approximately 0.604183. Timing ranges overlapped and peak RSS was effectively unchanged. Direct conversion removes one temporary allocation and copy per decoded frame. The returned clip still owns all decoded samples.
+
+To reproduce, generate a 30-second stereo AAC clip and decode it eight times in a fresh process for each run. Read `samples[1001]` into a checksum and release the clip before the next call. Measure the loop with `std::chrono::steady_clock` and the process peak with `getrusage(RUSAGE_SELF)` on macOS.
+
+```sh
+ffmpeg -nostdin -v error -f lavfi \
+  -i 'aevalsrc=0.25*sin(2*PI*440*t)|0.125*cos(2*PI*880*t):s=48000:d=30' \
+  -c:a aac stereo.m4a
+```
+
+## Stacking TensorMeta samples
+
+The tensor loader appends one sample at a time into the output vector. The manual baseline collects a full batch of `TensorMeta` samples first, then copies their values into a reserved output vector. An experimental tensor loader grew its output vector on demand without a reserve hint. All three produced checksum 131008.
+
+| Path | Wall time, median | Peak RSS, median |
+| --- | ---: | ---: |
+| Collect samples and stack manually | 34.01 ms | 25.44 MiB |
+| Direct stacking with normal vector growth | 54.56 ms | 25.78 MiB |
+| Direct stacking with a bounded reserve hint | 31.42 ms | 14.13 MiB |
+
+Seven runs per path after warmup, rotating the order, with Apple Clang 21 and C++20 `-O3 -DNDEBUG` on macOS arm64. The direct loader keeps at most one sample payload alongside its growing output. It waits until the second sample before reserving and caps speculative reservation at 16 MiB. The cap only affects the initial reservation. A larger decoded batch can still require additional space.
+
+To reproduce, return 2,048 generated `TensorMeta` samples of shape `{128, 128, 3}`, every value filled with its zero-based sample index. Read 32 samples at a time, sum the first and last value of each batch, and release it. The manual path first calls `DataLoader<TensorMeta>::next()`, reserves the full output size, then copies each sample into that output. For the no-hint comparison, omit the `reserve()` call in `TensorDataLoader`. Time the loop with `std::chrono::steady_clock` and read process peak RSS with `getrusage(RUSAGE_SELF)` on macOS. This measures in-memory collation, independent of file decoding or model execution.

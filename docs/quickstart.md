@@ -124,6 +124,8 @@ int main() {
 
 Use `requiresGrad = false` for inference inputs and constants that do not need gradients. Inference skips backward graph recording when all operands have gradients disabled. Each backward pass consumes its recorded graph. To train again, clear parameter gradients, build a fresh graph, call backward, and then update the parameters. See the [gradient contract](architecture.md#gradient-contract).
 
+For file-only programs, the built-in [file-reader headers](api.md#file-readers) and `rash/dataLoader.hpp` compile with the standard library alone. See the [dataset tutorial](tutorials/07-dataset-files.md) for connecting an on-disk dataset to batches and enabling JPEG or PNG.
+
 ## Run tests in Docker
 
 The optional Ubuntu image builds RASH and the tests in C++17 mode by default. It runs CTest when started.

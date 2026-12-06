@@ -29,6 +29,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libopenblas-dev pkg-config gnuplot-nox
 
+      - name: Install FFmpeg for compressed audio tests
+        if: matrix.os == 'ubuntu-24.04' && matrix.compiler == 'g++' && matrix.standard == 20
+        run: sudo apt-get install -y ffmpeg libavformat-dev libavcodec-dev libavutil-dev libswresample-dev
+
       - name: Install OpenBLAS on macOS
         if: runner.os == 'macOS'
         run: |
@@ -39,9 +43,10 @@ jobs:
       - name: Configure
         env:
           CXX: ${{ matrix.compiler }}
+          RASH_FFMPEG_AUDIO: ${{ matrix.os == 'ubuntu-24.04' && matrix.compiler == 'g++' && matrix.standard == 20 && 'ON' || 'OFF' }}
         run: |
           pkg-config --cflags openblas
-          cmake -S . -B build/ci -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=${{ matrix.standard }}
+          cmake -S . -B build/ci -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=${{ matrix.standard }} -DRASH_ENABLE_FFMPEG_AUDIO="$RASH_FFMPEG_AUDIO"
 
       - name: Build
         run: cmake --build build/ci --parallel
@@ -76,7 +81,7 @@ jobs:
         run: |
           set -e
           export OPENBLAS_NUM_THREADS=1
-          for suite in tensorMetaTests tensorTests tensorRegression optimizerTests networkTests; do
+          for suite in tensorMetaTests tensorTests tensorRegression optimizerTests networkTests dataLoaderTests csvFileTests imageFileTests audioFileTests textFileTests; do
             make "tests/${suite}.cpp" CXX=g++ CXX_STANDARD=20
             "./build/bin/${suite}.exe"
             make "tests/${suite}.cpp" CXX=g++ CXX_STANDARD=17 OUTPUT="build/bin/${suite}17.exe"

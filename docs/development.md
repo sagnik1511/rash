@@ -14,7 +14,7 @@ ctest --test-dir build/cpp17 --output-on-failure
 
 Use a separate build directory to change compiler or language mode. Set `CXX=g++`, `CXX=clang++`, or an explicit compiler path before configuring. For the C++20 check, use `-B build/cpp20 -DCMAKE_CXX_STANDARD=20`. On macOS, see the [OpenBLAS and GCC setup](quickstart.md#macos).
 
-CTest runs four standalone examples, three tensor test suites, an optimizer suite, a network suite, and a two-source-file header integration test. The ANN smoke test uses 20,000 steps. You can pass a different positive step count to the ANN executable. CTest runs plotting demos in separate directories under `test-runs/`, where they write `data.dat` and `plot.gnu`. They also generate `plot.png` when `gnuplot` is installed.
+CTest runs four standalone examples, three tensor test suites, an optimizer suite, a network suite, a data loader suite, four file-reader suites, and a two-source-file header integration test. The ANN smoke test uses 20,000 steps. You can pass a different positive step count to the ANN executable. CTest runs plotting demos in separate directories under `test-runs/`, where they write `data.dat` and `plot.gnu`. They also generate `plot.png` when `gnuplot` is installed.
 
 Every test source directly includes at least one public RASH header. Use the narrow header for the API under test, such as `rash/tensor.hpp`, or use the umbrella header `rash/rash.hpp`. CMake checks the registered sources, including both files in the header integration test. The positional Makefile checks sources under `tests/` before compiling.
 
@@ -24,10 +24,28 @@ Every test source directly includes at least one public RASH header. Use the nar
 | Layout, reductions, broadcasting, or BLAS | `tensorMetaTests` and `tensorRegression`. Check shapes, values, invalid inputs, and empty or independently broadcast batches. |
 | Activation or training-step behavior | `tensorTests`, `tensorRegression`, and `aSimpleANNNetwork`. ANN completion is a smoke test with randomized initialization. |
 | Optimizer updates and state | `optimizerTests` checks gradient retention, aliased parameters, momentum, Adam bias correction, and invalid settings. |
+| Data loading | `dataLoaderTests` checks lazy reads, partial batches, resizing, exhaustion, and retry behavior, as well as stacked tensor shapes and values, partial tensor batches, and mismatched sample shapes. The CSV, image, audio, and text suites decode real fixture files and check values and errors. |
 | Network modules and forward modes | `networkTests` checks shapes, shared parameters, scoped inference, repeated training, and graph lifetime. |
 | Headers and build integration | `headerLink`. It includes public headers in separate source files and links both into one executable. |
 | Memory or throughput | Use a matched before/after workload and report the compiler, BLAS thread count, tensor shapes, and metric. See [Performance](performance.md). |
 | Documentation | Build the Zensical site in strict mode and check the changed guide links and diagrams. |
+
+### Run just the dataset tests
+
+```sh
+cmake --build build/cpp17 --target dataLoaderTests csvFileTests imageFileTests audioFileTests textFileTests
+ctest --test-dir build/cpp17 -L '^dataloader$' --output-on-failure
+```
+
+### Test the optional MP3 and M4A reader
+
+Install FFmpeg 5.1 or newer and its development headers. The test fixture generator uses the FFmpeg command-line tool with its libmp3lame, AAC, and ALAC encoders.
+
+```sh
+cmake -S . -B build/ffmpeg -DRASH_ENABLE_FFMPEG_AUDIO=ON
+cmake --build build/ffmpeg --target compressedAudioTests
+ctest --test-dir build/ffmpeg -R '^compressedAudioTests$' --output-on-failure
+```
 
 ### Run just the network tests
 
@@ -79,7 +97,7 @@ Run one `rash-opz` pass after each completed development change. Pick a workload
 ## Release verification
 
 1. Run CTest in both the C++17 baseline and C++20 modes, and the sanitizer pass. Check the language mode and compiler in each build directory.
-2. Run the Docker test image if Docker is available. On GitHub, the C++ workflow checks Linux GCC and Clang, macOS Apple Clang, the tensor, optimizer, and network suites on Windows UCRT64, and both language modes in the Ubuntu Docker image. Record which checks ran locally and which are awaiting CI.
+2. Run the Docker test image if Docker is available. On GitHub, the C++ workflow checks Linux GCC and Clang, macOS Apple Clang, the tensor, optimizer, network, and data loader suites on Windows UCRT64, and both language modes in the Ubuntu Docker image. Record which checks ran locally and which are awaiting CI.
 3. Build the docs in strict mode and verify the release page from the site navigation.
 4. Add or update the [release record](releases/index.md) with changes, compatibility, verified checks, and any remaining rollout gates. Use a four-part version and record the actual implementation commit and date when available.
 

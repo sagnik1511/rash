@@ -1,0 +1,161 @@
+# Read dataset files
+
+`DataLoader::next()` batches samples. Inside `fetch_item(index)`, call a file reader to get the sample's contents. A reader can serve one record from a file or decode one image or audio clip identified by a manifest. The manifest can carry paths and labels without holding the decoded contents in memory.
+
+![The loader calls fetch_item, which calls a file reader. DataLoader returns samples, while TensorDataLoader returns one tensor with a leading batch axis.](../diagrams/dataset-files.svg)
+
+## Batch records from a CSV file
+
+Create a file named `samples.csv` in the directory where you run the example.
+
+```csv
+label,description
+0,"red, green"
+1,blue
+2,yellow
+```
+
+Save this program and [build the lesson](index.md#build-and-run-a-lesson).
+
+```cpp
+#include "rash/data/csv.hpp"
+#include "rash/dataLoader.hpp"
+
+#include <cstddef>
+#include <filesystem>
+#include <iostream>
+#include <optional>
+
+class CsvDataset final : public rash::DataLoader<rash::data::CsvReader::Row> {
+   public:
+    CsvDataset(const std::filesystem::path& path, std::ptrdiff_t batchSize)
+        : DataLoader(batchSize), reader_(path, ',', true) {}
+
+   private:
+    std::optional<Sample> fetch_item(int index) override { return reader_.read(index); }
+    rash::data::CsvReader reader_;
+};
+
+int main() {
+    CsvDataset samples("samples.csv", 2);
+    while (auto batch = samples.next()) {
+        std::cout << "batch " << batch->size() << '\n';
+        for (const auto& row : *batch) {
+            std::cout << row.at(0) << ' ' << row.at(1) << '\n';
+        }
+    }
+}
+```
+
+```text
+batch 2
+0 red, green
+1 blue
+batch 1
+2 yellow
+```
+
+The constructor's third argument marks the first CSV record as a header. Fields remain strings. Choose the label column and convert numeric fields when you prepare tensors. Calling `samples.reset()` starts the next epoch at record zero. The reader automatically rewinds if the requested index goes backward.
+
+## Read text, images, and audio
+
+- **Text.** Use `rash::data::TextReader reader(path)` and return `reader.read(index)` from `fetch_item`. Each line is a `std::string`, including an empty string for a blank line. Apply tokenization or vocabulary mapping before making tensors.
+- **Images.** Use `rash::data::readImage(paths[index])` for binary PGM or PPM. Image pixels are stored in height, width, channel order, with channels interleaved. Grayscale has one channel and RGB has three. The byte at `(row, column, channel)` is at offset `(row * width + column) * channels + channel`. If you convert images of equal dimensions to a batch tensor, use `{batch, height, width, channels}`. Choose a resizing or padding rule before stacking differently sized images.
+- **Audio.** Use `rash::data::readWav(paths[index])` for integer-PCM WAV files or `readAudio(paths[index])` with the optional FFmpeg adapter for MP3, M4A, and WAV. Samples are interleaved in frame, channel order. The result includes the sample rate. Choose how to window or pad clips and whether to resample before stacking them.
+
+For image and audio datasets, `fetch_item(index)` checks the manifest bounds before passing the selected path to the reader. Return `std::nullopt` when the manifest ends. A missing, invalid, or unsupported file raises an exception so a broken sample cannot silently stop the epoch.
+
+See the [file reader API](../api.md#file-readers) for headers, supported formats, and the optional JPEG/PNG adapter.
+
+## Read JPEG and PNG
+
+Put `stb_image.h` in your project's include path. In a one-source program, define the implementation macro before including the adapter. [Upstream stb_image header](https://github.com/nothings/stb/blob/master/stb_image.h)
+
+```cpp
+#define STB_IMAGE_IMPLEMENTATION
+#include "rash/data/stbImage.hpp"
+
+int main() {
+    auto image = rash::data::readStbImage("sample.png", 3);
+    return image.channels == 3 && !image.pixels.empty() ? 0 : 1;
+}
+```
+
+Run with a JPEG or PNG file and use its filename in the call. The second argument requests RGB, so the result has shape `{height, width, 3}`. Omit it to keep the decoded channel count. When using the Makefile, pass `CPPFLAGS="-I/path/to/stb"` if the header is outside your compiler's normal include path. For a multi-source build, define the implementation macro in one source file and include the adapter normally everywhere else.
+
+## Read MP3 and M4A
+
+Install FFmpeg 5.1 or newer with its development headers and libraries. Save this as `read_audio.cpp`.
+
+```cpp
+#include "rash/data/ffmpegAudio.hpp"
+
+#include <iostream>
+
+int main(int argc, char** argv) {
+    if (argc != 2) return 1;
+    const auto clip = rash::data::readAudio(argv[1]);
+    std::cout << clip.sampleRate << " Hz, " << clip.frames << " frames, "
+              << clip.channels << " channels\n";
+}
+```
+
+```sh
+FFMPEG_MODULES="libavformat libavcodec libavutil libswresample"
+c++ -std=c++20 -I. read_audio.cpp $(pkg-config --cflags --libs $FFMPEG_MODULES) -o read_audio
+./read_audio track.m4a
+```
+
+If your build uses CMake, configure with `-DRASH_ENABLE_FFMPEG_AUDIO=ON` and link your target to `RASH::ffmpeg_audio`. You can also call the same function with `track.mp3` or an integer-PCM WAV. In a dataset subclass, return `rash::data::readAudio(paths[index])` from `fetch_item` after checking the manifest bounds.
+
+## Batch audio as tensors
+
+Use `TensorDataLoader` when you want `next()` to return a single `Tensor`. The dataset returns one decoded clip as a `TensorMeta` with shape `{frames, channels}`. The loader prepends the batch size, including when the final batch contains one clip.
+
+```cpp
+#include "rash/data/ffmpegAudio.hpp"
+#include "rash/tensorDataLoader.hpp"
+
+#include <iostream>
+
+class AudioDataset final : public rash::TensorDataLoader {
+   public:
+    explicit AudioDataset(std::vector<std::filesystem::path> paths)
+        : TensorDataLoader(2), paths_(std::move(paths)) {}
+
+   private:
+    std::optional<Sample> fetch_item(int index) override {
+        const auto position = static_cast<std::size_t>(index);
+        if (position >= paths_.size()) return std::nullopt;
+        auto clip = rash::data::readAudio(paths_[position]);
+        const auto limit = static_cast<std::size_t>((std::numeric_limits<int>::max)());
+        if (clip.frames > limit || clip.channels > limit) {
+            throw std::length_error("Audio dimensions exceed TensorMeta's index range");
+        }
+        return Sample(std::move(clip.samples),
+                      {static_cast<int>(clip.frames), static_cast<int>(clip.channels)});
+    }
+
+    std::vector<std::filesystem::path> paths_;
+};
+
+int main(int argc, char** argv) {
+    if (argc < 2) return 1;
+    AudioDataset dataset(std::vector<std::filesystem::path>(argv + 1, argv + argc));
+    while (auto batch = dataset.next()) {
+        const auto shape = batch->shape();
+        std::cout << shape[0] << " clips, " << shape[1] << " frames, "
+                  << shape[2] << " channels\n";
+    }
+}
+```
+
+Save it as `batch_audio.cpp` and run from the repository root with the FFmpeg and OpenBLAS development packages installed.
+
+```sh
+FFMPEG_MODULES="libavformat libavcodec libavutil libswresample"
+make batch_audio.cpp CPPFLAGS="$(pkg-config --cflags $FFMPEG_MODULES)" LDLIBS="$(pkg-config --libs $FFMPEG_MODULES)"
+./build/bin/batch_audio track.m4a track.m4a track.m4a
+```
+
+Choose a common sample rate, clip length, and channel count for training. Apply resampling, cropping, or padding in `fetch_item()` when the files differ. The loader checks matching sample shapes within each batch. The sample rate stays file metadata and is available before converting each clip.

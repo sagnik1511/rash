@@ -139,6 +139,50 @@ auto probabilities = rash::Softmax{}(logits);
 
 Sigmoid and Softmax avoid exponentiating large positive inputs. Softmax subtracts the largest logit of each slice and computes the coupled backward gradient without allocating a Jacobian matrix.
 
+## DataLoader
+
+Include `rash/dataLoader.hpp` for the loader or `rash/rash.hpp` to use it with tensors. Derive from `rash::DataLoader<Sample>`, pass the batch size to its constructor, and override `std::optional<Sample> fetch_item(int index)`. The index starts at zero. Return `std::nullopt` at EOF. The loader reads only as far as it needs to produce the current batch.
+
+The callable form is also available. `rash::DataLoader(batchSize, fetch)` accepts a callable that returns `std::optional<Sample>` and takes a `std::size_t` index. For a source with a known length, `rash::DataLoader(sampleCount, batchSize, fetch)` accepts a callable that returns a sample directly.
+
+| Method | Behavior |
+| --- | --- |
+| `next()` | Returns an `std::optional<std::vector<Sample>>`. It fetches indices in order, includes the final partial batch, and returns `std::nullopt` when exhausted. |
+| `reset()` | Rewinds the loader's index to zero and clears its end-of-data state. Rewind a custom sequential stream separately. Indexed file readers handle the return to index zero. |
+| `setBatchSize(size)` | Sets a positive size for future batches at the current index. |
+
+`next()` owns only the batch it is building and transfers that batch to the caller. A zero or negative batch size throws `std::invalid_argument`. If fetching throws, the loader keeps the same batch position. The reader should signal actual exhaustion with `std::nullopt` and raise errors separately. A retry fetches that batch again, so callbacks with side effects should account for repeated reads.
+
+See the [batching tutorial](tutorials/06-batching.md) for converting samples to inputs and targets.
+
+### TensorDataLoader
+
+Include `rash/tensorDataLoader.hpp` or `rash/rash.hpp`. Derive from `rash::TensorDataLoader`, pass the batch size to its constructor, and implement `std::optional<rash::TensorMeta> fetch_item(int index)`. Return `std::nullopt` at EOF. `next()` returns `std::optional<rash::Tensor>` with gradient tracking disabled.
+
+The first axis is the number of samples actually read. For example, audio samples with shape `{frames, channels}` yield `{batch, frames, channels}`, and images with shape `{height, width, channels}` yield `{batch, height, width, channels}`. Sample shapes must match within a batch. Shape or read errors leave the batch position unchanged. Use `setBatchSize()` and `reset()` as with `DataLoader`.
+
+See the [audio batch example](tutorials/07-dataset-files.md#batch-audio-as-tensors) for converting a decoded clip into a `TensorMeta` sample.
+
+## File readers
+
+These file readers live in `rash::data`. Include a narrow header to use one independently, or use `rash/rash.hpp` to combine built-in readers with tensors and layers.
+
+| Header | Entry point | Result |
+| --- | --- | --- |
+| `rash/data/csv.hpp` | `CsvReader(path, delimiter = ',', hasHeader = false)` | `next()` and `read(index)` return an optional row of strings. Quoted fields may contain delimiters, escaped quotes, and newlines. A UTF-8 BOM is skipped. `header()` exposes the optional header row. |
+| `rash/data/text.hpp` | `TextReader(path)` | `next()` and `read(index)` return an optional string. LF and CRLF are accepted, blank lines are preserved, and other bytes pass through unchanged. |
+| `rash/data/image.hpp` | `readImage(path)` | An image from binary PGM (P5) or PPM (P6), with `height`, `width`, `channels`, and interleaved 8-bit `pixels` in `H × W × C` order. RGB channel order is used for color. Source samples up to 16 bits are scaled to 0–255. |
+| `rash/data/audio.hpp` | `readWav(path)` | A RIFF/WAVE integer-PCM clip with `sampleRate`, `frames`, `channels`, and interleaved `samples` as doubles in `[-1, 1)`. Supports 8-, 16-, 24-, and 32-bit PCM. |
+| `rash/data/ffmpegAudio.hpp` | `readAudio(path)` | The same `Audio` structure from `.wav`, `.mp3`, or `.m4a` (AAC or ALAC). The file extension selects the reader, ignoring case. |
+
+File readers accept `std::filesystem::path`. CSV and text return `std::nullopt` at EOF and support `reset()`. Their `read(int index)` starts at zero and scans from the current position, rewinding for an earlier index. This keeps memory independent of the number of records. Use sequential indexing for training without repeated file scans.
+
+For JPEG and PNG, include `rash/data/stbImage.hpp` and use `readStbImage(path, requestedChannels = 0)`. Supply `stb_image.h` on your include path and define `STB_IMAGE_IMPLEMENTATION` before including the adapter in exactly one source file. Channel count zero uses the decoded source channel count. Values 1–4 request grayscale, grayscale with alpha, RGB, or RGBA. The result uses the same interleaved image layout. [Upstream stb_image header](https://github.com/nothings/stb/blob/master/stb_image.h)
+
+The optional `readAudio()` header uses FFmpeg 5.1 or newer for MP3 and M4A. It preserves the decoded sample rate and channel order and returns interleaved doubles. Lossy decoding can leave encoder padding at the end of a clip or produce peaks outside the nominal −1 to 1 range. The output reflects the decoded samples without clipping. See the [audio setup](tutorials/07-dataset-files.md#read-mp3-and-m4a) for linking.
+
+Each image call decodes a single image and each audio call decodes an entire clip. CSV fields and text are kept as strings. Each reader reports file or format errors with an exception. See the [file-loading tutorial](tutorials/07-dataset-files.md) for using the readers inside `fetch_item`.
+
 ## Network and Linear
 
 Derive from `rash::Network` and define `Tensor forwardImpl(Inputs inputs, bool train)`. `Inputs` is a `std::initializer_list<Tensor>`. Use ordinary tensor operations in the body, and pass `train` to child layers. A single-input layer can be called as `layer(input, train)`.

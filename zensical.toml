@@ -22,6 +22,8 @@ Tutorials = [
     { "Activations and probabilities" = "tutorials/03-activations.md" },
     { "Train a linear model" = "tutorials/04-training.md" },
     { "Differentiate tensor math" = "tutorials/05-tensor-math.md" },
+    { "Train in batches" = "tutorials/06-batching.md" },
+    { "Read dataset files" = "tutorials/07-dataset-files.md" },
 ]
 
 [[project.nav]]
@@ -57,6 +59,7 @@ Releases = [
     { "0.0.0.15" = "releases/0.0.0.15.md" },
     { "0.0.0.16" = "releases/0.0.0.16.md" },
     { "0.0.0.17" = "releases/0.0.0.17.md" },
+    { "0.0.0.18" = "releases/0.0.0.18.md" },
 ]
 
 [project.theme]

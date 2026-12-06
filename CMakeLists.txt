@@ -19,6 +19,17 @@ target_include_directories(rash INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_features(rash INTERFACE cxx_std_17)
 target_link_libraries(rash INTERFACE PkgConfig::RASH_OPENBLAS)
 
+option(RASH_ENABLE_FFMPEG_AUDIO "Enable the optional MP3 and M4A reader" OFF)
+if(RASH_ENABLE_FFMPEG_AUDIO)
+    pkg_check_modules(RASH_FFMPEG REQUIRED IMPORTED_TARGET GLOBAL
+        libavformat>=59.27 libavcodec>=59.37 libavutil>=57.28 libswresample>=4.7)
+    add_library(rash_ffmpeg_audio INTERFACE)
+    add_library(RASH::ffmpeg_audio ALIAS rash_ffmpeg_audio)
+    target_include_directories(rash_ffmpeg_audio INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_features(rash_ffmpeg_audio INTERFACE cxx_std_17)
+    target_link_libraries(rash_ffmpeg_audio INTERFACE PkgConfig::RASH_FFMPEG)
+endif()
+
 set(rash_small_default OFF)
 if(NOT MSVC AND CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$" AND
    (APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux" OR MINGW))
@@ -96,4 +107,42 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
 
     add_rash_test(networkTests tests/networkTests.cpp)
     set_tests_properties(networkTests PROPERTIES LABELS network)
+
+    add_rash_test(dataLoaderTests tests/dataLoaderTests.cpp)
+    set_tests_properties(dataLoaderTests PROPERTIES LABELS dataloader)
+
+    foreach(suite IN ITEMS csvFileTests imageFileTests audioFileTests textFileTests)
+        add_rash_test(${suite} tests/${suite}.cpp)
+        set_tests_properties(${suite} PROPERTIES LABELS dataloader)
+    endforeach()
+
+    if(RASH_ENABLE_FFMPEG_AUDIO)
+        find_program(RASH_FFMPEG_EXECUTABLE ffmpeg REQUIRED)
+        add_rash_test(compressedAudioTests tests/compressedAudioTests.cpp)
+        target_link_libraries(compressedAudioTests PRIVATE RASH::ffmpeg_audio)
+        set_tests_properties(compressedAudioTests PROPERTIES LABELS dataloader)
+        set(audio_fixtures "${CMAKE_CURRENT_BINARY_DIR}/test-runs/compressedAudioTests")
+        add_custom_command(
+            OUTPUT "${audio_fixtures}/source.wav" "${audio_fixtures}/stereo.MP3"
+                   "${audio_fixtures}/mono.mp3" "${audio_fixtures}/stereo track.m4a"
+                   "${audio_fixtures}/lossless.m4a"
+            WORKING_DIRECTORY "${audio_fixtures}"
+            COMMAND "${RASH_FFMPEG_EXECUTABLE}" -nostdin -v error -y -f lavfi -i
+                "aevalsrc=0.25*sin(2*PI*440*t)|0.125*cos(2*PI*880*t):s=48000:d=0.25"
+                -c:a pcm_s16le source.wav
+            COMMAND "${RASH_FFMPEG_EXECUTABLE}" -nostdin -v error -y -i source.wav
+                -c:a libmp3lame -f mp3 stereo.MP3
+            COMMAND "${RASH_FFMPEG_EXECUTABLE}" -nostdin -v error -y -i source.wav
+                -ac 1 -ar 24000 -c:a libmp3lame mono.mp3
+            COMMAND "${RASH_FFMPEG_EXECUTABLE}" -nostdin -v error -y -i source.wav
+                -c:a aac "stereo track.m4a"
+            COMMAND "${RASH_FFMPEG_EXECUTABLE}" -nostdin -v error -y -i source.wav
+                -c:a alac lossless.m4a
+            VERBATIM
+        )
+        add_custom_target(compressedAudioFixtures DEPENDS
+            "${audio_fixtures}/source.wav" "${audio_fixtures}/stereo.MP3"
+            "${audio_fixtures}/mono.mp3" "${audio_fixtures}/stereo track.m4a" "${audio_fixtures}/lossless.m4a")
+        add_dependencies(compressedAudioTests compressedAudioFixtures)
+    endif()
 endif()
