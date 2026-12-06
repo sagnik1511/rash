@@ -12,6 +12,7 @@
 #include <random>
 #include <set>
 #include <stdexcept>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -29,6 +30,11 @@ namespace rash {
 class TensorMeta {
     int numel = 0;
     std::vector<int> tensorSize;
+
+    static std::mt19937& defaultRandomEngine() {
+        static thread_local std::mt19937 engine(std::random_device{}());
+        return engine;
+    }
 
     static int checkedNumel(const std::vector<int>& shape) {
         int nonzeroProduct = 1;
@@ -102,17 +108,30 @@ class TensorMeta {
     TensorMeta(TensorMeta&&) noexcept = default;
     TensorMeta& operator=(TensorMeta&&) noexcept = default;
 
-    /**
-     * @brief Fills the tensor with random values between 0 and 1.
-     */
+    /// Fill uniformly in [0, 1) using the current thread's default engine.
     void fillRandomData() {
-        std::random_device rd;
-        std::mt19937 gen(rd());
-        std::uniform_real_distribution<> dis(0, 1);
+        if (!rawData.empty()) init("uniform");
+    }
 
-        for (int i = 0; i < numel; i++) {
-            rawData[i] = dis(gen);
+    void init(std::string_view mode) { init(mode, defaultRandomEngine()); }
+
+    template <typename Engine>
+    void init(std::string_view mode, Engine& engine) {
+        if (mode == "uniform" || mode == "random") {
+            fillRandomData(engine, std::uniform_real_distribution<double>{});
+        } else if (mode == "normal") {
+            fillRandomData(engine, std::normal_distribution<double>{});
+        } else if (mode == "skewed") {
+            fillRandomData(engine, std::lognormal_distribution<double>{});
+        } else {
+            throw std::invalid_argument("Unknown tensor initialization mode");
         }
+    }
+
+    /// Draw once per element. A caller-owned distribution retains its state between fills.
+    template <typename Engine, typename Distribution>
+    void fillRandomData(Engine& engine, Distribution&& distribution) {
+        for (double& value : rawData) value = distribution(engine);
     }
 
     /**

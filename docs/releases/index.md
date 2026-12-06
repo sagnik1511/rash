@@ -23,7 +23,8 @@ Historical versions were assigned from Git history. Their status refers to the s
 | [0.0.0.12](0.0.0.12.md) | Committed | 2026-12-06 | [`b3fdb17`](https://github.com/sagnik1511/rash/commit/b3fdb17901df70f27470b429a55374d342608f7d) | Tensor hot paths, backward scheduling, and in-place gradient updates |
 | [0.0.0.13](0.0.0.13.md) | Committed | 2026-12-06 | [`15d2c0a`](https://github.com/sagnik1511/rash/commit/15d2c0af765e2702a4a857244e4768a2d1650471) | SGD, momentum, and Adam |
 | [0.0.0.14](0.0.0.14.md) | Committed | 2026-12-06 | [`c9da119`](https://github.com/sagnik1511/rash/commit/c9da119647dfa06a86dd2a91586f5f3d2894bb14) | Fractional powers and differentiable logarithmic and trigonometric math |
-| [0.0.0.15](0.0.0.15.md) | Pending | — | Working tree | Fewer temporary buffers in elementwise backward |
+| [0.0.0.15](0.0.0.15.md) | Committed | 2026-12-06 | [`1de2a8d`](https://github.com/sagnik1511/rash/commit/1de2a8d018115f93e6da0890d9889ea4c6cf3a75) | Fewer temporary buffers in elementwise backward |
+| [0.0.0.16](0.0.0.16.md) | Pending | — | Working tree | Shape-first tensor initialization and seedable random modes |
 
 ## Maintain the history
 

@@ -11,7 +11,8 @@ A `Tensor` is a shared handle. Copies refer to the same value, gradient, and bac
 | Task | API | Behavior |
 | --- | --- | --- |
 | Construct a value | `Tensor(double, bool, std::string)`, `Tensor(TensorMeta, bool, std::string)`, or `Tensor(std::vector<double>, std::vector<int>, bool, std::string)` | The Boolean enables gradient tracking. The string labels the tensor. A scalar uses shape `{1}`. Dimensions must be nonnegative and fit the library’s `int` indexing range. |
-| Initialize random values | `Tensor::rand(shape, requiresGrad = false, tensorTag = "")` | Allocates a tensor and fills it with uniform random values. |
+| Initialize values | `Tensor(shape, requiresGrad = false)`, `tensor.init(mode)`, `tensor.init(mode, engine)` | Construct a zero-filled tensor and refill it in place. See [initialization](#initialization). |
+| Create a random tensor | `Tensor::rand(shape, requiresGrad = false, tensorTag = "")` | Allocates a tensor and fills it with uniform values in `[0, 1)`. |
 | Read shape or storage | `shape()`, `fetchData()`, `fetchGrad()` | Data and gradient reads return copies. Reading a gradient before accumulation returns a zero-filled snapshot. |
 | Apply elementwise operations | Binary `+`, `-`, `*`, `/`, unary `-`, [unary math](#unary-math), and [`atan2(y, x)`](#two-argument-arctangent) | Binary arithmetic accepts broadcast-compatible tensor operands. These operations can record backward. |
 | Compare values | `>`, `>=`, `<`, `<=` | Returns a tensor of numeric mask values with gradient tracking disabled. |
@@ -19,6 +20,28 @@ A `Tensor` is a shared handle. Copies refer to the same value, gradient, and bac
 | Train | `backward()`, `zeroGrad()`, `applyGradient(learningRate)`, `updateData(TensorMeta)` | Backward consumes the recorded graph and seeds each root element with one. Reset leaf gradients before the next step as needed. Update parameters after backward. Values passed to `updateData()` or `updateGrad()` must match the tensor shape. `applyGradient()` subtracts the scaled, stored gradient in place and leaves the gradient available for inspection. A tensor with no stored gradient stays unchanged. |
 
 The [gradient contract](architecture.md#gradient-contract) explains the all-ones seed, shared branches, and operand lifetimes. Use `fetchData().sum()` for a reporting-only reduction.
+
+### Initialization
+
+Construct a tensor with a shape, then call `init()` to choose its values.
+
+```cpp
+rash::Tensor weights({4, 5}, true);
+std::mt19937 rng(42);
+weights.init("normal", rng);
+```
+
+| Mode | Distribution |
+| --- | --- |
+| `"uniform"`, `"random"` | Uniform on `[0, 1)` |
+| `"normal"` | Normal with mean 0 and standard deviation 1 |
+| `"skewed"` | Positive, right-skewed log-normal with underlying normal mean 0 and standard deviation 1 |
+
+Supply a C++ random engine such as `std::mt19937`, `std::mt19937_64`, or `std::minstd_rand` to choose the algorithm. The engine advances in place. A seed reproduces values with the same standard library, engine, mode, and draw sequence. Calls without an engine use a thread-local `std::mt19937` seeded once from `std::random_device`.
+
+`init()` preserves the tensor's shape and storage, updates its aliases, and clears any stored gradient. Use it before constructing a forward graph with those values. Unknown mode names throw `std::invalid_argument`. For custom distribution parameters or other distributions, use `TensorMeta::fillRandomData(engine, distribution)`.
+
+[Try seeded initialization](tutorials/01-tensors.md#repeat-an-initialization)
 
 ### Unary math
 
@@ -88,6 +111,7 @@ See the [tensor math tutorial](tutorials/05-tensor-math.md) for a full example w
 | --- | --- |
 | Create storage | `TensorMeta(double)`, `TensorMeta(std::vector<int> shape)`, `TensorMeta(std::vector<double> data, std::vector<int> shape)` |
 | Inspect layout | `shape()`, `ndim()`, `rawData` |
+| Fill existing storage | `init(mode)`, `init(mode, engine)`, `fillRandomData(engine, distribution)` |
 | Multiply matrices | `TensorMeta::matmul(left, right)` |
 | Apply unary math | `TensorMeta::exp(x)`, `exp2(x)`, `expm1(x)`, `pow(x, n)`, `sqrt(x)`, `log(x)`, `log2(x)`, `log10(x)`, `log1p(x)`, `sin(x)`, `cos(x)`, `tan(x)`, `asin(x)`, `acos(x)`, `atan(x)`, `sinh(x)`, `cosh(x)`, `abs(x)` |
 | Compute signed angles | `TensorMeta::atan2(y, x)` |

@@ -10,6 +10,7 @@ The bias has shape `{3}`. Addition aligns it with the trailing axis and adds the
 
 ```cpp
 #include <iostream>
+#include <random>
 
 #include "rash/rash.hpp"
 
@@ -29,6 +30,15 @@ int main() {
 
     printMatrix("biased", inputs + bias);
     printMatrix("product", rash::TensorMeta::matmul(inputs, weights));
+
+    rash::Tensor first({2, 3}, true);
+    rash::Tensor second({2, 3}, true);
+    std::mt19937 firstEngine(42);
+    std::mt19937 secondEngine(42);
+    first.init("normal", firstEngine);
+    second.init("normal", secondEngine);
+    std::cout << std::boolalpha
+              << "matching initialization " << (first.fetchData().rawData == second.fetchData().rawData) << '\n';
 }
 ```
 
@@ -37,8 +47,15 @@ int main() {
 ```text
 biased [2, 3] 11 22 33 14 25 36
 product [2, 2] 22 28 49 64
+matching initialization true
 ```
 
 The first multiplication result is the dot product of `[1, 2, 3]` and the first weight column `[1, 3, 5]`, giving `1 + 6 + 15 = 22`. For axis alignment and batched shapes, see [storage and shape](../architecture.md#storage-and-shape).
+
+## Repeat an initialization
+
+`Tensor({2, 3}, true)` allocates a zero-filled, trainable tensor. `init("normal", engine)` fills those six values in place. The two engines start from the same seed, so both calls produce the same values in this program. Reusing one engine for both calls would draw successive samples from the same stream.
+
+Try `init("uniform")` for values between 0 and 1, or `init("skewed")` for a positive, right-skewed distribution. See the [initialization API](../api.md#initialization) to choose an engine or supply your own distribution.
 
 [Build this example](index.md#build-and-run-a-lesson) · [Continue to autograd](02-autograd.md)

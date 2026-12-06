@@ -187,6 +187,30 @@ static Result matmul(int iterations) {
     return result;
 }
 
+static Result initialization(int iterations, const std::vector<int>& shape) {
+    Result result;
+#ifdef RASH_BENCH_REINIT
+    Tensor tensor(shape);
+#endif
+    for (int step = 1; step <= iterations; ++step) {
+#ifdef RASH_BENCH_REINIT
+        tensor.init("uniform");
+#else
+        auto tensor = Tensor::rand(shape);
+#endif
+        observe(tensor.impl->data_);
+        result.checksum += static_cast<double>(tensor.impl->data_.rawData.size());
+        for (std::size_t checkpoint = 0; checkpoint < rssCheckpoints.size(); ++checkpoint) {
+            if (step == rssCheckpoints[checkpoint]) result.rssMiB[checkpoint] = residentMemoryMiB();
+        }
+    }
+    return result;
+}
+
+static Result smallInitialization(int iterations) { return initialization(iterations, {16, 16}); }
+
+static Result largeInitialization(int iterations) { return initialization(iterations, {256, 256}); }
+
 static Result arithmetic(int iterations) {
     Tensor x(filled({64, 64}) + 0.7, true, "x");
     Tensor y(filled({64, 64}) + 1.3, true, "y");
@@ -335,7 +359,8 @@ int main(int argc, char** argv) {
     const Workload workloads[]{{"training", 30000, nullptr}, {"broadcast", 240, broadcast},
                                {"broadcast-gradient", 240, broadcastGradient}, {"reduce", 240, reduce},
                                {"matmul", 100, matmul}, {"matmul-backward", 20000, matmulBackward},
-                               {"arithmetic", 20000, arithmetic}, {"power", 2000, power}, {"softmax", 500, softmax},
+                               {"initialize-small", 20000, smallInitialization},
+                               {"initialize-large", 300, largeInitialization}, {"arithmetic", 20000, arithmetic}, {"power", 2000, power}, {"softmax", 500, softmax},
                                {"retention", 20000, retention},
 #ifdef RASH_BENCH_EXP2
                                {"exp2", 20000, exp2Backward},

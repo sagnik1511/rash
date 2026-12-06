@@ -6,7 +6,7 @@ Work through these short programs to learn RASH. Each lesson contains a complete
 
 | Lesson | What you will do |
 | --- | --- |
-| [Tensors and shapes](01-tensors.md) | Store a matrix, broadcast a bias, and multiply matrices. |
+| [Tensors and shapes](01-tensors.md) | Store and multiply matrices, broadcast a bias, and initialize a tensor with a seeded engine. |
 | [Following gradients](02-autograd.md) | Trace two branches through a shared tensor and reset gradients before the next pass. |
 | [Activations and probabilities](03-activations.md) | Apply Softmax to a batch and backpropagate a weighted score. |
 | [Train a linear model](04-training.md) | Fit a line end to end with a forward pass, backward pass, and parameter updates. |

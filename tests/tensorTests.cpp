@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -51,6 +52,60 @@ void checkTwoGradients(const std::vector<double>& leftValues, const std::vector<
                            [&](const auto& values) { return evaluate(values, rightValues); }, "left");
     checkFiniteDifferences(rightValues, rightShape, right.fetchGrad(),
                            [&](const auto& values) { return evaluate(leftValues, values); }, "right");
+}
+
+void seededTensorInitialization() {
+    Tensor weights({2, 3}, true);
+    expect(weights.fetchData(), {2, 3}, {0, 0, 0, 0, 0, 0});
+    auto alias = weights;
+    const auto* storage = weights.impl->data_.rawData.data();
+
+    std::mt19937 engine(42);
+    std::mt19937 reference(42);
+    std::uniform_real_distribution<double> uniform;
+    weights.init("uniform", engine);
+    std::vector<double> expected(6);
+    for (double& value : expected) value = uniform(reference);
+    require(weights.fetchData().rawData == expected, "Seeded uniform output differs from the reference");
+    require(alias.fetchData().rawData == expected, "Initialization did not update a tensor alias");
+    require(weights.impl->data_.rawData.data() == storage, "Initialization replaced tensor storage");
+    require(weights.impl->requiresGrad && !weights.impl->hasGradient(), "Initialization changed gradient tracking");
+
+    weights.pow(2).backward();
+    weights.init("random", engine);
+    for (double& value : expected) value = uniform(reference);
+    require(weights.fetchData().rawData == expected && engine == reference,
+            "Random mode did not continue the supplied engine stream");
+    expect(weights.fetchGrad(), {2, 3}, {0, 0, 0, 0, 0, 0});
+    (weights + weights).backward();
+    expect(weights.fetchGrad(), {2, 3}, {2, 2, 2, 2, 2, 2});
+
+    rash_test::expectError<std::invalid_argument>([&] { weights.init("unknown", engine); },
+                                                "Initialization accepted an unknown mode");
+    require(weights.fetchData().rawData == expected && engine == reference,
+            "Rejected initialization changed values or consumed the engine");
+    expect(weights.fetchGrad(), {2, 3}, {2, 2, 2, 2, 2, 2});
+}
+
+void unseededAndEmptyInitialization() {
+    Tensor weights({4, 5});
+    weights.init("normal");
+    require(weights.shape() == std::vector<int>{4, 5}, "Initialization changed the tensor shape");
+    for (double value : weights.fetchData().rawData) {
+        require(std::isfinite(value), "Normal initialization produced a nonfinite value");
+    }
+
+    Tensor direct = Tensor::rand({3});
+    for (double value : direct.fetchData().rawData) {
+        require(value >= 0.0 && value < 1.0, "Legacy random initialization left the uniform range");
+    }
+
+    Tensor empty({2, 0});
+    std::mt19937 engine(17);
+    const auto reference = engine;
+    empty.init("skewed", engine);
+    expect(empty.fetchData(), {2, 0}, {});
+    require(engine == reference, "An empty tensor consumed random numbers");
 }
 
 void freshGraphsAndConstants() {
@@ -329,6 +384,8 @@ void softmaxGradientMatchesFiniteDifference() {
 
 int main() {
     return rash_test::runCases({
+        {"seeded tensor initialization", seededTensorInitialization},
+        {"unseeded and empty initialization", unseededAndEmptyInitialization},
         {"fresh graphs and constants", freshGraphsAndConstants},
         {"transpose with a weighted gradient", transposeWithWeightedGradient},
         {"elementwise finite differences", elementwiseGradientMatchesFiniteDifference},

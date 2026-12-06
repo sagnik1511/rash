@@ -10,6 +10,7 @@
 #include <memory>
 #include <memory_resource>
 #include <stdexcept>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -176,6 +177,10 @@ class Tensor {
         : impl(std::make_shared<TensorImpl>(std::move(data), requiresGrad, std::move(tag))) {
         registerTensor();
     }
+
+    /// Allocate a zero-filled tensor with the requested shape.
+    explicit Tensor(std::vector<int> shape, bool requiresGrad = false)
+        : Tensor(TensorMeta(std::move(shape)), requiresGrad, "") {}
 
     /**
      * @brief Constructs a scalar Tensor.
@@ -604,6 +609,20 @@ class Tensor {
         TensorMeta out(shape);
         out.fillRandomData();
         return Tensor(std::move(out), requiresGrad, std::move(tensorTag));
+    }
+
+    /// Refill this tensor and clear its stored gradient.
+    Tensor& init(std::string_view mode) {
+        impl->data_.init(mode);
+        zeroGrad();
+        return *this;
+    }
+
+    template <typename Engine>
+    Tensor& init(std::string_view mode, Engine& engine) {
+        impl->data_.init(mode, engine);
+        zeroGrad();
+        return *this;
     }
 
     /**

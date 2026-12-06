@@ -251,3 +251,37 @@ OPENBLAS_NUM_THREADS=1 build/profile/arithmetic-after arithmetic
 ```
 
 Run both binaries with `training`, `retention`, `matmul-backward`, or `softmax` for the comparison workloads. Use `training --phases` to report its phases, and repeat with `-DRASH_BENCH_ALLOCATIONS` on both builds to count allocations.
+
+## Tensor initialization pass
+
+The baseline creates a tensor with `Tensor::rand()` and seeds a random engine for each call. The updated default path seeds one engine per thread. The in-place comparison allocates one tensor and fills it repeatedly with `init("uniform")`. All three paths draw from the same uniform distribution. The checksum counts generated values, since the default paths draw from nondeterministically seeded engines. Seeded reference tests verify the sample sequences separately.
+
+The comparison uses commit `1de2a8d` as the baseline. Builds ran on macOS arm64 with Apple Clang 21, C++20, `-O3 -DNDEBUG`, and OpenBLAS 0.3.29 with one thread. Each workload warms up. Times are medians of seven alternating runs per path, with no per-step logging. A separate build counted C++ `operator new` calls.
+
+| Workload | Previous fresh allocation | Updated fresh allocation | Updated in-place fill |
+| --- | ---: | ---: | ---: |
+| 20,000 tensors of shape `{16, 16}`, median time | 50.13 ms | 28.82 ms | 26.20 ms |
+| C++ allocation calls for `{16, 16}` | 60,001 | 60,001 | 4 |
+| 300 tensors of shape `{256, 256}`, median time | 101.82 ms | 103.68 ms | 104.56 ms |
+| C++ allocation calls for `{256, 256}` | 901 | 901 | 4 |
+
+The in-place counts include creating the tensor once. The smaller workload benefited from reusing the engine and storage. In the larger workload, both updated variants took slightly longer despite the in-place allocation savings. Median resident memory for the smaller workload stayed flat near 2.13 MiB for both fresh-allocation builds and 2.08 MiB for the in-place build at steps 1,000, 10,000, and 20,000.
+
+### Reproduce the initialization comparison
+
+```sh
+mkdir -p build/profile/init-base
+git archive 1de2a8d rash | tar -x -C build/profile/init-base
+cxx=${CXX:-c++}
+"$cxx" -std=c++20 -O3 -DNDEBUG -Ibuild/profile/init-base \
+  benchmarks/profile.cpp $(pkg-config --cflags-only-I --libs openblas) -o build/profile/init-before
+"$cxx" -std=c++20 -O3 -DNDEBUG -I. \
+  benchmarks/profile.cpp $(pkg-config --cflags-only-I --libs openblas) -o build/profile/init-after
+"$cxx" -std=c++20 -O3 -DNDEBUG -DRASH_BENCH_REINIT -I. \
+  benchmarks/profile.cpp $(pkg-config --cflags-only-I --libs openblas) -o build/profile/init-inplace
+OPENBLAS_NUM_THREADS=1 build/profile/init-before initialize-small
+OPENBLAS_NUM_THREADS=1 build/profile/init-after initialize-small
+OPENBLAS_NUM_THREADS=1 build/profile/init-inplace initialize-small
+```
+
+Use `initialize-large` for the larger tensors. Repeat with `-DRASH_BENCH_ALLOCATIONS` to count allocations.

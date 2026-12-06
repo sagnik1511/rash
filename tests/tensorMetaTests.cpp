@@ -1,6 +1,7 @@
 // make tests/tensorMetaTests.cpp
 #include <cmath>
 #include <limits>
+#include <random>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -38,6 +39,34 @@ void constructionAndStorage() {
                                     "Matrix was converted to a scalar");
     expectError<std::runtime_error>([] { TensorMeta({1, 2}, {2, 2}); },
                                     "Constructor accepted an incorrect payload length");
+}
+
+void randomInitialization() {
+    TensorMeta values(std::vector<int>{3});
+    std::minstd_rand engine(19);
+    std::minstd_rand reference(19);
+    std::normal_distribution<double> normal;
+    values.init("normal", engine);
+    std::vector<double> expected(3);
+    for (double& value : expected) value = normal(reference);
+    require(values.rawData == expected && engine == reference, "Normal initialization differs from the reference");
+
+    std::mt19937_64 skewedEngine(42);
+    auto skewedReference = skewedEngine;
+    std::lognormal_distribution<double> lognormal;
+    values.init("skewed", skewedEngine);
+    for (double& value : expected) value = lognormal(skewedReference);
+    require(values.rawData == expected && skewedEngine == skewedReference,
+            "Skewed initialization differs from the log-normal reference");
+
+    std::normal_distribution<double> custom(3.0, 0.25);
+    auto customReference = custom;
+    for (int fill = 0; fill < 2; ++fill) {
+        values.fillRandomData(engine, custom);
+        for (double& value : expected) value = customReference(reference);
+        require(values.rawData == expected && engine == reference,
+                "Filling copied or reset a caller-owned distribution");
+    }
 }
 
 void elementwiseAndComparisons() {
@@ -142,6 +171,7 @@ void independentlyBroadcastMatrixBatches() {
 int main() {
     return rash_test::runCases({
         {"construction and storage", constructionAndStorage},
+        {"random initialization", randomInitialization},
         {"elementwise operations and comparisons", elementwiseAndComparisons},
         {"layout and reductions", layoutAndReductions},
         {"independently broadcast matrix batches", independentlyBroadcastMatrixBatches},
