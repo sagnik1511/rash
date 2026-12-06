@@ -52,15 +52,35 @@ matching initialization true
 
 The first multiplication result is the dot product of `[1, 2, 3]` and the first weight column `[1, 3, 5]`, giving `1 + 6 + 15 = 22`. For axis alignment and batched shapes, see [storage and shape](../architecture.md#storage-and-shape).
 
+### See the broadcast and matrix multiply
+
+The bias uses the same three values in both rows. If the addition is the root of a gradient-tracked graph, each output contributes one to its bias entry. The two rows therefore add to `{2, 2, 2}` in the bias gradient.
+
+![A 2 by 3 matrix plus a three-element bias produces two rows. Backward adds the two row contributions for each bias element.](../diagrams/tensor-broadcast.svg)
+
+Each output cell of matrix multiplication pairs one row of the left matrix with one column of the right matrix. The shared inner size is three.
+
+![The first left row 1, 2, 3 and the first right column 1, 3, 5 produce 22 in the top-left output cell.](../diagrams/tensor-matmul.svg)
+
 ## Repeat an initialization
 
 `Tensor({2, 3}, true)` allocates a zero-filled, trainable tensor. `init("normal", engine)` fills those six values in place. The two engines start from the same seed, so both calls produce the same values in this program. Reusing one engine for both calls would draw successive samples from the same stream.
 
 Try `init("uniform")` for values between 0 and 1, or `init("skewed")` for a positive, right-skewed distribution. See the [initialization API](../api.md#initialization) to choose an engine or supply your own distribution.
 
+![Uniform initialization spreads density evenly from zero to one. Normal initialization is centered at zero, and skewed initialization stays positive with a right tail.](../diagrams/tensor-initialization.svg)
+
+## Reduce and keep an axis
+
+Summing along axis 1 combines the three entries in each row. With `keepDims = true`, the result retains that axis at length one and can broadcast back across columns. `squeeze(1)` removes the singleton axis. `unsqueeze(1)` restores it.
+
+![The two rows sum to 6 and 15. Keeping the axis produces shape 2 by 1, and squeezing produces a vector of length 2.](../diagrams/tensor-reduction.svg)
+
 ## Slice and reorder axes
 
 This program selects every second column of a matrix and swaps the remaining axes. Backward sends a gradient of one to each selected input value.
+
+![A step-two slice selects columns 0 and 2. Backward scatters ones into those input columns and leaves column 1 at zero.](../diagrams/tensor-slice.svg)
 
 ```cpp
 #include <iostream>
@@ -87,5 +107,11 @@ gradient 1 0 1 1 0 1
 ```
 
 For an `N × C × H × W` batch, `images.slice({{}, {}, {top, bottom}, {left, right}})` crops height and width together. See the [full slicing API](../api.md#slicing-and-axis-order) for negative steps and open bounds.
+
+### Track axes through a permutation
+
+For an image batch, `permute({0, 2, 3, 1})` keeps the batch axis first and moves channels after height and width. Backward uses the inverse order `{0, 3, 1, 2}` to recover the input layout.
+
+![NCHW becomes NHWC. Arrows follow N, C, H, and W from their original positions to their output positions.](../diagrams/tensor-permute.svg)
 
 [Build this example](index.md#build-and-run-a-lesson) · [Continue to autograd](02-autograd.md)

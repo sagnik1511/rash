@@ -19,7 +19,7 @@
 
 `Tensor` copies share the same `TensorImpl`. For example, calling `updateData()` through one copy updates the value seen through its aliases. `TensorMeta` owns its shape and contiguous `std::vector<double>` payload. Copying it duplicates the payload. Moving it transfers the buffer. `fetchData()` and `fetchGrad()` return owning snapshots.
 
-Elementwise operations align shapes from the trailing axis. A singleton axis can expand to match its partner. For example, `{2, 1, 3} + {1, 4, 3}` produces `{2, 4, 3}`. The forward pass reuses offsets for broadcast positions. Backward sums the contributions on expanded axes back into each operand's original shape.
+Elementwise operations align shapes from the trailing axis. A singleton axis can expand to match its partner. For example, `{2, 1, 3} + {1, 4, 3}` produces `{2, 4, 3}`. The forward pass reuses offsets for broadcast positions. Backward sums the contributions on expanded axes back into each operand's original shape. [Broadcasting and its gradient](tutorials/01-tensors.md#see-the-broadcast-and-matrix-multiply)
 
 Matrix multiplication has distinct rules for the matrix axes and the leading batch axes:
 
@@ -31,7 +31,9 @@ Matrix multiplication has distinct rules for the matrix axes and the leading bat
 | `{..., M, K}` | `{K}` | `{..., M}` |
 | `{..., M, K}` | `{..., K, N}` | Broadcast batch axes followed by `{M, N}`. |
 
-Regular 2D matmul dispatches directly to row-major `cblas_dgemm`. Batched matmul computes offsets into the two input buffers and calls GEMM for each batch. In backward, the matrix products for the two input gradients pass transpose flags to BLAS. An explicit transpose or permutation still creates an owning output. At the metadata level, `transpose()` swaps two axes and `T()` reverses the axes.
+![Two left matrices and three right matrices broadcast their singleton batch axes to produce six matrix products.](diagrams/tensor-batched-matmul.svg)
+
+Regular 2D matmul dispatches directly to row-major `cblas_dgemm`. Batched matmul computes offsets into the two input buffers and calls GEMM for each batch. In backward, the matrix products for the two input gradients pass transpose flags to BLAS. An explicit transpose or permutation still creates an owning output. At the metadata level, `transpose()` swaps two axes and `T()` reverses the axes. [Slice and permutation diagrams](tutorials/01-tensors.md#slice-and-reorder-axes)
 
 ## Network forward modes
 

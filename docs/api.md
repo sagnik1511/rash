@@ -20,7 +20,7 @@ A `Tensor` is a shared handle. Copies refer to the same value, gradient, and bac
 | Slice or reorder axes | `slice(axis, start, stop, step = 1)`, `slice(ranges)`, `permute(order)` | Return a new contiguous tensor and record backward when enabled. See [slicing and axis order](#slicing-and-axis-order). |
 | Train | `backward()`, `zeroGrad()`, `applyGradient(learningRate)`, `updateData(TensorMeta)` | Backward consumes the recorded graph and seeds each root element with one. Reset leaf gradients before the next step as needed. Update parameters after backward. Values passed to `updateData()` or `updateGrad()` must match the tensor shape. `applyGradient()` subtracts the scaled, stored gradient in place and leaves the gradient available for inspection. A tensor with no stored gradient stays unchanged. |
 
-The [gradient contract](architecture.md#gradient-contract) explains the all-ones seed, shared branches, and operand lifetimes. Use `fetchData().sum()` for a reporting-only reduction.
+The [gradient contract](architecture.md#gradient-contract) explains the all-ones seed, shared branches, and operand lifetimes. Use `fetchData().sum()` for a reporting-only reduction. [Broadcast and matrix multiplication diagrams](tutorials/01-tensors.md#see-the-broadcast-and-matrix-multiply)
 
 ### Slicing and axis order
 
@@ -32,7 +32,7 @@ The [gradient contract](architecture.md#gradient-contract) explains the all-ones
 
 Both operations create owning results. For `Tensor`, slicing scatters gradients back into the selected input positions and permutation applies the inverse axis order in backward. `T()` reverses the order of all axes.
 
-[Try a slice and permutation](tutorials/01-tensors.md#slice-and-reorder-axes)
+[See slicing and permutation in forward and backward](tutorials/01-tensors.md#slice-and-reorder-axes)
 
 ### Initialization
 
@@ -58,7 +58,7 @@ Supply a C++ random engine such as `std::mt19937`, `std::mt19937_64`, or `std::m
 
 ### Unary math
 
-These methods operate on each element, preserve the input shape, and support backward on trainable tensors. Sine, cosine, and tangent take radians. Inverse trigonometric functions return radians.
+These methods operate on each element, preserve the input shape, and support backward on trainable tensors. Sine, cosine, and tangent take radians. Inverse trigonometric functions return radians. [Unary function curves and domains](tutorials/05-tensor-math.md#read-the-function-curves)
 
 | API | Forward value | Local derivative |
 | --- | --- | --- |
@@ -116,6 +116,8 @@ int main() {
 
 See the [tensor math tutorial](tutorials/05-tensor-math.md) for a full example with broadcasting and weighted gradients.
 
+[Signed angles in four quadrants](tutorials/05-tensor-math.md)
+
 ## TensorMeta
 
 `TensorMeta` owns a shape and contiguous row-major doubles. It is also the return type for data and gradient snapshots.
@@ -131,11 +133,11 @@ See the [tensor math tutorial](tutorials/05-tensor-math.md) for a full example w
 | Transform layout | `slice(axis, start, stop, step = 1)`, `slice(ranges)`, `permute(order)`, `transpose(dim1 = -1, dim2 = -2)`, `T()`, `squeeze(dim = 0)`, `unsqueeze(dim = 0)` |
 | Reduce for reporting | `sum(dims, keepDims)`, `mean(dims, keepDims)`, `min(dims, keepDims)`, `max(dims, keepDims)` |
 
-`TensorMeta` arithmetic takes place outside the differentiation graph. Layout transformations return owning values. Reductions default to all axes and drop reduced dimensions unless `keepDims` is true. Negative axes count from the end. An all-axis reduction without `keepDims` uses scalar shape `{1}`.
+`TensorMeta` arithmetic takes place outside the differentiation graph. Layout transformations return owning values. Reductions default to all axes and drop reduced dimensions unless `keepDims` is true. Negative axes count from the end. An all-axis reduction without `keepDims` uses scalar shape `{1}`. [Visual guide to reductions and singleton axes](tutorials/01-tensors.md#reduce-and-keep-an-axis)
 
 ## Activations
 
-Activation objects are callable with a `Tensor`. Each returns a tensor of the same shape and participates in backward when its input requires gradients.
+Activation objects are callable with a `Tensor`. Each returns a tensor of the same shape and participates in backward when its input requires gradients. [Activation curves and row-wise Softmax](tutorials/03-activations.md)
 
 | Activation | Behavior |
 | --- | --- |

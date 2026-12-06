@@ -4,9 +4,15 @@
 
 Pointwise activations such as ReLU and Tanh transform each element independently. Softmax works along an axis and couples the elements of each slice. On a `{batch, classes}` tensor, `Softmax{-1}` normalizes each row across the classes.
 
+![ReLU is zero on negative inputs, LeakyReLU has a small negative slope there, Sigmoid approaches zero and one, and Tanh approaches minus one and one.](../diagrams/tensor-activations.svg)
+
+ReLU and LeakyReLU both follow the identity line for positive inputs.
+
 ## Normalize two rows and backpropagate a score
 
 The logits include large offsets. Softmax subtracts each row's maximum before exponentiation, so the offsets leave the probabilities unchanged.
+
+![After subtracting the maximum, each row has one zero and two values of minus log 2. Exponentiation gives one 1 and two 0.5 values. Dividing each row by 2 yields its three probabilities.](../diagrams/tensor-softmax.svg)
 
 ```cpp
 #include <cmath>

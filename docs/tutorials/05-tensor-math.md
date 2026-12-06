@@ -10,6 +10,8 @@ Differentiate fractional powers, exponentials, and logarithms, then compute the 
 | `x` | `{1, 2}` | `4, -4` |
 | Angles and weights | `{2, 2}` | Each angle corresponds to one pair of coordinates. |
 
+![The coordinate pairs at x equals plus or minus 4 and y equals plus or minus 3 give signed angles in all four quadrants.](../diagrams/tensor-atan2.svg)
+
 ## Run the forward and backward passes
 
 ```cpp
@@ -89,5 +91,15 @@ At input `4`, the fractional power and logarithm each contribute `0.25` to the d
 The base-2 round trip computes 2³ and then takes its base-2 logarithm. Since the functions are inverses, the input gradient is 1. `log10(100)` gives 2 and its gradient is `1 / (100 × ln(10))`. Use `expm1()` for small increments such as `1e-20`, where calculating `exp(x) - 1` directly rounds to zero in double precision.
 
 For the angles, `backward()` seeds each weighted output with one, so the gradient is for the weighted sum of angles. The first y coordinate appears in two pairs. Its gradient is `1 × (4/25) + 2 × (-4/25) = -0.16`. Backward sums over the expanded columns for `y` and over the expanded rows for `x`, so each gradient has the same shape as its input.
+
+## Read the function curves
+
+A power and a square root have different real domains. The logarithm bases share a zero at 1, and `log1p` shifts the logarithm’s boundary to −1. The slopes of these curves give the local derivatives that backward uses for each element.
+
+![Power, square root, exponential, and logarithm curves. The logarithm bases cross zero at one and log1p crosses zero at the origin.](../diagrams/tensor-power-exp-log.svg)
+
+Sine and cosine are periodic. Tangent has branches between its poles. The real inverse sine and inverse cosine curves stop at −1 and 1, while inverse tangent continues on both sides.
+
+![Curves for sine, cosine, tangent, the three inverse trigonometric functions, and hyperbolic sine and cosine.](../diagrams/tensor-trig.svg)
 
 [Build this example](index.md#build-and-run-a-lesson) · [Unary math](../api.md#unary-math) · [Two-argument arctangent](../api.md#two-argument-arctangent)

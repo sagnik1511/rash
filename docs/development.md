@@ -115,8 +115,14 @@ build/docs-venv/bin/zensical build --clean --strict
 
 The generated site is in `build/site/`. To preview it, run `build/docs-venv/bin/zensical serve --dev-addr 127.0.0.1:8004` and open the URL printed in the terminal. Edit Markdown in `docs/` and site navigation in `zensical.toml`. On pushes to `main`, the documentation workflow publishes to the existing `gh-pages` branch.
 
-Diagrams are stored as SVG for both the repository and the generated site. After editing a Graphviz source in `docs/diagrams/`, regenerate its matching SVG:
+The repository and site use SVG diagrams. Keep any Graphviz source locally. Git ignores `.dot` files under `docs/diagrams/`. When a local source is available, regenerate its matching SVG as shown below.
 
 ```sh
 dot -Tsvg docs/diagrams/backward.dot -o docs/diagrams/backward.svg
+```
+
+The tensor function plots share one Gnuplot source. Regenerate them from the repository root.
+
+```sh
+gnuplot docs/diagrams/tensor-functions.gnuplot
 ```

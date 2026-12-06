@@ -47,3 +47,6 @@ Makefile
 /data.dat
 /plot.gnu
 /plot.png
+
+# Local Graphviz sources for published SVG diagrams
+/docs/diagrams/**/*.dot
