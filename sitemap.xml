@@ -40,6 +40,9 @@
         <loc>https://sagnik1511.github.io/rash/releases/0.0.0.13/</loc>
       </url>
       <url>
+        <loc>https://sagnik1511.github.io/rash/releases/0.0.0.14/</loc>
+      </url>
+      <url>
         <loc>https://sagnik1511.github.io/rash/releases/0.0.0.2/</loc>
       </url>
       <url>
@@ -77,5 +80,8 @@
       </url>
       <url>
         <loc>https://sagnik1511.github.io/rash/tutorials/04-training/</loc>
+      </url>
+      <url>
+        <loc>https://sagnik1511.github.io/rash/tutorials/05-tensor-math/</loc>
       </url>
 </urlset>

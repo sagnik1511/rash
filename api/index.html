@@ -468,6 +468,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/05-tensor-math/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Differentiate tensor math
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -575,6 +602,34 @@
       </span>
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Tensor">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#unary-math" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Unary math
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#two-argument-arctangent" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Two-argument arctangent
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1122,6 +1177,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../releases/0.0.0.14/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0.0.0.14
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -1178,6 +1260,34 @@
       </span>
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Tensor">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#unary-math" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Unary math
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#two-argument-arctangent" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Two-argument arctangent
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1270,7 +1380,7 @@
 </tr>
 <tr>
 <td>Apply elementwise operations</td>
-<td>Binary <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, unary <code>-</code>, <code>exp()</code>, and <code>pow(int)</code></td>
+<td>Binary <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, unary <code>-</code>, <a href="#unary-math">unary math</a>, and <a href="#two-argument-arctangent"><code>atan2(y, x)</code></a></td>
 <td>Binary arithmetic accepts broadcast-compatible tensor operands. These operations can record backward.</td>
 </tr>
 <tr>
@@ -1291,6 +1401,132 @@
 </tbody>
 </table>
 <p>The <a href="../architecture/#gradient-contract">gradient contract</a> explains the all-ones seed, shared branches, and operand lifetimes. Use <code>fetchData().sum()</code> for a reporting-only reduction.</p>
+<h3 id="unary-math">Unary math<a class="headerlink" href="#unary-math" title="Permanent link">&para;</a></h3>
+<p>These methods operate on each element, preserve the input shape, and support backward on trainable tensors. Sine, cosine, and tangent take radians. Inverse trigonometric functions return radians.</p>
+<table>
+<thead>
+<tr>
+<th>API</th>
+<th>Forward value</th>
+<th>Local derivative</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>x.exp()</code></td>
+<td>e raised to x</td>
+<td>e raised to x</td>
+</tr>
+<tr>
+<td><code>x.exp2()</code></td>
+<td>2 raised to x</td>
+<td>ln(2) × exp2(x)</td>
+</tr>
+<tr>
+<td><code>x.expm1()</code></td>
+<td>e raised to x minus 1, computed accurately near zero</td>
+<td>exp(x)</td>
+</tr>
+<tr>
+<td><code>x.pow(n)</code></td>
+<td>x raised to the scalar exponent <code>n</code></td>
+<td>n × x raised to n − 1. A zero exponent gives zero gradient.</td>
+</tr>
+<tr>
+<td><code>x.sqrt()</code></td>
+<td>Square root</td>
+<td>1 / (2 × sqrt(x))</td>
+</tr>
+<tr>
+<td><code>x.log()</code></td>
+<td>Natural logarithm</td>
+<td>1 / x</td>
+</tr>
+<tr>
+<td><code>x.log2()</code></td>
+<td>Base-2 logarithm</td>
+<td>1 / (x × ln(2))</td>
+</tr>
+<tr>
+<td><code>x.log10()</code></td>
+<td>Base-10 logarithm</td>
+<td>1 / (x × ln(10))</td>
+</tr>
+<tr>
+<td><code>x.log1p()</code></td>
+<td>Natural logarithm of 1 + x, computed accurately near zero</td>
+<td>1 / (1 + x)</td>
+</tr>
+<tr>
+<td><code>x.sin()</code></td>
+<td>Sine</td>
+<td>cos(x)</td>
+</tr>
+<tr>
+<td><code>x.cos()</code></td>
+<td>Cosine</td>
+<td>−sin(x)</td>
+</tr>
+<tr>
+<td><code>x.tan()</code></td>
+<td>Tangent</td>
+<td>1 + tan(x)²</td>
+</tr>
+<tr>
+<td><code>x.asin()</code></td>
+<td>Arcsine</td>
+<td>1 / sqrt(1 − x²)</td>
+</tr>
+<tr>
+<td><code>x.acos()</code></td>
+<td>Arccosine</td>
+<td>−1 / sqrt(1 − x²)</td>
+</tr>
+<tr>
+<td><code>x.atan()</code></td>
+<td>Arctangent</td>
+<td>1 / (1 + x²)</td>
+</tr>
+<tr>
+<td><code>x.sinh()</code></td>
+<td>Hyperbolic sine</td>
+<td>cosh(x)</td>
+</tr>
+<tr>
+<td><code>x.cosh()</code></td>
+<td>Hyperbolic cosine</td>
+<td>sinh(x)</td>
+</tr>
+</tbody>
+</table>
+<p><code>pow()</code> accepts a <code>double</code> exponent, so <code>x.pow(0.5)</code> computes a square root on nonnegative inputs. Integer arguments such as <code>x.pow(2)</code> still work. Forward operations follow the real-valued C++ math functions. Negative bases with fractional powers and negative inputs to <code>sqrt()</code> yield NaN. <code>log()</code>, <code>log2()</code>, and <code>log10()</code> yield NaN below zero. <code>log1p()</code> yields NaN below −1. Their gradients also yield NaN outside those domains. At their boundary, the logarithms return negative infinity. Derivatives at singular points can yield infinities or NaNs. <code>asin()</code> and <code>acos()</code> accept inputs in <code>[-1, 1]</code>. Inputs outside that range yield NaN in forward and backward. At either endpoint their local derivatives are positive and negative infinity, respectively.</p>
+<div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;iostream&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/rash.hpp"</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="n">x</span><span class="p">(</span><span class="mf">4.0</span><span class="p">,</span><span class="w"> </span><span class="nb">true</span><span class="p">,</span><span class="w"> </span><span class="s">"x"</span><span class="p">);</span>
+<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="n">pow</span><span class="p">(</span><span class="mf">0.5</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="n">log</span><span class="p">();</span>
+<span class="w">    </span><span class="n">value</span><span class="p">.</span><span class="n">backward</span><span class="p">();</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="p">(</span><span class="n">value</span><span class="p">.</span><span class="n">fetchData</span><span class="p">())</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">'\n'</span><span class="p">;</span><span class="w">  </span><span class="c1">// 3.38629</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="p">(</span><span class="n">x</span><span class="p">.</span><span class="n">fetchGrad</span><span class="p">())</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">'\n'</span><span class="p">;</span><span class="w">      </span><span class="c1">// 0.5</span>
+<span class="p">}</span>
+</code></pre></div>
+<h3 id="two-argument-arctangent">Two-argument arctangent<a class="headerlink" href="#two-argument-arctangent" title="Permanent link">&para;</a></h3>
+<p><code>Tensor::atan2(y, x)</code> returns the signed angle of each coordinate pair in radians. The operands broadcast to a common shape, and backward sums contributions over the expanded axes. For finite coordinates away from the origin, backward uses the local formulas <code>x / (x² + y²)</code> for <code>y</code> and <code>-y / (x² + y²)</code> for <code>x</code>. On the negative x-axis, these formulas follow the local branch even though the forward angle wraps across ±π. Forward follows <code>std::atan2</code> at the origin and for nonfinite coordinates. The gradients for those coordinate pairs are NaN.</p>
+<div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;iostream&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/rash.hpp"</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="n">y</span><span class="p">(</span><span class="mf">3.0</span><span class="p">,</span><span class="w"> </span><span class="nb">true</span><span class="p">,</span><span class="w"> </span><span class="s">"y"</span><span class="p">);</span>
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="n">x</span><span class="p">(</span><span class="mf">4.0</span><span class="p">,</span><span class="w"> </span><span class="nb">true</span><span class="p">,</span><span class="w"> </span><span class="s">"x"</span><span class="p">);</span>
+<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">angle</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="o">::</span><span class="n">atan2</span><span class="p">(</span><span class="n">y</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">);</span>
+<span class="w">    </span><span class="n">angle</span><span class="p">.</span><span class="n">backward</span><span class="p">();</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="p">(</span><span class="n">angle</span><span class="p">.</span><span class="n">fetchData</span><span class="p">())</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">'\n'</span><span class="p">;</span><span class="w">  </span><span class="c1">// 0.643501</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="p">(</span><span class="n">y</span><span class="p">.</span><span class="n">fetchGrad</span><span class="p">())</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">'\n'</span><span class="p">;</span><span class="w">      </span><span class="c1">// 0.16</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="p">(</span><span class="n">x</span><span class="p">.</span><span class="n">fetchGrad</span><span class="p">())</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">'\n'</span><span class="p">;</span><span class="w">      </span><span class="c1">// -0.12</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>See the <a href="../tutorials/05-tensor-math/">tensor math tutorial</a> for a full example with broadcasting and weighted gradients.</p>
 <h2 id="tensormeta">TensorMeta<a class="headerlink" href="#tensormeta" title="Permanent link">&para;</a></h2>
 <p><code>TensorMeta</code> owns a shape and contiguous row-major doubles. It is also the return type for data and gradient snapshots.</p>
 <table>
@@ -1312,6 +1548,14 @@
 <tr>
 <td>Multiply matrices</td>
 <td><code>TensorMeta::matmul(left, right)</code></td>
+</tr>
+<tr>
+<td>Apply unary math</td>
+<td><code>TensorMeta::exp(x)</code>, <code>exp2(x)</code>, <code>expm1(x)</code>, <code>pow(x, n)</code>, <code>sqrt(x)</code>, <code>log(x)</code>, <code>log2(x)</code>, <code>log10(x)</code>, <code>log1p(x)</code>, <code>sin(x)</code>, <code>cos(x)</code>, <code>tan(x)</code>, <code>asin(x)</code>, <code>acos(x)</code>, <code>atan(x)</code>, <code>sinh(x)</code>, <code>cosh(x)</code>, <code>abs(x)</code></td>
+</tr>
+<tr>
+<td>Compute signed angles</td>
+<td><code>TensorMeta::atan2(y, x)</code></td>
 </tr>
 <tr>
 <td>Transform layout</td>

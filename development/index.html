@@ -468,6 +468,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/05-tensor-math/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Differentiate tensor math
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -1150,6 +1177,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../releases/0.0.0.14/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0.0.0.14
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -1350,7 +1404,7 @@ ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/cpp17<span 
 <h3 id="run-just-the-tensor-tests">Run just the tensor tests<a class="headerlink" href="#run-just-the-tensor-tests" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code>ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/cpp17<span class="w"> </span>-L<span class="w"> </span><span class="s1">'^tensor$'</span><span class="w"> </span>--output-on-failure
 </code></pre></div>
-<p><code>tensorMetaTests</code> tests storage and numerical operations directly. <code>tensorTests</code> checks the public tensor API and compares analytical gradients with central finite differences for composed arithmetic, batched matmul, and Softmax. The numerical checks use fixed inputs and nonuniform output weights to exercise backward beyond the all-ones seed. <code>tensorRegression</code> preserves earlier named regressions, including graph lifetime, activation behavior, and in-place parameter updates.</p>
+<p><code>tensorMetaTests</code> tests storage and numerical operations directly. <code>tensorTests</code> checks the public tensor API and compares analytical gradients with central finite differences for composed arithmetic, fractional powers, unary math, broadcasted <code>atan2()</code>, batched matmul, and Softmax. The numerical checks use fixed inputs and nonuniform output weights to exercise backward beyond the all-ones seed. <code>tensorRegression</code> preserves earlier named regressions, including graph lifetime, activation behavior, and in-place parameter updates.</p>
 <p>For a single-file build, use <a href="../quickstart/#compile-one-source-file">the Makefile</a>:</p>
 <div class="highlight"><pre><span></span><code>make<span class="w"> </span>tests/tensorMetaTests.cpp<span class="w"> </span>tests/tensorTests.cpp
 <span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>./build/bin/tensorMetaTests
@@ -1372,6 +1426,7 @@ ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/sanitized<s
 <li>Add or update the <a href="../releases/">release record</a> with changes, compatibility, verified checks, and any remaining rollout gates. Use a four-part version and record the actual implementation commit and date when available.</li>
 </ol>
 <h2 id="build-the-documentation">Build the documentation<a class="headerlink" href="#build-the-documentation" title="Permanent link">&para;</a></h2>
+<p>When a change adds or alters public tensor operations or training behavior, update any affected <a href="../tutorials/">tutorials</a> and verify their expected output in both language modes.</p>
 <p>Use Python 3.12 to match the GitHub Pages workflow. From the repository root:</p>
 <div class="highlight"><pre><span></span><code>python3<span class="w"> </span>-m<span class="w"> </span>venv<span class="w"> </span>build/docs-venv
 build/docs-venv/bin/python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </span>requirements-docs.txt
