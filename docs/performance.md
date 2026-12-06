@@ -93,3 +93,32 @@ OPENBLAS_NUM_THREADS=1 build/profile/after training
 ```
 
 Use `broadcast`, `broadcast-gradient`, `reduce`, `matmul`, `softmax`, or `retention` to run the other workloads. Build separate binaries with `-DRASH_BENCH_ALLOCATIONS` for allocation counts. Use `training --phases` to collect phase timings. The retention workload reports RSS checkpoints on macOS. For local compiler setup, see [macOS](quickstart.md#macos).
+
+## Optimizer API pass
+
+This pass compared four direct `Tensor::applyGradient()` calls, as used in `b3fdb17`, with one grouped plain `SGD::step()` in the optimizer working tree. Both paths used the current headers, the same gradient clearing and update rules, and the deterministic two-layer ANN workload with 100 samples and 30,000 measured steps. The macOS arm64 build used Apple Clang 21, C++20, `-O3 -DNDEBUG`, and OpenBLAS 0.3.29 with one thread. Timing is the median of seven runs per mode with alternating order. Allocation counts come from separate instrumented builds and include setup for the measured run.
+
+| Metric | Direct updates | Grouped SGD |
+| --- | ---: | ---: |
+| Median training time | 415.65 ms | 416.43 ms |
+| Observed timing range | 407.91–421.52 ms | 415.76–449.46 ms |
+| C++ allocation calls | 1,650,036 | 1,650,043 |
+| Median RSS at 1,000, 10,000, and 20,000 steps | 2.52 MiB at each sample | 2.52 MiB at each sample |
+| Final loss checksum | 17.37187758945599 | 17.37187758945599 |
+
+The median time difference was within run-to-run variation. The grouped API simplifies the training loop by clearing gradients and updating all parameters through two calls. Plain SGD still uses the existing in-place update for each parameter, with registration performed once. The seven extra allocations are a fixed setup cost in this workload. RSS stayed flat over the sampled steps. These measurements cover plain SGD. Momentum and Adam retain their own fixed-size state buffers. The C++17 optimizer and ANN tests passed after the profile.
+
+### Reproduce the optimizer comparison
+
+```sh
+mkdir -p build/profile
+cxx=${CXX:-c++}
+"$cxx" -std=c++20 -O3 -DNDEBUG -I. benchmarks/profile.cpp \
+  $(pkg-config --cflags-only-I --libs openblas) -o build/profile/direct
+"$cxx" -std=c++20 -O3 -DNDEBUG -DRASH_BENCH_GROUPED_SGD -I. benchmarks/profile.cpp \
+  $(pkg-config --cflags-only-I --libs openblas) -o build/profile/grouped
+OPENBLAS_NUM_THREADS=1 build/profile/direct training
+OPENBLAS_NUM_THREADS=1 build/profile/grouped training
+```
+
+Repeat with `-DRASH_BENCH_ALLOCATIONS` on both builds to count allocations. The training workload reports RSS checkpoints on macOS.

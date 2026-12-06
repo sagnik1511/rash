@@ -20,7 +20,8 @@ Historical versions were assigned from Git history. Their status refers to the s
 | [0.0.0.9](0.0.0.9.md) | Committed | 2025-04-17 | [`6e431ab`](https://github.com/sagnik1511/rash/commit/6e431ab185c75c28daaf336183e8676e5a6cb922) | Publish the repository root |
 | [0.0.0.10](0.0.0.10.md) | Committed | 2025-04-17 | [`5297697`](https://github.com/sagnik1511/rash/commit/52976971789cfeef8689a348cf17000366c08ce0) | Restore the documentation publish directory |
 | [0.0.0.11](0.0.0.11.md) | Committed | 2026-12-06 | [`6c8ec5e`](https://github.com/sagnik1511/rash/commit/6c8ec5ea6b073397603f1c74c465e8df48470436) | C++17 baseline, C++20 support, autograd and activation updates, and Zensical docs |
-| [0.0.0.12](0.0.0.12.md) | Pending | 2026-12-06 | Working tree based on [`6c8ec5e`](https://github.com/sagnik1511/rash/commit/6c8ec5ea6b073397603f1c74c465e8df48470436) | Tensor hot paths, backward scheduling, and in-place gradient updates |
+| [0.0.0.12](0.0.0.12.md) | Committed | 2026-12-06 | [`b3fdb17`](https://github.com/sagnik1511/rash/commit/b3fdb17901df70f27470b429a55374d342608f7d) | Tensor hot paths, backward scheduling, and in-place gradient updates |
+| [0.0.0.13](0.0.0.13.md) | Pending | — | Working tree | SGD, momentum, and Adam |
 
 ## Maintain the history
 

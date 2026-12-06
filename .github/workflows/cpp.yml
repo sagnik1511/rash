@@ -74,10 +74,14 @@ jobs:
       - name: Build and test C++20 and C++17
         shell: msys2 {0}
         run: |
-          make tests/tensorRegression.cpp CXX=g++
-          OPENBLAS_NUM_THREADS=1 ./build/bin/tensorRegression.exe
-          make tests/tensorRegression.cpp CXX=g++ CXX_STANDARD=17 OUTPUT=build/bin/tensorRegression17.exe
-          OPENBLAS_NUM_THREADS=1 ./build/bin/tensorRegression17.exe
+          set -e
+          export OPENBLAS_NUM_THREADS=1
+          for suite in tensorMetaTests tensorTests tensorRegression optimizerTests; do
+            make "tests/${suite}.cpp" CXX=g++ CXX_STANDARD=20
+            "./build/bin/${suite}.exe"
+            make "tests/${suite}.cpp" CXX=g++ CXX_STANDARD=17 OUTPUT="build/bin/${suite}17.exe"
+            "./build/bin/${suite}17.exe"
+          done
 
   docker:
     name: Ubuntu Docker · C++${{ matrix.standard }}

@@ -52,3 +52,20 @@ auto probabilities = rash::Softmax{}(logits);
 ```
 
 Sigmoid and Softmax avoid exponentiating large positive inputs. Softmax subtracts the largest logit of each slice and computes the coupled backward gradient without allocating a Jacobian matrix.
+
+## Optimizers
+
+Construct an optimizer once with a list of trainable tensor handles. Each handle shares the parameter storage with your model. Listing two handles to the same tensor registers it once.
+
+| Optimizer | Update | Persistent state per parameter element |
+| --- | --- | --- |
+| `rash::SGD({parameters}, learningRate = 0.01, momentum = 0.0)` | Subtracts the gradient times the learning rate. With momentum, it first computes the new velocity as `momentum * velocity + gradient` and uses velocity for the update. | None with zero momentum, one double otherwise |
+| `rash::Adam({parameters}, learningRate = 0.001, beta1 = 0.9, beta2 = 0.999, epsilon = 1e-8)` | Tracks moving averages of the gradient and its square. It corrects their initial bias, then divides the corrected first moment by the square root of the corrected second moment plus epsilon. | Two doubles, plus two beta powers per tensor |
+
+The learning rate and Adam epsilon must be finite and positive. Momentum and the Adam beta values must be in `[0, 1)`. Passing a tensor with gradient tracking disabled or an invalid option throws `std::invalid_argument`.
+
+- `optimizer.zeroGrad()` clears the registered tensors' stored gradients and preserves optimizer history.
+- `optimizer.step()` applies the stored gradients to the registered tensors in place, outside the autograd graph. The gradients remain available for inspection and can accumulate across multiple backward passes before a step.
+- A parameter with no stored gradient is skipped. After a gradient has been stored, a zero gradient still counts as an update, so existing momentum or Adam history can continue to move that parameter.
+
+Use `zeroGrad()`, run the forward pass and `backward()`, then call `step()`. See the [training tutorial](tutorials/04-training.md) for a complete example.

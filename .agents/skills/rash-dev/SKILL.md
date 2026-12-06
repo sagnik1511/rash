@@ -12,4 +12,4 @@ Read [project context](../../../CONTEXT.md) first. Use [project memory](../../..
 - When removing copies, distinguish `Tensor` aliases from owning `TensorMeta` snapshots. Check whether a derivative depends on values that must survive until backward.
 - For example-loop changes, inspect retained values and output as well as graph lifetimes. Run plotting demos in separate directories using the [development guide](../../../docs/development.md).
 
-Use focused numerical or lifetime checks with expected outcomes. Add a regression when existing checks miss the failure. For performance work, record the comparison conditions and metric with the result. Use [rash-doc-sync](../rash-doc-sync/SKILL.md) when the change affects documented behavior, examples, or diagrams.
+Use focused numerical or lifetime checks with expected outcomes. Add a regression when existing checks miss the failure. Before handing off a development change, run one [rash-opz](../rash-opz/SKILL.md) pass on the affected paths and record the evidence. Use [rash-doc-sync](../rash-doc-sync/SKILL.md) when the change affects documented behavior, examples, or diagrams.

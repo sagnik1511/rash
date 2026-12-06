@@ -5,7 +5,7 @@ description: Optimize RASH runtime and memory by profiling hot paths, removing d
 
 # Optimize RASH
 
-Read [project context](../../../CONTEXT.md), [performance and memory](../../../docs/performance.md), and the relevant [development checks](../../../docs/development.md). Identify the affected entry point and the code revision or working-tree state used as the baseline.
+Read [project context](../../../CONTEXT.md), [performance and memory](../../../docs/performance.md), and the relevant [development checks](../../../docs/development.md). Identify the affected entry point and the code revision or working-tree state used as the baseline. Run one pass after each completed development change. For changes confined to build or development tooling, profile the affected command or workflow when it has a measurable workload.
 
 ## Find and fix the cost
 
@@ -16,7 +16,7 @@ Profile a representative workload before editing. Separate setup, reading and pa
 - **Hot functions and data flow.** Trace cost across callers and callees. Prefer eliminating a pass, copy, conversion, or intermediate over tuning arithmetic in a cold helper. Preserve tensor aliasing and snapshot semantics, broadcast shapes, numerical behavior, and operand lifetimes through backward.
 - **Memory growth.** Measure temporary allocation separately from retained memory. For long loops, sample resident memory at several iteration counts and check which handles, graph edges, or histories stay live. Give any new cache or retained history an owner, a size bound, and a clear invalidation or release point.
 
-When an approach trades time for memory, changes precision, or changes training or logging behavior, record the tradeoff and keep it within the requested scope. Run applicable correctness and regression checks, including shapes, values, gradients, and lifetimes for changes that reach autograd.
+Prefer the implementation that is easier to read, test, and extend when measurements are within run-to-run variation. Keep added performance complexity only when the affected workload shows a repeatable benefit that justifies it. When an approach trades time for memory, changes precision, or changes training or logging behavior, record the tradeoff and keep it within the requested scope. Run applicable correctness and regression checks, including shapes, values, gradients, and lifetimes for changes that reach autograd.
 
 ## Profile again and update the docs
 

@@ -58,7 +58,7 @@ int main(int argc, char** argv) {
         }
     }
     constexpr int logInterval = 1000;
-    double lr = 1e-4;
+    constexpr double lr = 1e-4;
 
     // Load Dataset
     auto [Xdat, ydat] = prepareDataset(numSamples);
@@ -76,11 +76,11 @@ int main(int argc, char** argv) {
     Tensor w2 = Tensor::rand({hiddenDimSize, 1}, true, "W2");
     Tensor b2 = Tensor::rand({1}, true, "b2");
 
+    SGD optimizer({w1, b1, w2, b2}, lr);
+
     // Training Loop
     for (int step = 0; step < numIterations; ++step) {
-        // Zero Grad
-        w1.zeroGrad(), b1.zeroGrad();
-        w2.zeroGrad(), b2.zeroGrad();
+        optimizer.zeroGrad();
 
         // Make Predictions from the ANN
         Tensor hidden = relu(Tensor::matmul(X, w1) + b1);
@@ -103,12 +103,7 @@ int main(int argc, char** argv) {
         // Run BackPropagation
         diff.backward();
 
-        // Update Grads
-        w1.applyGradient(lr);
-        b1.applyGradient(lr);
-
-        w2.applyGradient(lr);
-        b2.applyGradient(lr);
+        optimizer.step();
     }
     return 0;
 }

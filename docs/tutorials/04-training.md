@@ -27,13 +27,12 @@ int main() {
     rash::Tensor targets({3, 5, 7, 9}, {4, 1}, false, "targets");
     rash::Tensor weight({0}, {1, 1}, true, "weight");
     rash::Tensor bias(0.0, true, "bias");
-    constexpr double learningRate = 0.01;
+    rash::SGD optimizer({weight, bias}, 0.01);
     constexpr int steps = 1500;
 
     std::cout << std::fixed << std::setprecision(4);
     for (int step = 0; step < steps; ++step) {
-        weight.zeroGrad();
-        bias.zeroGrad();
+        optimizer.zeroGrad();
 
         auto prediction = rash::Tensor::matmul(inputs, weight) + bias;
         auto errors = (prediction - targets).pow(2);
@@ -43,8 +42,7 @@ int main() {
         }
         errors.backward();
 
-        weight.applyGradient(learningRate);
-        bias.applyGradient(learningRate);
+        optimizer.step();
     }
 
     const rash::TensorMeta newInput({5}, {1, 1});
@@ -65,6 +63,12 @@ bias 1.0000
 prediction at x=5 11.0000
 ```
 
-The logged loss reduces a data snapshot for display. Backward stays on `errors`, whose elements each receive an initial gradient of 1, giving the gradient of the sum. Use `applyGradient()` after backward to update the parameters in place, and clear their gradients before the next step. The prediction at `x = 5` runs directly on `TensorMeta` snapshots, so it creates no training graph.
+The logged loss reduces a data snapshot for display. Backward starts each element of `errors` with a gradient of 1, giving the gradient of the sum. The optimizer is constructed outside the loop. Each call to `step()` uses the gradients from backward to update the weight and bias in place. The prediction at `x = 5` runs directly on `TensorMeta` snapshots, so it creates no training graph.
+
+## Try momentum or Adam
+
+Replace the SGD declaration with `rash::SGD optimizer({weight, bias}, 0.003, 0.9);` to try momentum. Momentum carries part of the previous update direction into the next step. Try `rash::Adam optimizer({weight, bias}, 0.05);` to give each parameter element its own gradient magnitude estimate. The rest of the training loop is the same. Learning rates here are for this example's sum of squared errors.
+
+See the [optimizer reference](../api.md#optimizers) for defaults, gradient handling, and memory use.
 
 [Build this example](index.md#build-and-run-a-lesson) · [Run the two-layer ANN](../quickstart.md#run-the-ann-example)

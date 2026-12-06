@@ -1,0 +1,115 @@
+// make tests/tensorMetaTests.cpp
+#include <cmath>
+#include <limits>
+#include <stdexcept>
+#include <utility>
+#include <vector>
+
+#include "../rash/tensorMeta.hpp"
+#include "testSupport.hpp"
+
+using rash::TensorMeta;
+using rash_test::expect;
+using rash_test::expectError;
+using rash_test::expectNear;
+using rash_test::require;
+
+namespace {
+
+void constructionAndStorage() {
+    TensorMeta values(std::vector<int>{2, 3});
+    expect(values, {2, 3}, {0, 0, 0, 0, 0, 0});
+    require(values.ndim() == 2, "Incorrect rank");
+    values.updateAll(4);
+    expect(values, {2, 3}, {4, 4, 4, 4, 4, 4});
+
+    auto copy = values;
+    copy.rawData[0] = 9;
+    expect(values, {2, 3}, {4, 4, 4, 4, 4, 4});
+    expect(copy, {2, 3}, {9, 4, 4, 4, 4, 4});
+
+    const auto* storage = copy.rawData.data();
+    TensorMeta moved = std::move(copy);
+    require(moved.rawData.data() == storage, "Move failed to transfer storage");
+    expect(moved, {2, 3}, {9, 4, 4, 4, 4, 4});
+
+    expectNear(static_cast<double>(TensorMeta(3).squeeze()), 3, "Rank-zero scalar");
+    expectError<std::runtime_error>([&] { static_cast<void>(static_cast<double>(values)); },
+                                    "Matrix was converted to a scalar");
+    expectError<std::runtime_error>([] { TensorMeta({1, 2}, {2, 2}); },
+                                    "Constructor accepted an incorrect payload length");
+}
+
+void elementwiseAndComparisons() {
+    const TensorMeta input({-4, -1, 0, 2}, {2, 2});
+    const TensorMeta row({2, 4}, {2});
+    expect(input + row, {2, 2}, {-2, 3, 2, 6});
+    expect(input - row, {2, 2}, {-6, -5, -2, -2});
+    expect(input * row, {2, 2}, {-8, -4, 0, 8});
+    expect(input / row, {2, 2}, {-2, -0.25, 0, 0.5});
+    expect(-input, {2, 2}, {4, 1, 0, -2});
+    expect(input / 2.0, {2, 2}, {-2, -0.5, 0, 1});
+    expect(TensorMeta::abs(input), {2, 2}, {4, 1, 0, 2});
+    expect(TensorMeta::pow(input, 3), {2, 2}, {-64, -1, 0, 8});
+    expect(TensorMeta::exp(TensorMeta({0, std::log(2.0)}, {2})), {2}, {1, 2});
+
+    const TensorMeta threshold({-4, 2}, {2});
+    expect(input > threshold, {2, 2}, {0, 0, 1, 0});
+    expect(input >= threshold, {2, 2}, {1, 0, 1, 1});
+    expect(input < threshold, {2, 2}, {0, 1, 0, 0});
+    expect(input <= threshold, {2, 2}, {1, 1, 0, 1});
+    expect(input >= 0.0, {2, 2}, {0, 0, 1, 1});
+    expectError<std::length_error>([&] { input + TensorMeta({1, 2, 3}, {3}); },
+                                   "Accepted incompatible broadcast shapes");
+}
+
+void layoutAndReductions() {
+    TensorMeta input({0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}, {2, 2, 3});
+    auto permuted = input.permute({2, 0, 1});
+    expect(permuted, {3, 2, 2}, {0, 3, 6, 9, 1, 4, 7, 10, 2, 5, 8, 11});
+    expect(permuted.permute({1, 2, 0}), {2, 2, 3}, input.rawData);
+    expect(input.transpose(), {2, 3, 2}, {0, 3, 1, 4, 2, 5, 6, 9, 7, 10, 8, 11});
+    require(TensorMeta::fetchStride(input) == std::vector<int>{6, 3, 1}, "Incorrect row-major strides");
+    expect(input.unsqueeze(0).unsqueeze(-1).squeeze({0, -1}), {2, 2, 3}, input.rawData);
+
+    expect(input.sum({1}), {2, 3}, {3, 5, 7, 15, 17, 19});
+    expect(input.mean({0, 2}, true), {1, 2, 1}, {4, 7});
+    expect(input.min({1}), {2, 3}, {0, 1, 2, 6, 7, 8});
+    expect(input.max({1}), {2, 3}, {3, 4, 5, 9, 10, 11});
+
+    TensorMeta empty(std::vector<int>{2, 0, 3});
+    const double infinity = std::numeric_limits<double>::infinity();
+    expect(empty.sum({1}), {2, 3}, {0, 0, 0, 0, 0, 0});
+    expect(empty.min({1}), {2, 3}, std::vector<double>(6, infinity));
+    expect(empty.max({1}), {2, 3}, std::vector<double>(6, -infinity));
+}
+
+void independentlyBroadcastMatrixBatches() {
+    // Each left matrix broadcasts across the right batch axis and vice versa.
+    const TensorMeta left({1, 2, 3, 4, 2, 0, 0, 2}, {2, 1, 2, 2});
+    const TensorMeta right({1, 0, 0, 1, 0, 1, 1, 0, 2, 1, 0, 3}, {1, 3, 2, 2});
+    const std::vector<int> shape{2, 3, 2, 2};
+    require(TensorMeta::fetchMatmulSize(left, right) == shape, "Incorrect broadcasted matmul shape");
+    expect(TensorMeta::matmul(left, right), shape,
+           {1, 2, 3, 4, 2, 1, 4, 3, 2, 7, 6, 15, 2, 0, 0, 2, 0, 2, 2, 0, 4, 2, 0, 6});
+
+    const TensorMeta emptyLeft(std::vector<int>{2, 0});
+    const TensorMeta emptyRight(std::vector<int>{0, 3});
+    expect(TensorMeta::matmul(emptyLeft, emptyRight), {2, 3}, {0, 0, 0, 0, 0, 0});
+
+    const TensorMeta incompatible(std::vector<int>{4, 3, 2, 2});
+    require(!TensorMeta::validateMatmul(left, incompatible), "Unexpected batch compatibility");
+    expectError<std::logic_error>([&] { TensorMeta::matmul(left, incompatible); },
+                                   "Accepted incompatible batch dimensions");
+}
+
+}  // namespace
+
+int main() {
+    return rash_test::runCases({
+        {"construction and storage", constructionAndStorage},
+        {"elementwise operations and comparisons", elementwiseAndComparisons},
+        {"layout and reductions", layoutAndReductions},
+        {"independently broadcast matrix batches", independentlyBroadcastMatrixBatches},
+    });
+}

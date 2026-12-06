@@ -52,4 +52,11 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
         add_rash_test(${example} tests/${example}.cpp)
     endforeach()
     add_rash_test(headerLink tests/integration/headerLink.cpp tests/integration/headerModel.cpp)
+
+    add_rash_test(tensorMetaTests tests/tensorMetaTests.cpp)
+    add_rash_test(tensorTests tests/tensorTests.cpp)
+    set_tests_properties(tensorMetaTests tensorTests tensorRegression PROPERTIES LABELS tensor)
+
+    add_rash_test(optimizerTests tests/optimizerTests.cpp)
+    set_tests_properties(optimizerTests PROPERTIES LABELS optimizer)
 endif()

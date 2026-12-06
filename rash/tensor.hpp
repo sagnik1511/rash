@@ -90,6 +90,8 @@ class TensorImpl {
 
     TensorMeta fetchGrad() const { return hasGrad ? grad : TensorMeta(data_.shape()); }
 
+    bool hasGradient() const { return hasGrad; }
+
     /**
      * @brief Resets gradients to zero.
      */

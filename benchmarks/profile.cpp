@@ -50,6 +50,7 @@ static TensorMeta filled(std::vector<int> shape, double scale = 1.0) {
     return values;
 }
 
+#ifndef RASH_BENCH_GROUPED_SGD
 static void update(Tensor& parameter, double rate) {
 #ifdef RASH_BENCH_BASELINE
     parameter.updateData(parameter.fetchData() - parameter.fetchGrad() * rate);
@@ -57,12 +58,16 @@ static void update(Tensor& parameter, double rate) {
     parameter.applyGradient(rate);
 #endif
 }
+#endif
 
 struct Result {
     double checksum = 0;
     std::array<double, 3> phaseMs{};
     std::array<double, 3> rssMiB{};
 };
+
+static constexpr std::array<int, 3> rssCheckpoints{1000, 10000, 20000};
+static double residentMemoryMiB();
 
 static Result training(int iterations, bool phases) {
     constexpr double rate = 1e-4;
@@ -85,13 +90,20 @@ static Result training(int iterations, bool phases) {
     Tensor b1(filled({15}, 0.5) + 0.4, true, "b1");
     Tensor b2(0.1, true, "b2");
     rash::ReLU relu;
+#ifdef RASH_BENCH_GROUPED_SGD
+    rash::SGD optimizer({w1, b1, w2, b2}, rate);
+#endif
     Result result;
 
     for (int step = 0; step < iterations; ++step) {
+#ifdef RASH_BENCH_GROUPED_SGD
+        optimizer.zeroGrad();
+#else
         w1.zeroGrad();
         w2.zeroGrad();
         b1.zeroGrad();
         b2.zeroGrad();
+#endif
 
         const auto start = phases ? Clock::now() : Clock::time_point{};
 #ifdef RASH_BENCH_BASELINE
@@ -105,16 +117,23 @@ static Result training(int iterations, bool phases) {
         const auto forwardEnd = phases ? Clock::now() : Clock::time_point{};
         loss.backward();
         const auto backwardEnd = phases ? Clock::now() : Clock::time_point{};
+#ifdef RASH_BENCH_GROUPED_SGD
+        optimizer.step();
+#else
         update(w1, rate);
         update(w2, rate);
         update(b1, rate);
         update(b2, rate);
+#endif
         if (phases) {
             const auto end = Clock::now();
             using Milliseconds = std::chrono::duration<double, std::milli>;
             result.phaseMs[0] += Milliseconds(forwardEnd - start).count();
             result.phaseMs[1] += Milliseconds(backwardEnd - forwardEnd).count();
             result.phaseMs[2] += Milliseconds(end - backwardEnd).count();
+        }
+        for (std::size_t checkpoint = 0; checkpoint < rssCheckpoints.size(); ++checkpoint) {
+            if (step + 1 == rssCheckpoints[checkpoint]) result.rssMiB[checkpoint] = residentMemoryMiB();
         }
         if (step + 1 == iterations) result.checksum = static_cast<double>(loss.fetchData().sum());
     }
@@ -197,7 +216,6 @@ static double residentMemoryMiB() {
 }
 
 static Result retention(int iterations) {
-    constexpr std::array<int, 3> checkpoints{1000, 10000, 20000};
     Tensor parameter(filled({256}), true, "parameter");
     Result result;
     for (int i = 1; i <= iterations; ++i) {
@@ -206,8 +224,8 @@ static Result retention(int iterations) {
         auto unused = shared.exp();
         auto loss = shared * shared;
         loss.backward();
-        for (std::size_t checkpoint = 0; checkpoint < checkpoints.size(); ++checkpoint) {
-            if (i == checkpoints[checkpoint]) result.rssMiB[checkpoint] = residentMemoryMiB();
+        for (std::size_t checkpoint = 0; checkpoint < rssCheckpoints.size(); ++checkpoint) {
+            if (i == rssCheckpoints[checkpoint]) result.rssMiB[checkpoint] = residentMemoryMiB();
         }
     }
     result.checksum = parameter.fetchGrad().rawData.front();
@@ -257,7 +275,7 @@ int main(int argc, char** argv) {
         std::cout << " forward_ms=" << result.phaseMs[0] << " backward_ms=" << result.phaseMs[1]
                   << " update_ms=" << result.phaseMs[2];
     }
-    if (workload == "retention" && result.rssMiB[0] != 0.0) {
+    if (result.rssMiB[0] != 0.0) {
         std::cout << " rss_mib_1000=" << result.rssMiB[0] << " rss_mib_10000=" << result.rssMiB[1]
                   << " rss_mib_20000=" << result.rssMiB[2];
     }

@@ -11,8 +11,9 @@ RASH is a small CPU tensor and reverse-mode autodiff library. The headers are th
 | Tensor semantics, shape checks, layout, reductions, or BLAS dispatch | `rash/tensorMeta.hpp` |
 | Graph lifecycle, gradient propagation, or public tensor behavior | `rash/tensor.hpp` |
 | Activation values or saved masks | `rash/nn/activation.hpp` |
-| Long-running loops and output behavior | `tests/aSimpleANNNetwork.cpp` and [optimization demos](docs/development.md#run-the-test-programs) |
-| Expected derivatives, object lifetimes, or batched products | `tests/tensorRegression.cpp` |
+| Parameter updates and optimizer history | `rash/nn/optimizer.hpp` and `tests/optimizerTests.cpp` |
+| Long-running loops and output behavior | `tests/aSimpleANNNetwork.cpp` and [optimization demos](docs/development.md#configure-and-test) |
+| Tensor and autograd checks | `tests/tensorMetaTests.cpp`, `tests/tensorTests.cpp`, and `tests/tensorRegression.cpp` |
 
 ## Contracts to preserve
 
@@ -20,6 +21,6 @@ RASH is a small CPU tensor and reverse-mode autodiff library. The headers are th
 - Inference operations skip graph recording. Recorded nodes can own operands, including constants whose values are needed for derivatives. Callbacks must avoid owning their own result.
 - Backward waits for every downstream edge, including repeated edges to one operand. The graph is consumed after backward. Rebuild it for the next training step.
 - `Tensor::backward()` seeds all root elements with one. Reductions on detached metadata are ordinary arithmetic. Broadcasting gradients must accumulate into the original operand shape.
-- Parameter updates happen after backward. A gradient formula may read current values through an operand handle.
+- Parameter updates happen after backward. A gradient formula may read current values through an operand handle. Optimizers keep their history outside the graph and reuse it across training steps.
 
 Use [project memory](MEMORY.md) for prior evidence and verification limits. Confirm the current checkout before treating an earlier result as current.

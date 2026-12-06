@@ -4,6 +4,7 @@
 
 // NN Lib
 #include "nn/activation.hpp"
+#include "nn/optimizer.hpp"
 
 // General Tensor Support
 #include "tensor.hpp"

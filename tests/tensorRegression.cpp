@@ -7,22 +7,15 @@
 #include <vector>
 
 #include "../rash/rash.hpp"
+#include "testSupport.hpp"
 
 using rash::Tensor;
 using rash::TensorMeta;
 using rash::ReLU;
 
-void require(bool condition, const char* message) {
-    if (!condition) throw std::runtime_error(message);
-}
-
-void expect(const TensorMeta& actual, const std::vector<int>& shape, const std::vector<double>& values) {
-    require(actual.shape() == shape, "Unexpected tensor shape");
-    require(actual.rawData.size() == values.size(), "Unexpected payload size");
-    for (std::size_t i = 0; i < values.size(); ++i) {
-        require(std::abs(actual.rawData[i] - values[i]) < 1e-9, "Unexpected tensor value");
-    }
-}
+using rash_test::expect;
+using rash_test::expectError;
+using rash_test::require;
 
 void graphLifetimeAndGradients() {
     Tensor input(2, false, "input");
@@ -226,16 +219,6 @@ void matrixProducts() {
     expect(shortVector.fetchGrad(), {2}, {14, 22});
 }
 
-template <typename Error, typename Function>
-void expectError(Function function, const char* message) {
-    try {
-        function();
-    } catch (const Error&) {
-        return;
-    }
-    throw std::runtime_error(message);
-}
-
 void publicBoundaries() {
     TensorMeta matrix({-1, -2, -3, -4, -5, -6}, {2, 3});
     expect(matrix.max(), {1}, {-1});
@@ -289,11 +272,13 @@ void publicBoundaries() {
 }
 
 int main() {
-    graphLifetimeAndGradients();
-    largeGraphAndInPlaceUpdate();
-    elementwiseAndBroadcastGradients();
-    pointwiseActivations();
-    softmaxAxesAndGradients();
-    matrixProducts();
-    publicBoundaries();
+    return rash_test::runCases({
+        {"graph lifetime and gradients", graphLifetimeAndGradients},
+        {"large graph and in-place update", largeGraphAndInPlaceUpdate},
+        {"elementwise and broadcast gradients", elementwiseAndBroadcastGradients},
+        {"pointwise activations", pointwiseActivations},
+        {"Softmax axes and gradients", softmaxAxesAndGradients},
+        {"matrix products", matrixProducts},
+        {"public boundaries", publicBoundaries},
+    });
 }

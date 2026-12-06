@@ -4,7 +4,7 @@ Read [CONTEXT.md](CONTEXT.md) for the source map and invariants. Read [MEMORY.md
 
 - Use [rash-dev](.agents/skills/rash-dev/SKILL.md) when implementing or debugging changes to the library or examples.
 - Use [rash-doc-sync](.agents/skills/rash-doc-sync/SKILL.md) to reconcile code changes with the API docs, tutorials, diagrams, or release notes.
-- Use [rash-opz](.agents/skills/rash-opz/SKILL.md) to profile and optimize runtime, input processing, or memory use, then record the before-and-after measurements.
+- Run one [rash-opz](.agents/skills/rash-opz/SKILL.md) pass after each completed development change, before handoff. Scope the pass to the affected paths and record the results in [Performance and memory](docs/performance.md#record-optimization-results).
 - Use [rash-review](.agents/skills/rash-review/SKILL.md) when reviewing a diff or auditing correctness, performance, or memory behavior.
 - Run the checks relevant to the affected path from [docs/development.md](docs/development.md). Compile each example separately and run plotting demos in separate working directories.
 
