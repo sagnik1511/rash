@@ -2426,46 +2426,114 @@ git<span class="w"> </span>archive<span class="w"> </span>f75620b<span class="w"
 </code></pre></div>
 <p>Repeat with <code>-DRASH_BENCH_ALLOCATIONS</code> on both builds for allocation counts. The workloads report resident memory checkpoints on macOS.</p>
 <h2 id="compact-executable-builds">Compact executable builds<a class="headerlink" href="#compact-executable-builds" title="Permanent link">&para;</a></h2>
-<p>A small tensor program built with <code>rash/tensor.hpp</code> was 81,264 bytes, the same size as the version built with <code>rash/rash.hpp</code>. The compact build gains came from size-oriented code generation and linker stripping. The OpenBLAS dynamic library is external to these executable files. On macOS, the compact optimizer test no longer loaded it, while the ANN and matmul examples still did.</p>
-<p>The CMake comparison used Apple Clang 21, C++17, Release builds, and OpenBLAS 0.3.29 on macOS arm64. Sizes are file bytes.</p>
+<p>A small program built with <code>rash/tensor.hpp</code> was 81,264 bytes, the same size as the version built with <code>rash/rash.hpp</code>. Both programs included RASH at compile time. The linker reduced executable sizes by removing unused code and symbols. The OpenBLAS shared library is external to these executable files.</p>
+<p>The comparison rebuilt all ten tests from the same sources with compact linking disabled and enabled. Both runs used Apple Clang 21, C++17, Release settings, and OpenBLAS 0.3.29 on macOS arm64. All ten tests passed in both builds. Sizes are measured in bytes, and the last column shows the compact build's direct dynamic dependencies as inspected by <code>otool -L</code>.</p>
 <table>
 <thead>
 <tr>
-<th>Executable</th>
-<th style="text-align: right;">Compact linking disabled</th>
-<th style="text-align: right;">Compact linking</th>
-<th style="text-align: right;">Compact linking with <code>-Os</code></th>
+<th>Test executable</th>
+<th style="text-align: right;">Before, bytes</th>
+<th style="text-align: right;">After, bytes</th>
+<th style="text-align: right;">Reduction</th>
+<th>OpenBLAS dependency after</th>
 </tr>
 </thead>
 <tbody>
 <tr>
+<td><code>aBitMoreComplexFunction</code></td>
+<td style="text-align: right;">149,832</td>
+<td style="text-align: right;">122,440</td>
+<td style="text-align: right;">18.3%</td>
+<td>No</td>
+</tr>
+<tr>
 <td><code>aSimpleANNNetwork</code></td>
 <td style="text-align: right;">173,392</td>
 <td style="text-align: right;">139,728</td>
-<td style="text-align: right;">123,472</td>
-</tr>
-<tr>
-<td><code>optimizerTests</code></td>
-<td style="text-align: right;">141,680</td>
-<td style="text-align: right;">107,072</td>
-<td style="text-align: right;">107,152</td>
+<td style="text-align: right;">19.4%</td>
+<td>Yes</td>
 </tr>
 <tr>
 <td><code>fairlyEasyMatmulOperationWithTensorMeta</code></td>
 <td style="text-align: right;">39,192</td>
 <td style="text-align: right;">36,488</td>
-<td style="text-align: right;">36,632</td>
+<td style="text-align: right;">6.9%</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>fairlySimpleOptimizationTaskUsingTensors</code></td>
+<td style="text-align: right;">103,064</td>
+<td style="text-align: right;">89,256</td>
+<td style="text-align: right;">13.4%</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>tensorRegression</code></td>
+<td style="text-align: right;">235,136</td>
+<td style="text-align: right;">190,624</td>
+<td style="text-align: right;">18.9%</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>headerLink</code></td>
+<td style="text-align: right;">99,848</td>
+<td style="text-align: right;">86,056</td>
+<td style="text-align: right;">13.8%</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>tensorMetaTests</code></td>
+<td style="text-align: right;">156,816</td>
+<td style="text-align: right;">139,488</td>
+<td style="text-align: right;">11.0%</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>tensorTests</code></td>
+<td style="text-align: right;">403,320</td>
+<td style="text-align: right;">309,000</td>
+<td style="text-align: right;">23.4%</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>optimizerTests</code></td>
+<td style="text-align: right;">141,680</td>
+<td style="text-align: right;">107,072</td>
+<td style="text-align: right;">24.4%</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>networkTests</code></td>
+<td style="text-align: right;">195,216</td>
+<td style="text-align: right;">158,448</td>
+<td style="text-align: right;">18.8%</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><strong>Total</strong></td>
+<td style="text-align: right;"><strong>1,697,496</strong></td>
+<td style="text-align: right;"><strong>1,378,600</strong></td>
+<td style="text-align: right;"><strong>18.8%</strong></td>
+<td></td>
 </tr>
 </tbody>
 </table>
+<p>The compiler dependency files for all 11 test sources list RASH headers. Before compact linking, all ten executables listed OpenBLAS as a dynamic dependency. Four compact executables dropped that unused dependency.</p>
 <p>With Homebrew GCC 14 and C++20, the Makefile ANN measured 156,072 bytes with compact linking disabled and 151,648 bytes with compact linking. Apple Clang's ANN measured 105,792 bytes with compact linking, <code>MinSizeRel</code>, and <code>-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON</code>. Link-time optimization support depends on the toolchain.</p>
 <p>The Makefile runtime comparison used Apple Clang in C++20 mode and the deterministic 30,000-step network training workload. Across seven alternating runs, median times were 417.76 ms with compact linking disabled, 419.91 ms with compact linking, and 542.90 ms with compact linking plus <code>-Os</code>. The linker-only timing difference was within run-to-run variation. All three variants produced the same loss checksum. Median resident memory stayed flat at the sampled steps, at about 2.52, 2.55, and 2.41 MiB, respectively.</p>
 <h3 id="reproduce-the-build-comparison">Reproduce the build comparison<a class="headerlink" href="#reproduce-the-build-comparison" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code>cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build/size-release<span class="w"> </span>-DCMAKE_BUILD_TYPE<span class="o">=</span>Release<span class="w"> </span>-DRASH_SMALL_BINARIES<span class="o">=</span>OFF
-cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build/size-compact<span class="w"> </span>-DCMAKE_BUILD_TYPE<span class="o">=</span>Release<span class="w"> </span>-DRASH_SMALL_BINARIES<span class="o">=</span>ON
-cmake<span class="w"> </span>--build<span class="w"> </span>build/size-release<span class="w"> </span>--target<span class="w"> </span>aSimpleANNNetwork<span class="w"> </span>optimizerTests
-cmake<span class="w"> </span>--build<span class="w"> </span>build/size-compact<span class="w"> </span>--target<span class="w"> </span>aSimpleANNNetwork<span class="w"> </span>optimizerTests
-wc<span class="w"> </span>-c<span class="w"> </span>build/size-<span class="o">{</span>release,compact<span class="o">}</span>/<span class="o">{</span>aSimpleANNNetwork,optimizerTests<span class="o">}</span>
+<div class="highlight"><pre><span></span><code>cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build/size-release<span class="w"> </span>-DCMAKE_BUILD_TYPE<span class="o">=</span>Release<span class="w"> </span>-DCMAKE_CXX_STANDARD<span class="o">=</span><span class="m">17</span><span class="w"> </span>-DRASH_SMALL_BINARIES<span class="o">=</span>OFF
+cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build/size-compact<span class="w"> </span>-DCMAKE_BUILD_TYPE<span class="o">=</span>Release<span class="w"> </span>-DCMAKE_CXX_STANDARD<span class="o">=</span><span class="m">17</span><span class="w"> </span>-DRASH_SMALL_BINARIES<span class="o">=</span>ON
+cmake<span class="w"> </span>--build<span class="w"> </span>build/size-release<span class="w"> </span>--parallel
+cmake<span class="w"> </span>--build<span class="w"> </span>build/size-compact<span class="w"> </span>--parallel
+<span class="k">for</span><span class="w"> </span>build_dir<span class="w"> </span><span class="k">in</span><span class="w"> </span>build/size-release<span class="w"> </span>build/size-compact<span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<span class="w">  </span>ctest<span class="w"> </span>--test-dir<span class="w"> </span><span class="s2">"</span><span class="nv">$build_dir</span><span class="s2">"</span><span class="w"> </span>--output-on-failure
+<span class="w">  </span><span class="k">for</span><span class="w"> </span>executable<span class="w"> </span><span class="k">in</span><span class="w"> </span>aBitMoreComplexFunction<span class="w"> </span>aSimpleANNNetwork<span class="w"> </span>fairlyEasyMatmulOperationWithTensorMeta<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>fairlySimpleOptimizationTaskUsingTensors<span class="w"> </span>tensorRegression<span class="w"> </span>headerLink<span class="w"> </span>tensorMetaTests<span class="w"> </span>tensorTests<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>optimizerTests<span class="w"> </span>networkTests<span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<span class="w">    </span>wc<span class="w"> </span>-c<span class="w"> </span><span class="s2">"</span><span class="nv">$build_dir</span><span class="s2">/</span><span class="nv">$executable</span><span class="s2">"</span>
+<span class="w">  </span><span class="k">done</span>
+<span class="k">done</span>
 </code></pre></div>
 <p>On macOS, use <code>otool -L</code> on the outputs to see their dynamic dependencies.</p>
 <p>For the training timing comparison, build the same benchmark three ways and run the <code>training</code> workload with <code>OPENBLAS_NUM_THREADS=1</code>.</p>
