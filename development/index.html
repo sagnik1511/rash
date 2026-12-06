@@ -697,6 +697,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#compact-build-verification" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Compact build verification
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#performance-check-before-handoff" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1395,6 +1406,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#compact-build-verification" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Compact build verification
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#performance-check-before-handoff" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1462,6 +1484,7 @@ ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/cpp17<span 
 </code></pre></div>
 <p>Use a separate build directory to change compiler or language mode. Set <code>CXX=g++</code>, <code>CXX=clang++</code>, or an explicit compiler path before configuring. For the C++20 check, use <code>-B build/cpp20 -DCMAKE_CXX_STANDARD=20</code>. On macOS, see the <a href="../quickstart/#macos">OpenBLAS and GCC setup</a>.</p>
 <p>CTest runs four standalone examples, three tensor test suites, an optimizer suite, a network suite, and a two-source-file header integration test. The ANN smoke test uses 20,000 steps. You can pass a different positive step count to the ANN executable. CTest runs plotting demos in separate directories under <code>test-runs/</code>, where they write <code>data.dat</code> and <code>plot.gnu</code>. They also generate <code>plot.png</code> when <code>gnuplot</code> is installed.</p>
+<p>Every test source directly includes at least one public RASH header. Use the narrow header for the API under test, such as <code>rash/tensor.hpp</code>, or use the umbrella header <code>rash/rash.hpp</code>. CMake checks the registered sources, including both files in the header integration test. The positional Makefile checks sources under <code>tests/</code> before compiling.</p>
 <table>
 <thead>
 <tr>
@@ -1527,6 +1550,8 @@ ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/cpp17<span 
 cmake<span class="w"> </span>--build<span class="w"> </span>build/sanitized<span class="w"> </span>--target<span class="w"> </span>tensorMetaTests<span class="w"> </span>tensorTests<span class="w"> </span>tensorRegression
 ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/sanitized<span class="w"> </span>-L<span class="w"> </span><span class="s1">'^tensor$'</span><span class="w"> </span>--output-on-failure
 </code></pre></div>
+<h2 id="compact-build-verification">Compact build verification<a class="headerlink" href="#compact-build-verification" title="Permanent link">&para;</a></h2>
+<p>Fresh CMake builds enable compact linking for executables that link <code>RASH::rash</code> on supported macOS, Linux, and MinGW toolchains. The Makefile enables it on the same platforms. Use <code>-DRASH_SMALL_BINARIES=OFF</code> or <code>SMALL=0</code> when you need linker symbols for debugging.</p>
 <h2 id="performance-check-before-handoff">Performance check before handoff<a class="headerlink" href="#performance-check-before-handoff" title="Permanent link">&para;</a></h2>
 <p>Run one <code>rash-opz</code> pass after each completed development change. Pick a workload that exercises the affected path and compare it with the pre-change baseline under matching conditions. Check runtime and memory where the path can affect them, and record the results and reproduction steps. If the change has no measurable workload or the comparison is blocked, record the reason. See <a href="../performance/#record-optimization-results">Performance and memory</a>.</p>
 <h2 id="release-verification">Release verification<a class="headerlink" href="#release-verification" title="Permanent link">&para;</a></h2>

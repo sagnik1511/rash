@@ -339,6 +339,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#control-executable-size" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Control executable size
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#linux" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1357,6 +1368,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#control-executable-size" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Control executable size
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#linux" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1493,6 +1515,14 @@
 <span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>./build/bin/aSimpleANNNetwork<span class="w"> </span><span class="m">20000</span>
 </code></pre></div>
 <p>Pass a different <code>.cpp</code> path as the first argument to compile it. Use <code>OUTPUT</code> to choose the executable path. Plain <code>make</code> builds the ANN, and the Makefile uses C++20 by default. To compile and train with C++17, change <code>CXX_STANDARD ?= 20</code> to <code>CXX_STANDARD ?= 17</code> in the root Makefile and run the same commands. You can also pass <code>CXX_STANDARD=17</code> for a single build. Use <code>CXX</code> or <code>CXXFLAGS</code> to reuse a compiler and extra flags across builds.</p>
+<h3 id="control-executable-size">Control executable size<a class="headerlink" href="#control-executable-size" title="Permanent link">&para;</a></h3>
+<p>The normal build commands use compact linking on supported macOS, Linux, and Windows UCRT64 toolchains. For a build that preserves linker symbols, opt out with <code>SMALL=0</code> or <code>-DRASH_SMALL_BINARIES=OFF</code>.</p>
+<div class="highlight"><pre><span></span><code>make<span class="w"> </span>tests/aSimpleANNNetwork.cpp<span class="w"> </span><span class="nv">SMALL</span><span class="o">=</span><span class="m">0</span><span class="w"> </span><span class="nv">OUTPUT</span><span class="o">=</span>build/bin/ann-symbols
+
+cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build/with-symbols<span class="w"> </span>-DCMAKE_BUILD_TYPE<span class="o">=</span>Release<span class="w"> </span>-DRASH_SMALL_BINARIES<span class="o">=</span>OFF
+cmake<span class="w"> </span>--build<span class="w"> </span>build/with-symbols<span class="w"> </span>--target<span class="w"> </span>aSimpleANNNetwork
+</code></pre></div>
+<p>Compact linking uses your usual optimization level. If a CMake directory has cached <code>RASH_SMALL_BINARIES=OFF</code>, reconfigure it with <code>-DRASH_SMALL_BINARIES=ON</code> to enable compact linking. To also optimize code generation for size, append <code>-Os</code> to <code>CXXFLAGS</code> with Make or choose <code>-DCMAKE_BUILD_TYPE=MinSizeRel</code> with CMake. Programs that call matrix multiplication still link OpenBLAS. On Windows UCRT64, the Makefile adds <code>.exe</code> to the output name. See the <a href="../performance/#compact-executable-builds">size comparison</a> for measured sizes and runtime.</p>
 <h3 id="linux">Linux<a class="headerlink" href="#linux" title="Permanent link">&para;</a></h3>
 <p>On Debian or Ubuntu, install the compiler, GNU Make, pkg-config, and OpenBLAS development headers. Then use the same positional source command from the repository root.</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>build-essential<span class="w"> </span>pkg-config<span class="w"> </span>libopenblas-dev
@@ -1531,7 +1561,7 @@ cmake<span class="w"> </span>--build<span class="w"> </span>build/cpp17<span cla
 <p>The example trains a two-layer <a href="../api/#network-and-linear">network</a> to approximate <code>sin(x)</code> using <a href="../api/#optimizers">SGD</a> over the full dataset. It prints the sum of squared errors every 1,000 steps and at the final step. Pass a positive iteration count for a short smoke run, or omit it to use the default configured in <code>tests/aSimpleANNNetwork.cpp</code>. Weight initialization and data order are randomized.</p>
 <p><img alt="One ANN step. The code reuses inputs and parameters, clears parameter gradients, runs the forward pass, backpropagates from squared errors, and updates the parameters." src="../diagrams/training-loop.svg" /></p>
 <h2 id="use-rash-in-your-own-program">Use RASH in your own program<a class="headerlink" href="#use-rash-in-your-own-program" title="Permanent link">&para;</a></h2>
-<p>Include <code>rash/rash.hpp</code>. For a direct build, add the repository root to your include search path and link OpenBLAS. With CMake, you can add the checkout via <code>add_subdirectory(path/to/rash)</code> and link your executable with <code>target_link_libraries(my_app PRIVATE RASH::rash)</code>.</p>
+<p>Use <code>rash/rash.hpp</code> for the full API, or include a focused header such as <code>rash/tensor.hpp</code> for tensor operations. For a direct build, add the repository root to your include search path and link OpenBLAS. With CMake, you can add the checkout via <code>add_subdirectory(path/to/rash)</code> and link your executable with <code>target_link_libraries(my_app PRIVATE RASH::rash)</code>.</p>
 <div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;iostream&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/rash.hpp"</span>
 

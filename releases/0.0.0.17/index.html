@@ -1337,9 +1337,11 @@
 <li>Add <code>Linear</code> with owned weights and bias, a seeded constructor, and support for vector, matrix, and batched inputs.</li>
 <li>Use a per-forward training flag. Training records a graph for manual backward. Inference suppresses graph recording for the forward scope.</li>
 <li>Let SGD and Adam accept <code>model.parameters()</code>, and migrate the ANN example and training tutorial.</li>
+<li>Enable compact executable linking by default on supported Make and CMake builds. Use <code>SMALL=0</code> or <code>RASH_SMALL_BINARIES=OFF</code> to opt out. See the <a href="../../performance/#compact-executable-builds">size measurements</a>.</li>
 </ul>
 <h2 id="verification">Verification<a class="headerlink" href="#verification" title="Permanent link">&para;</a></h2>
 <p>All ten CTest entries passed locally on macOS with Apple Clang in C++17 mode and GCC 14 in C++20 mode. The tensor and network suites passed with AddressSanitizer and UndefinedBehaviorSanitizer. See the <a href="../../performance/#network-forward-modes">network profile</a> for training and inference comparisons.</p>
+<p>The compact build passed all ten CTest entries on macOS in both language modes. CI also exercises the compact Makefile command on Linux and Windows UCRT64.</p>
 
 
 

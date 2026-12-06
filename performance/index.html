@@ -888,6 +888,34 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#compact-executable-builds" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Compact executable builds
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Compact executable builds">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reproduce-the-build-comparison" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reproduce the build comparison
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1797,6 +1825,34 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#compact-executable-builds" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Compact executable builds
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Compact executable builds">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reproduce-the-build-comparison" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reproduce the build comparison
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2369,6 +2425,54 @@ git<span class="w"> </span>archive<span class="w"> </span>f75620b<span class="w"
 <span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>build/profile/network-after<span class="w"> </span>network-forward-eval
 </code></pre></div>
 <p>Repeat with <code>-DRASH_BENCH_ALLOCATIONS</code> on both builds for allocation counts. The workloads report resident memory checkpoints on macOS.</p>
+<h2 id="compact-executable-builds">Compact executable builds<a class="headerlink" href="#compact-executable-builds" title="Permanent link">&para;</a></h2>
+<p>A small tensor program built with <code>rash/tensor.hpp</code> was 81,264 bytes, the same size as the version built with <code>rash/rash.hpp</code>. The compact build gains came from size-oriented code generation and linker stripping. The OpenBLAS dynamic library is external to these executable files. On macOS, the compact optimizer test no longer loaded it, while the ANN and matmul examples still did.</p>
+<p>The CMake comparison used Apple Clang 21, C++17, Release builds, and OpenBLAS 0.3.29 on macOS arm64. Sizes are file bytes.</p>
+<table>
+<thead>
+<tr>
+<th>Executable</th>
+<th style="text-align: right;">Compact linking disabled</th>
+<th style="text-align: right;">Compact linking</th>
+<th style="text-align: right;">Compact linking with <code>-Os</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>aSimpleANNNetwork</code></td>
+<td style="text-align: right;">173,392</td>
+<td style="text-align: right;">139,728</td>
+<td style="text-align: right;">123,472</td>
+</tr>
+<tr>
+<td><code>optimizerTests</code></td>
+<td style="text-align: right;">141,680</td>
+<td style="text-align: right;">107,072</td>
+<td style="text-align: right;">107,152</td>
+</tr>
+<tr>
+<td><code>fairlyEasyMatmulOperationWithTensorMeta</code></td>
+<td style="text-align: right;">39,192</td>
+<td style="text-align: right;">36,488</td>
+<td style="text-align: right;">36,632</td>
+</tr>
+</tbody>
+</table>
+<p>With Homebrew GCC 14 and C++20, the Makefile ANN measured 156,072 bytes with compact linking disabled and 151,648 bytes with compact linking. Apple Clang's ANN measured 105,792 bytes with compact linking, <code>MinSizeRel</code>, and <code>-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON</code>. Link-time optimization support depends on the toolchain.</p>
+<p>The Makefile runtime comparison used Apple Clang in C++20 mode and the deterministic 30,000-step network training workload. Across seven alternating runs, median times were 417.76 ms with compact linking disabled, 419.91 ms with compact linking, and 542.90 ms with compact linking plus <code>-Os</code>. The linker-only timing difference was within run-to-run variation. All three variants produced the same loss checksum. Median resident memory stayed flat at the sampled steps, at about 2.52, 2.55, and 2.41 MiB, respectively.</p>
+<h3 id="reproduce-the-build-comparison">Reproduce the build comparison<a class="headerlink" href="#reproduce-the-build-comparison" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build/size-release<span class="w"> </span>-DCMAKE_BUILD_TYPE<span class="o">=</span>Release<span class="w"> </span>-DRASH_SMALL_BINARIES<span class="o">=</span>OFF
+cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build/size-compact<span class="w"> </span>-DCMAKE_BUILD_TYPE<span class="o">=</span>Release<span class="w"> </span>-DRASH_SMALL_BINARIES<span class="o">=</span>ON
+cmake<span class="w"> </span>--build<span class="w"> </span>build/size-release<span class="w"> </span>--target<span class="w"> </span>aSimpleANNNetwork<span class="w"> </span>optimizerTests
+cmake<span class="w"> </span>--build<span class="w"> </span>build/size-compact<span class="w"> </span>--target<span class="w"> </span>aSimpleANNNetwork<span class="w"> </span>optimizerTests
+wc<span class="w"> </span>-c<span class="w"> </span>build/size-<span class="o">{</span>release,compact<span class="o">}</span>/<span class="o">{</span>aSimpleANNNetwork,optimizerTests<span class="o">}</span>
+</code></pre></div>
+<p>On macOS, use <code>otool -L</code> on the outputs to see their dynamic dependencies.</p>
+<p>For the training timing comparison, build the same benchmark three ways and run the <code>training</code> workload with <code>OPENBLAS_NUM_THREADS=1</code>.</p>
+<div class="highlight"><pre><span></span><code>make<span class="w"> </span>benchmarks/profile.cpp<span class="w"> </span><span class="nv">SMALL</span><span class="o">=</span><span class="m">0</span><span class="w"> </span><span class="nv">CXXFLAGS</span><span class="o">=</span><span class="s2">"</span><span class="si">${</span><span class="nv">CXXFLAGS</span><span class="p">:+</span><span class="nv">$CXXFLAGS</span><span class="p"> </span><span class="si">}</span><span class="s2">-DRASH_BENCH_NETWORK -DNDEBUG"</span><span class="w"> </span><span class="nv">OUTPUT</span><span class="o">=</span>build/bin/profile-no-strip
+make<span class="w"> </span>benchmarks/profile.cpp<span class="w"> </span><span class="nv">SMALL</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">CXXFLAGS</span><span class="o">=</span><span class="s2">"</span><span class="si">${</span><span class="nv">CXXFLAGS</span><span class="p">:+</span><span class="nv">$CXXFLAGS</span><span class="p"> </span><span class="si">}</span><span class="s2">-DRASH_BENCH_NETWORK -DNDEBUG"</span><span class="w"> </span><span class="nv">OUTPUT</span><span class="o">=</span>build/bin/profile-link-only
+make<span class="w"> </span>benchmarks/profile.cpp<span class="w"> </span><span class="nv">SMALL</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">CXXFLAGS</span><span class="o">=</span><span class="s2">"</span><span class="si">${</span><span class="nv">CXXFLAGS</span><span class="p">:+</span><span class="nv">$CXXFLAGS</span><span class="p"> </span><span class="si">}</span><span class="s2">-DRASH_BENCH_NETWORK -DNDEBUG -Os"</span><span class="w"> </span><span class="nv">OUTPUT</span><span class="o">=</span>build/bin/profile-size
+</code></pre></div>
 
 
 
