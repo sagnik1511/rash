@@ -1534,9 +1534,9 @@ batch 1
 <p>For image and audio datasets, <code>fetch_item(index)</code> checks the manifest bounds before passing the selected path to the reader. Return <code>std::nullopt</code> when the manifest ends. A missing, invalid, or unsupported file raises an exception so a broken sample cannot silently stop the epoch.</p>
 <p>See the <a href="../../api/#file-readers">file reader API</a> for headers, supported formats, and the optional JPEG/PNG adapter.</p>
 <h2 id="read-jpeg-and-png">Read JPEG and PNG<a class="headerlink" href="#read-jpeg-and-png" title="Permanent link">&para;</a></h2>
-<p>Put <code>stb_image.h</code> in your project's include path. In a one-source program, define the implementation macro before including the adapter. <a href="https://github.com/nothings/stb/blob/master/stb_image.h">Upstream stb_image header</a></p>
+<p>Put <code>stb_image.h</code> on the include path and enable <code>RASH_ENABLE_STB_IMAGE</code> for the target. Define the stb implementation macro before including the image header in one source file. <a href="https://github.com/nothings/stb/blob/master/stb_image.h">Upstream stb_image header</a></p>
 <div class="highlight"><pre><span></span><code><span class="cp">#define STB_IMAGE_IMPLEMENTATION</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/data/stbImage.hpp"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/data/image.hpp"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/tensorMeta.hpp"</span>
 
 <span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
@@ -1546,10 +1546,10 @@ batch 1
 <span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">sample</span><span class="p">.</span><span class="n">size</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">3</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="n">sample</span><span class="p">.</span><span class="n">rawData</span><span class="p">.</span><span class="n">empty</span><span class="p">()</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
 <span class="p">}</span>
 </code></pre></div>
-<p>Run with a JPEG or PNG file and use its filename in the call. The second argument requests RGB, so the result has shape <code>{3, height, width}</code>. Omit it to keep the decoded channel count. When using the Makefile, pass <code>CPPFLAGS="-I/path/to/stb"</code> if the header is outside your compiler's normal include path. For a multi-source build, define the implementation macro in one source file and include the adapter normally everywhere else.</p>
+<p>Run with a JPEG or PNG file and use its filename in the call. The second argument requests RGB, so the result has shape <code>{3, height, width}</code>. Omit it to keep the decoded channel count. When using the Makefile, pass <code>CPPFLAGS="-DRASH_ENABLE_STB_IMAGE -I/path/to/stb"</code> with the directory that contains the stb header. For a multi-source build, define the implementation macro in one source file and include <code>rash/data/image.hpp</code> everywhere else.</p>
 <h2 id="read-mp3-and-m4a">Read MP3 and M4A<a class="headerlink" href="#read-mp3-and-m4a" title="Permanent link">&para;</a></h2>
 <p>Install FFmpeg 5.1 or newer with its development headers and libraries. Save this as <code>read_audio.cpp</code>.</p>
-<div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/data/ffmpegAudio.hpp"</span>
+<div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/data/audio.hpp"</span>
 
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;iostream&gt;</span>
 
@@ -1560,14 +1560,14 @@ batch 1
 <span class="w">              </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">clip</span><span class="p">.</span><span class="n">channels</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">" channels</span><span class="se">\n</span><span class="s">"</span><span class="p">;</span>
 <span class="p">}</span>
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><span class="nv">FFMPEG_MODULES</span><span class="o">=</span><span class="s2">"libavformat libavcodec libavutil libswresample"</span>
-c++<span class="w"> </span>-std<span class="o">=</span>c++20<span class="w"> </span>-I.<span class="w"> </span>read_audio.cpp<span class="w"> </span><span class="k">$(</span>pkg-config<span class="w"> </span>--cflags<span class="w"> </span>--libs<span class="w"> </span><span class="nv">$FFMPEG_MODULES</span><span class="k">)</span><span class="w"> </span>-o<span class="w"> </span>read_audio
+<div class="highlight"><pre><span></span><code>c++<span class="w"> </span>-std<span class="o">=</span>c++20<span class="w"> </span>-DRASH_ENABLE_FFMPEG_AUDIO<span class="w"> </span>-I.<span class="w"> </span>read_audio.cpp<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="k">$(</span>pkg-config<span class="w"> </span>--cflags<span class="w"> </span>--libs<span class="w"> </span>libavformat<span class="w"> </span>libavcodec<span class="w"> </span>libavutil<span class="w"> </span>libswresample<span class="k">)</span><span class="w"> </span>-o<span class="w"> </span>read_audio
 ./read_audio<span class="w"> </span>track.m4a
 </code></pre></div>
 <p>If your build uses CMake, configure with <code>-DRASH_ENABLE_FFMPEG_AUDIO=ON</code> and link your target to <code>RASH::ffmpeg_audio</code>. You can also call the same function with <code>track.mp3</code> or an integer-PCM WAV. In a dataset subclass, return <code>rash::data::readAudio(paths[index])</code> from <code>fetch_item</code> after checking the manifest bounds.</p>
 <h2 id="batch-audio-as-tensors">Batch audio as tensors<a class="headerlink" href="#batch-audio-as-tensors" title="Permanent link">&para;</a></h2>
 <p>Use <code>TensorDataLoader</code> when you want <code>next()</code> to return a single <code>Tensor</code>. The dataset returns one decoded clip as a <code>TensorMeta</code> with shape <code>{frames, channels}</code>. The loader prepends the batch size, including when the final batch contains one clip.</p>
-<div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/data/ffmpegAudio.hpp"</span>
+<div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/data/audio.hpp"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/tensorDataLoader.hpp"</span>
 
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;iostream&gt;</span>
@@ -1604,8 +1604,9 @@ c++<span class="w"> </span>-std<span class="o">=</span>c++20<span class="w"> </s
 <span class="p">}</span>
 </code></pre></div>
 <p>Save it as <code>batch_audio.cpp</code> and run from the repository root with the FFmpeg and OpenBLAS development packages installed.</p>
-<div class="highlight"><pre><span></span><code><span class="nv">FFMPEG_MODULES</span><span class="o">=</span><span class="s2">"libavformat libavcodec libavutil libswresample"</span>
-make<span class="w"> </span>batch_audio.cpp<span class="w"> </span><span class="nv">CPPFLAGS</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>pkg-config<span class="w"> </span>--cflags<span class="w"> </span><span class="nv">$FFMPEG_MODULES</span><span class="k">)</span><span class="s2">"</span><span class="w"> </span><span class="nv">LDLIBS</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>pkg-config<span class="w"> </span>--libs<span class="w"> </span><span class="nv">$FFMPEG_MODULES</span><span class="k">)</span><span class="s2">"</span>
+<div class="highlight"><pre><span></span><code>make<span class="w"> </span>batch_audio.cpp<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="nv">CPPFLAGS</span><span class="o">=</span><span class="s2">"-DRASH_ENABLE_FFMPEG_AUDIO </span><span class="k">$(</span>pkg-config<span class="w"> </span>--cflags<span class="w"> </span>libavformat<span class="w"> </span>libavcodec<span class="w"> </span>libavutil<span class="w"> </span>libswresample<span class="k">)</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="nv">LDLIBS</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>pkg-config<span class="w"> </span>--libs<span class="w"> </span>libavformat<span class="w"> </span>libavcodec<span class="w"> </span>libavutil<span class="w"> </span>libswresample<span class="k">)</span><span class="s2">"</span>
 ./build/bin/batch_audio<span class="w"> </span>track.m4a<span class="w"> </span>track.m4a<span class="w"> </span>track.m4a
 </code></pre></div>
 <p>Choose a common sample rate, clip length, and channel count for training. Apply resampling, cropping, or padding in <code>fetch_item()</code> when the files differ. The loader checks matching sample shapes within each batch. The sample rate stays file metadata and is available before converting each clip.</p>

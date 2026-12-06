@@ -1070,6 +1070,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#consolidated-media-headers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Consolidated media headers
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2134,6 +2145,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#consolidated-media-headers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Consolidated media headers
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -3042,6 +3064,30 @@ clang++<span class="w"> </span>-std<span class="o">=</span>c++20<span class="w">
 </tbody>
 </table>
 <p>Medians of five rotated runs per path after warmup on macOS arm64 with Apple Clang 21, C++20, and <code>-O3 -DNDEBUG</code>. To reproduce, fill a <code>{16, 192, 256}</code> tensor with successive doubles starting at 1. Run each operation 100 times and add result elements <code>(iteration * 557) % outputSize</code> and <code>outputSize - 1</code> to a checksum. Use <code>x.slice({{}, {32, 160}, {32, 224}})</code> and <code>x.slice(-1, std::nullopt, std::nullopt, -2)</code> for the two cases. Measure elapsed time around the loop with <code>std::chrono::steady_clock</code> and peak RSS with <code>getrusage(RUSAGE_SELF)</code> on macOS. Checksums matched for every path. The profile covers <code>TensorMeta</code> forward slicing. <code>Tensor::permute()</code> reuses the existing metadata permutation kernel.</p>
+<h2 id="consolidated-media-headers">Consolidated media headers<a class="headerlink" href="#consolidated-media-headers" title="Permanent link">&para;</a></h2>
+<p>A file-only executable that calls <code>readWav()</code> and <code>readImage()</code> was built against the previous and consolidated headers with both optional codecs disabled. Each executable reported 24,000 samples for the same stereo PCM fixture and 9,437,184 pixels for the same RGB PPM fixture.</p>
+<table>
+<thead>
+<tr>
+<th>Build</th>
+<th style="text-align: right;">Median compile and link time</th>
+<th style="text-align: right;">Stripped executable</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Previous headers</td>
+<td style="text-align: right;">529.29 ms</td>
+<td style="text-align: right;">38,848 bytes</td>
+</tr>
+<tr>
+<td>Consolidated headers</td>
+<td style="text-align: right;">529.59 ms</td>
+<td style="text-align: right;">38,848 bytes</td>
+</tr>
+</tbody>
+</table>
+<p>Five alternating runs per version after warmup on macOS arm64 with Apple Clang 21, C++20, <code>-O3 -DNDEBUG</code>, and <code>-Wl,-dead_strip,-x</code>. To reproduce, include <code>rash/data/audio.hpp</code> and <code>rash/data/image.hpp</code> in one translation unit and call either reader based on a command-line argument. Compile once per run with the appropriate checkout on the include path. Both executables listed only libc++ and libSystem as dynamic dependencies. The timing ranges overlapped. This pass measured build time and binary size because the decoder code was moved without algorithm changes.</p>
 
 
 
