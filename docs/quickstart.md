@@ -24,6 +24,19 @@ OPENBLAS_NUM_THREADS=1 ./build/bin/aSimpleANNNetwork 20000
 
 Pass a different `.cpp` path as the first argument to compile it. Use `OUTPUT` to choose the executable path. Plain `make` builds the ANN, and the Makefile uses C++20 by default. To compile and train with C++17, change `CXX_STANDARD ?= 20` to `CXX_STANDARD ?= 17` in the root Makefile and run the same commands. You can also pass `CXX_STANDARD=17` for a single build. Use `CXX` or `CXXFLAGS` to reuse a compiler and extra flags across builds.
 
+### Control executable size
+
+The normal build commands use compact linking on supported macOS, Linux, and Windows UCRT64 toolchains. For a build that preserves linker symbols, opt out with `SMALL=0` or `-DRASH_SMALL_BINARIES=OFF`.
+
+```sh
+make tests/aSimpleANNNetwork.cpp SMALL=0 OUTPUT=build/bin/ann-symbols
+
+cmake -S . -B build/with-symbols -DCMAKE_BUILD_TYPE=Release -DRASH_SMALL_BINARIES=OFF
+cmake --build build/with-symbols --target aSimpleANNNetwork
+```
+
+Compact linking uses your usual optimization level. If a CMake directory has cached `RASH_SMALL_BINARIES=OFF`, reconfigure it with `-DRASH_SMALL_BINARIES=ON` to enable compact linking. To also optimize code generation for size, append `-Os` to `CXXFLAGS` with Make or choose `-DCMAKE_BUILD_TYPE=MinSizeRel` with CMake. Programs that call matrix multiplication still link OpenBLAS. On Windows UCRT64, the Makefile adds `.exe` to the output name. See the [size comparison](performance.md#compact-executable-builds) for measured sizes and runtime.
+
 ### Linux
 
 On Debian or Ubuntu, install the compiler, GNU Make, pkg-config, and OpenBLAS development headers. Then use the same positional source command from the repository root.
@@ -90,7 +103,7 @@ The example trains a two-layer [network](api.md#network-and-linear) to approxima
 
 ## Use RASH in your own program
 
-Include `rash/rash.hpp`. For a direct build, add the repository root to your include search path and link OpenBLAS. With CMake, you can add the checkout via `add_subdirectory(path/to/rash)` and link your executable with `target_link_libraries(my_app PRIVATE RASH::rash)`.
+Use `rash/rash.hpp` for the full API, or include a focused header such as `rash/tensor.hpp` for tensor operations. For a direct build, add the repository root to your include search path and link OpenBLAS. With CMake, you can add the checkout via `add_subdirectory(path/to/rash)` and link your executable with `target_link_libraries(my_app PRIVATE RASH::rash)`.
 
 ```cpp
 #include <iostream>

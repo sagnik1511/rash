@@ -1,7 +1,7 @@
 #include <cmath>
 #include <iostream>
 
-#include "../rash/rash.hpp"
+#include "../rash/tensor.hpp"
 #include "lossPlot.hpp"
 
 int main() {

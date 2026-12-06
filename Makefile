@@ -5,6 +5,25 @@ SHELL := /bin/sh
 
 ifneq ($(strip $(filter Windows_NT,$(OS)) $(MSYSTEM)),)
 executable_suffix := .exe
+build_platform := Windows
+else
+build_platform := $(shell uname -s)
+endif
+
+SMALL ?= $(if $(filter Darwin Linux Windows,$(build_platform)),1,0)
+optimization_flags := -O2
+ifeq ($(SMALL),1)
+ifneq ($(executable_suffix),)
+optimization_flags += -ffunction-sections -fdata-sections
+small_link_flags := -Wl,--gc-sections,--strip-all
+else ifeq ($(build_platform),Darwin)
+small_link_flags := -Wl,-dead_strip,-dead_strip_dylibs,-x
+else ifeq ($(build_platform),Linux)
+optimization_flags += -ffunction-sections -fdata-sections
+small_link_flags := -Wl,--gc-sections,--strip-all,--as-needed
+else
+$(error SMALL=1 supports macOS, Linux, and Windows UCRT64)
+endif
 endif
 
 export OUTPUT
@@ -24,6 +43,12 @@ define compile_source
 		printf 'Source file not found: %s\n' "$$source" >&2; exit 2; \
 	fi; \
 	case "$$source" in /*) ;; *) source="$$PWD/$$source";; esac; \
+	case "$$source" in \
+		"$$PWD"/tests/*|"$$PWD"/./tests/*) \
+			if ! grep -Eq '^[[:space:]]*#[[:space:]]*include[[:space:]]*[<"]([.][.]/)*rash/[^>"]+[.](h|hpp)[>"]' "$$source"; then \
+				printf 'Test source %s must directly include a RASH header\n' "$$source" >&2; exit 2; \
+			fi ;; \
+	esac; \
 	output="$$OUTPUT"; \
 	if [ -z "$$output" ]; then \
 		name=$${source##*/}; output="build/bin/$${name%.*}"; \
@@ -46,9 +71,9 @@ define compile_source
 		printf 'OpenBLAS metadata is missing its include or library directory.\n' >&2; exit 1; \
 	fi; \
 	mkdir -p -- "$$(dirname -- "$$output")"; \
-	$(CXX) -std=c++$(CXX_STANDARD) -O2 $(CPPFLAGS) $(CXXFLAGS) \
+	$(CXX) -std=c++$(CXX_STANDARD) $(optimization_flags) $(CPPFLAGS) $(CXXFLAGS) \
 		-I"$(CURDIR)" -I"$$include_dir" "$$source" \
-		$(LDFLAGS) -L"$$library_dir" -lopenblas $(LDLIBS) -o "$$output"; \
+		$(LDFLAGS) $(small_link_flags) -L"$$library_dir" -lopenblas $(LDLIBS) -o "$$output"; \
 	printf 'Built %s\n' "$$output"
 endef
 

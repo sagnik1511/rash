@@ -16,6 +16,8 @@ Use a separate build directory to change compiler or language mode. Set `CXX=g++
 
 CTest runs four standalone examples, three tensor test suites, an optimizer suite, a network suite, and a two-source-file header integration test. The ANN smoke test uses 20,000 steps. You can pass a different positive step count to the ANN executable. CTest runs plotting demos in separate directories under `test-runs/`, where they write `data.dat` and `plot.gnu`. They also generate `plot.png` when `gnuplot` is installed.
 
+Every test source directly includes at least one public RASH header. Use the narrow header for the API under test, such as `rash/tensor.hpp`, or use the umbrella header `rash/rash.hpp`. CMake checks the registered sources, including both files in the header integration test. The positional Makefile checks sources under `tests/` before compiling.
+
 | Change | Checks to prioritize |
 | --- | --- |
 | Graph ownership, branching, or accumulation | `tensorTests` and `tensorRegression`. Check one-shot backward, fresh graph accumulation, abandoned outputs, and repeated operands. |
@@ -65,6 +67,10 @@ CXX=clang++ cmake -S . -B build/sanitized -DCMAKE_BUILD_TYPE=Debug \
 cmake --build build/sanitized --target tensorMetaTests tensorTests tensorRegression
 ctest --test-dir build/sanitized -L '^tensor$' --output-on-failure
 ```
+
+## Compact build verification
+
+Fresh CMake builds enable compact linking for executables that link `RASH::rash` on supported macOS, Linux, and MinGW toolchains. The Makefile enables it on the same platforms. Use `-DRASH_SMALL_BINARIES=OFF` or `SMALL=0` when you need linker symbols for debugging.
 
 ## Performance check before handoff
 

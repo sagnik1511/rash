@@ -318,3 +318,39 @@ OPENBLAS_NUM_THREADS=1 build/profile/network-after network-forward-eval
 ```
 
 Repeat with `-DRASH_BENCH_ALLOCATIONS` on both builds for allocation counts. The workloads report resident memory checkpoints on macOS.
+
+## Compact executable builds
+
+A small tensor program built with `rash/tensor.hpp` was 81,264 bytes, the same size as the version built with `rash/rash.hpp`. The compact build gains came from size-oriented code generation and linker stripping. The OpenBLAS dynamic library is external to these executable files. On macOS, the compact optimizer test no longer loaded it, while the ANN and matmul examples still did.
+
+The CMake comparison used Apple Clang 21, C++17, Release builds, and OpenBLAS 0.3.29 on macOS arm64. Sizes are file bytes.
+
+| Executable | Compact linking disabled | Compact linking | Compact linking with `-Os` |
+| --- | ---: | ---: | ---: |
+| `aSimpleANNNetwork` | 173,392 | 139,728 | 123,472 |
+| `optimizerTests` | 141,680 | 107,072 | 107,152 |
+| `fairlyEasyMatmulOperationWithTensorMeta` | 39,192 | 36,488 | 36,632 |
+
+With Homebrew GCC 14 and C++20, the Makefile ANN measured 156,072 bytes with compact linking disabled and 151,648 bytes with compact linking. Apple Clang's ANN measured 105,792 bytes with compact linking, `MinSizeRel`, and `-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON`. Link-time optimization support depends on the toolchain.
+
+The Makefile runtime comparison used Apple Clang in C++20 mode and the deterministic 30,000-step network training workload. Across seven alternating runs, median times were 417.76 ms with compact linking disabled, 419.91 ms with compact linking, and 542.90 ms with compact linking plus `-Os`. The linker-only timing difference was within run-to-run variation. All three variants produced the same loss checksum. Median resident memory stayed flat at the sampled steps, at about 2.52, 2.55, and 2.41 MiB, respectively.
+
+### Reproduce the build comparison
+
+```sh
+cmake -S . -B build/size-release -DCMAKE_BUILD_TYPE=Release -DRASH_SMALL_BINARIES=OFF
+cmake -S . -B build/size-compact -DCMAKE_BUILD_TYPE=Release -DRASH_SMALL_BINARIES=ON
+cmake --build build/size-release --target aSimpleANNNetwork optimizerTests
+cmake --build build/size-compact --target aSimpleANNNetwork optimizerTests
+wc -c build/size-{release,compact}/{aSimpleANNNetwork,optimizerTests}
+```
+
+On macOS, use `otool -L` on the outputs to see their dynamic dependencies.
+
+For the training timing comparison, build the same benchmark three ways and run the `training` workload with `OPENBLAS_NUM_THREADS=1`.
+
+```sh
+make benchmarks/profile.cpp SMALL=0 CXXFLAGS="${CXXFLAGS:+$CXXFLAGS }-DRASH_BENCH_NETWORK -DNDEBUG" OUTPUT=build/bin/profile-no-strip
+make benchmarks/profile.cpp SMALL=1 CXXFLAGS="${CXXFLAGS:+$CXXFLAGS }-DRASH_BENCH_NETWORK -DNDEBUG" OUTPUT=build/bin/profile-link-only
+make benchmarks/profile.cpp SMALL=1 CXXFLAGS="${CXXFLAGS:+$CXXFLAGS }-DRASH_BENCH_NETWORK -DNDEBUG -Os" OUTPUT=build/bin/profile-size
+```
