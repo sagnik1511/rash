@@ -27,6 +27,7 @@ if(RASH_ENABLE_FFMPEG_AUDIO)
     add_library(RASH::ffmpeg_audio ALIAS rash_ffmpeg_audio)
     target_include_directories(rash_ffmpeg_audio INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}")
     target_compile_features(rash_ffmpeg_audio INTERFACE cxx_std_17)
+    target_compile_definitions(rash_ffmpeg_audio INTERFACE RASH_ENABLE_FFMPEG_AUDIO)
     target_link_libraries(rash_ffmpeg_audio INTERFACE PkgConfig::RASH_FFMPEG)
 endif()
 

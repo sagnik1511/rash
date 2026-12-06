@@ -69,11 +69,11 @@ See the [file reader API](../api.md#file-readers) for headers, supported formats
 
 ## Read JPEG and PNG
 
-Put `stb_image.h` in your project's include path. In a one-source program, define the implementation macro before including the adapter. [Upstream stb_image header](https://github.com/nothings/stb/blob/master/stb_image.h)
+Put `stb_image.h` on the include path and enable `RASH_ENABLE_STB_IMAGE` for the target. Define the stb implementation macro before including the image header in one source file. [Upstream stb_image header](https://github.com/nothings/stb/blob/master/stb_image.h)
 
 ```cpp
 #define STB_IMAGE_IMPLEMENTATION
-#include "rash/data/stbImage.hpp"
+#include "rash/data/image.hpp"
 #include "rash/tensorMeta.hpp"
 
 int main() {
@@ -84,14 +84,14 @@ int main() {
 }
 ```
 
-Run with a JPEG or PNG file and use its filename in the call. The second argument requests RGB, so the result has shape `{3, height, width}`. Omit it to keep the decoded channel count. When using the Makefile, pass `CPPFLAGS="-I/path/to/stb"` if the header is outside your compiler's normal include path. For a multi-source build, define the implementation macro in one source file and include the adapter normally everywhere else.
+Run with a JPEG or PNG file and use its filename in the call. The second argument requests RGB, so the result has shape `{3, height, width}`. Omit it to keep the decoded channel count. When using the Makefile, pass `CPPFLAGS="-DRASH_ENABLE_STB_IMAGE -I/path/to/stb"` with the directory that contains the stb header. For a multi-source build, define the implementation macro in one source file and include `rash/data/image.hpp` everywhere else.
 
 ## Read MP3 and M4A
 
 Install FFmpeg 5.1 or newer with its development headers and libraries. Save this as `read_audio.cpp`.
 
 ```cpp
-#include "rash/data/ffmpegAudio.hpp"
+#include "rash/data/audio.hpp"
 
 #include <iostream>
 
@@ -104,8 +104,8 @@ int main(int argc, char** argv) {
 ```
 
 ```sh
-FFMPEG_MODULES="libavformat libavcodec libavutil libswresample"
-c++ -std=c++20 -I. read_audio.cpp $(pkg-config --cflags --libs $FFMPEG_MODULES) -o read_audio
+c++ -std=c++20 -DRASH_ENABLE_FFMPEG_AUDIO -I. read_audio.cpp \
+  $(pkg-config --cflags --libs libavformat libavcodec libavutil libswresample) -o read_audio
 ./read_audio track.m4a
 ```
 
@@ -116,7 +116,7 @@ If your build uses CMake, configure with `-DRASH_ENABLE_FFMPEG_AUDIO=ON` and lin
 Use `TensorDataLoader` when you want `next()` to return a single `Tensor`. The dataset returns one decoded clip as a `TensorMeta` with shape `{frames, channels}`. The loader prepends the batch size, including when the final batch contains one clip.
 
 ```cpp
-#include "rash/data/ffmpegAudio.hpp"
+#include "rash/data/audio.hpp"
 #include "rash/tensorDataLoader.hpp"
 
 #include <iostream>
@@ -156,8 +156,9 @@ int main(int argc, char** argv) {
 Save it as `batch_audio.cpp` and run from the repository root with the FFmpeg and OpenBLAS development packages installed.
 
 ```sh
-FFMPEG_MODULES="libavformat libavcodec libavutil libswresample"
-make batch_audio.cpp CPPFLAGS="$(pkg-config --cflags $FFMPEG_MODULES)" LDLIBS="$(pkg-config --libs $FFMPEG_MODULES)"
+make batch_audio.cpp \
+  CPPFLAGS="-DRASH_ENABLE_FFMPEG_AUDIO $(pkg-config --cflags libavformat libavcodec libavutil libswresample)" \
+  LDLIBS="$(pkg-config --libs libavformat libavcodec libavutil libswresample)"
 ./build/bin/batch_audio track.m4a track.m4a track.m4a
 ```
 

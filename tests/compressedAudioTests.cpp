@@ -1,4 +1,4 @@
-#include "rash/data/ffmpegAudio.hpp"
+#include "rash/data/audio.hpp"
 #include "testSupport.hpp"
 
 #include <cmath>

@@ -490,3 +490,14 @@ Both forward paths reuse the source tensor and allocate one result per slice. Th
 | Read every second column in reverse | 15.59 ms | 120.63 ms | 16.75 ms | 10.31 / 10.36 MiB |
 
 Medians of five rotated runs per path after warmup on macOS arm64 with Apple Clang 21, C++20, and `-O3 -DNDEBUG`. To reproduce, fill a `{16, 192, 256}` tensor with successive doubles starting at 1. Run each operation 100 times and add result elements `(iteration * 557) % outputSize` and `outputSize - 1` to a checksum. Use `x.slice({{}, {32, 160}, {32, 224}})` and `x.slice(-1, std::nullopt, std::nullopt, -2)` for the two cases. Measure elapsed time around the loop with `std::chrono::steady_clock` and peak RSS with `getrusage(RUSAGE_SELF)` on macOS. Checksums matched for every path. The profile covers `TensorMeta` forward slicing. `Tensor::permute()` reuses the existing metadata permutation kernel.
+
+## Consolidated media headers
+
+A file-only executable that calls `readWav()` and `readImage()` was built against the previous and consolidated headers with both optional codecs disabled. Each executable reported 24,000 samples for the same stereo PCM fixture and 9,437,184 pixels for the same RGB PPM fixture.
+
+| Build | Median compile and link time | Stripped executable |
+| --- | ---: | ---: |
+| Previous headers | 529.29 ms | 38,848 bytes |
+| Consolidated headers | 529.59 ms | 38,848 bytes |
+
+Five alternating runs per version after warmup on macOS arm64 with Apple Clang 21, C++20, `-O3 -DNDEBUG`, and `-Wl,-dead_strip,-x`. To reproduce, include `rash/data/audio.hpp` and `rash/data/image.hpp` in one translation unit and call either reader based on a command-line argument. Compile once per run with the appropriate checkout on the include path. Both executables listed only libc++ and libSystem as dynamic dependencies. The timing ranges overlapped. This pass measured build time and binary size because the decoder code was moved without algorithm changes.

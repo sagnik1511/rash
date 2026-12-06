@@ -7,13 +7,12 @@
 #include <string_view>
 #include <vector>
 
+#ifdef RASH_ENABLE_STB_IMAGE
+#define STB_IMAGE_IMPLEMENTATION
+#endif
+
 #include "rash/data/image.hpp"
 #include "testSupport.hpp"
-
-#ifdef RASH_TEST_STB_IMAGE
-#define STB_IMAGE_IMPLEMENTATION
-#include "rash/data/stbImage.hpp"
-#endif
 
 namespace {
 
@@ -118,7 +117,7 @@ void invalidFiles(Fixtures& fixtures) {
                                     "Missing image was accepted");
 }
 
-#ifdef RASH_TEST_STB_IMAGE
+#ifdef RASH_ENABLE_STB_IMAGE
 void pngFile(Fixtures& fixtures) {
     const auto path = fixtures.write("rash-solid-rgb-test.png", "",
         {// PNG with RGB pixels (10, 30, 50) and (20, 40, 60).
@@ -157,7 +156,7 @@ int main() {
         scaledRgb(fixtures);
         rgbAcrossBlocks(fixtures);
         invalidFiles(fixtures);
-#ifdef RASH_TEST_STB_IMAGE
+#ifdef RASH_ENABLE_STB_IMAGE
         pngFile(fixtures);
 #endif
     } catch (const std::exception& error) {
