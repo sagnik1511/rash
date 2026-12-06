@@ -549,6 +549,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/08-layers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Build with neural network layers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -795,6 +822,23 @@
       </span>
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Network and Linear">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#convolution-attention-batchnorm-and-dropout" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Convolution, attention, BatchNorm, and Dropout
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1677,6 +1721,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Network and Linear">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#convolution-attention-batchnorm-and-dropout" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Convolution, attention, BatchNorm, and Dropout
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1990,7 +2051,7 @@
 </table>
 <p><code>TensorMeta</code> arithmetic takes place outside the differentiation graph. Layout transformations return owning values. Reductions default to all axes and drop reduced dimensions unless <code>keepDims</code> is true. Negative axes count from the end. An all-axis reduction without <code>keepDims</code> uses scalar shape <code>{1}</code>. <a href="../tutorials/01-tensors/#reduce-and-keep-an-axis">Visual guide to reductions and singleton axes</a></p>
 <h2 id="activations">Activations<a class="headerlink" href="#activations" title="Permanent link">&para;</a></h2>
-<p>Activation objects are callable with a <code>Tensor</code>. Each returns a tensor of the same shape and participates in backward when its input requires gradients. <a href="../tutorials/03-activations/">Activation curves and row-wise Softmax</a></p>
+<p>Include <code>rash/nn/activations/activation.hpp</code> for the activation family, or use the <code>rash/nn.hpp</code> umbrella for all neural network components. Activation objects are callable with a <code>Tensor</code>. Each returns a tensor of the same shape and participates in backward when its input requires gradients. <a href="../tutorials/03-activations/">Activation curves and row-wise Softmax</a></p>
 <table>
 <thead>
 <tr>
@@ -2000,29 +2061,29 @@
 </thead>
 <tbody>
 <tr>
-<td><code>rash::ReLU{}</code></td>
+<td><code>rash::nn::ReLU{}</code></td>
 <td>Keeps positive inputs and maps negative inputs to zero. Backward uses a compact mask.</td>
 </tr>
 <tr>
-<td><code>rash::LeakyReLU{negativeSlope}</code></td>
+<td><code>rash::nn::LeakyReLU{negativeSlope}</code></td>
 <td>Uses the specified slope on the negative side and in backward at zero. The default slope is <code>0.01</code>.</td>
 </tr>
 <tr>
-<td><code>rash::Sigmoid{}</code></td>
+<td><code>rash::nn::Sigmoid{}</code></td>
 <td>Applies the logistic function elementwise, producing values between 0 and 1.</td>
 </tr>
 <tr>
-<td><code>rash::Tanh{}</code></td>
+<td><code>rash::nn::Tanh{}</code></td>
 <td>Applies the hyperbolic tangent elementwise, producing values between −1 and 1.</td>
 </tr>
 <tr>
-<td><code>rash::Softmax{axis}</code></td>
+<td><code>rash::nn::Softmax{axis}</code></td>
 <td>Converts finite logits into probabilities that sum to 1 along the selected axis. The default axis is <code>-1</code> (last). Negative axes count from the end. An axis outside the input rank throws <code>std::out_of_range</code>.</td>
 </tr>
 </tbody>
 </table>
 <div class="highlight"><pre><span></span><code><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="n">logits</span><span class="p">({</span><span class="mf">1.0</span><span class="p">,</span><span class="w"> </span><span class="mf">2.0</span><span class="p">,</span><span class="w"> </span><span class="mf">3.0</span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="mi">3</span><span class="p">},</span><span class="w"> </span><span class="nb">false</span><span class="p">,</span><span class="w"> </span><span class="s">"logits"</span><span class="p">);</span>
-<span class="k">auto</span><span class="w"> </span><span class="n">probabilities</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">Softmax</span><span class="p">{}(</span><span class="n">logits</span><span class="p">);</span>
+<span class="k">auto</span><span class="w"> </span><span class="n">probabilities</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">Softmax</span><span class="p">{}(</span><span class="n">logits</span><span class="p">);</span>
 </code></pre></div>
 <p>Sigmoid and Softmax avoid exponentiating large positive inputs. Softmax subtracts the largest logit of each slice and computes the coupled backward gradient without allocating a Jacobian matrix.</p>
 <h2 id="dataloader">DataLoader<a class="headerlink" href="#dataloader" title="Permanent link">&para;</a></h2>
@@ -2159,7 +2220,7 @@
 </table>
 <p>Images stay in <code>C × H × W</code> order. Audio stays interleaved as <code>{frames, channels}</code>. Configure augmentation inside the dataset so the same reader can supply training and evaluation samples. <a href="../tutorials/07-dataset-files/#prepare-and-augment-samples">Runnable preprocessing and augmentation example</a> · <a href="../tutorials/07-dataset-files/#image-transforms">Image examples</a> · <a href="../tutorials/07-dataset-files/#audio-transforms">Audio waveforms</a> · <a href="../tutorials/07-dataset-files/#text-transforms">Text examples</a></p>
 <h2 id="network-and-linear">Network and Linear<a class="headerlink" href="#network-and-linear" title="Permanent link">&para;</a></h2>
-<p>Derive from <code>rash::Network</code> and define <code>Tensor forwardImpl(Inputs inputs, bool train)</code>. <code>Inputs</code> is a <code>std::initializer_list&lt;Tensor&gt;</code>. Use ordinary tensor operations in the body, and pass <code>train</code> to child layers. A single-input layer can be called as <code>layer(input, train)</code>.</p>
+<p>Derive from <code>rash::nn::Network</code> and define <code>Tensor forwardImpl(Inputs inputs, bool train)</code>. <code>Inputs</code> is a <code>std::initializer_list&lt;Tensor&gt;</code>. Use ordinary tensor operations in the body, and pass <code>train</code> to child layers. A single-input layer can be called as <code>layer(input, train)</code>.</p>
 <table>
 <thead>
 <tr>
@@ -2190,10 +2251,75 @@
 </tr>
 </tbody>
 </table>
-<p><code>rash::Linear(inFeatures, outFeatures)</code> applies <code>input × weight + bias</code> over the last axis. It accepts one input of shape <code>{..., inFeatures}</code> and returns <code>{..., outFeatures}</code>. The layer initializes weights uniformly within ±1/√inFeatures and biases to zero. Pass a seeded random engine as the third constructor argument to set the draw sequence. <code>weight()</code> and <code>bias()</code> return shared tensor handles for inspection or initialization.</p>
+<p><code>rash::nn::Linear(inFeatures, outFeatures)</code> applies <code>input × weight + bias</code> over the last axis. It accepts one input of shape <code>{..., inFeatures}</code> and returns <code>{..., outFeatures}</code>. The layer initializes weights uniformly within ±1/√inFeatures and biases to zero. Pass a seeded random engine as the third constructor argument to set the draw sequence. <code>weight()</code> and <code>bias()</code> return shared tensor handles for inspection or initialization.</p>
 <p>See the <a href="../tutorials/04-training/">training tutorial</a> for a complete subclass and both forward modes.</p>
+<h3 id="convolution-attention-batchnorm-and-dropout">Convolution, attention, BatchNorm, and Dropout<a class="headerlink" href="#convolution-attention-batchnorm-and-dropout" title="Permanent link">&para;</a></h3>
+<p>Include <code>rash/nn.hpp</code> for layers, activations, and optimizers in <code>rash::nn</code>. The full <code>rash/rash.hpp</code> include also provides them. The four newer layers use the <code>rash::nn::</code> prefix and the same call convention as <code>Linear</code>. Use a family header for a narrow include.</p>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Header</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>MultiheadAttention</code></td>
+<td><code>rash/nn/attention/multihead.hpp</code></td>
+</tr>
+<tr>
+<td><code>Conv2d</code></td>
+<td><code>rash/nn/convolution/conv2d.hpp</code></td>
+</tr>
+<tr>
+<td><code>BatchNorm</code></td>
+<td><code>rash/nn/normalization/batchnorm.hpp</code></td>
+</tr>
+<tr>
+<td><code>Dropout</code></td>
+<td><code>rash/nn/regularization/dropout.hpp</code></td>
+</tr>
+</tbody>
+</table>
+<p>Established names such as <code>rash::Network</code>, <code>rash::Linear</code>, and <code>rash::SGD</code> remain available.</p>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Input and output</th>
+<th>Parameters and mode</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Conv2d(inChannels, outChannels, kernel, stride = 1, padding = 0)</code></td>
+<td><code>[N, C, H, W]</code> → <code>[N, outChannels, outH, outW]</code></td>
+<td>Trainable filters <code>[outChannels, inChannels, kernelH, kernelW]</code> and bias. Kernel, stride, and padding may be square integers or height-width pairs. Padding supplies zeros.</td>
+</tr>
+<tr>
+<td><code>MultiheadAttention(features, heads, causal = false)</code></td>
+<td><code>[N, queryTokens, features]</code> → the same shape</td>
+<td>Four trainable <code>Linear</code> projections named <code>query</code>, <code>key</code>, <code>value</code>, and <code>output</code>. Features must be divisible by the number of heads.</td>
+</tr>
+<tr>
+<td><code>BatchNorm(channels, epsilon = 1e-5, momentum = 0.1)</code></td>
+<td>Nonempty <code>[N, C, ...]</code> → the same shape</td>
+<td>Trainable scale and bias. Training uses batch statistics across <code>N</code> and spatial axes. Evaluation uses the running mean and variance.</td>
+</tr>
+<tr>
+<td><code>Dropout(probability = 0.5)</code> or <code>Dropout(probability, seed)</code></td>
+<td>Any initialized tensor → the same shape</td>
+<td>No parameters. Training keeps each element with probability <code>1 - probability</code> and scales surviving elements by its reciprocal. Evaluation is the identity.</td>
+</tr>
+</tbody>
+</table>
+<p>For each Conv2d spatial axis, the output size is <code>floor((input + 2 * padding - kernel) / stride) + 1</code>. Filters perform cross-correlation, which keeps the kernel in its original orientation. Weights and biases can be initialized through the shared handles returned by <code>weight()</code> and <code>bias()</code>.</p>
+<p>Attention accepts one input for self-attention or three inputs via <code>forward({query, key, value}, train)</code>. The tensors must share batch size and feature count. Key and value must share token count. Causal attention additionally requires equal query and key lengths and masks positions after the query. The score tensor has shape <code>[N, heads, queryTokens, keyTokens]</code>.</p>
+<p>BatchNorm exposes trainable <code>weight()</code> and <code>bias()</code> handles and copies of its statistics through <code>runningMean()</code> and <code>runningVariance()</code>. Training uses population variance for normalization and updates the running variance with the unbiased estimate when a channel has more than one observation. A single observation contributes variance zero. The update weights the new estimate by <code>momentum</code>. Running statistics are outside the optimizer's parameter list.</p>
+<p>Dropout accepts probabilities from zero through one. Zero preserves the input and one produces zeros with zero input gradients during training. A seeded layer owns its random engine. Evaluation consumes no random draws.</p>
+<p>See the <a href="../tutorials/08-layers/">layer tutorial</a> for a convolution block and an attention example.</p>
 <h2 id="optimizers">Optimizers<a class="headerlink" href="#optimizers" title="Permanent link">&para;</a></h2>
-<p>Construct an optimizer once with an initializer list or vector of trainable tensor handles, such as <code>model.parameters()</code>. Each handle shares the parameter storage with your model. Listing two handles to the same tensor registers it once.</p>
+<p>Include <code>rash/nn/optimizers/optimizer.hpp</code> for SGD and Adam, or use <code>rash/nn.hpp</code>. Construct an optimizer once with an initializer list or vector of trainable tensor handles, such as <code>model.parameters()</code>. Each handle shares the parameter storage with your model. Listing two handles to the same tensor registers it once.</p>
 <table>
 <thead>
 <tr>
@@ -2204,12 +2330,12 @@
 </thead>
 <tbody>
 <tr>
-<td><code>rash::SGD({parameters}, learningRate = 0.01, momentum = 0.0)</code></td>
+<td><code>rash::nn::SGD({parameters}, learningRate = 0.01, momentum = 0.0)</code></td>
 <td>Subtracts the gradient times the learning rate. With momentum, it first computes the new velocity as <code>momentum * velocity + gradient</code> and uses velocity for the update.</td>
 <td>None with zero momentum, one double otherwise</td>
 </tr>
 <tr>
-<td><code>rash::Adam({parameters}, learningRate = 0.001, beta1 = 0.9, beta2 = 0.999, epsilon = 1e-8)</code></td>
+<td><code>rash::nn::Adam({parameters}, learningRate = 0.001, beta1 = 0.9, beta2 = 0.999, epsilon = 1e-8)</code></td>
 <td>Tracks moving averages of the gradient and its square. It corrects their initial bias, then divides the corrected first moment by the square root of the corrected second moment plus epsilon.</td>
 <td>Two doubles, plus two beta powers per tensor</td>
 </tr>

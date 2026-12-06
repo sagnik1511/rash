@@ -547,6 +547,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/08-layers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Build with neural network layers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -1472,6 +1499,12 @@
 <li>
 <p>Add opt-in CSV column selection. Indexed CSV reads skip constructing unreturned rows and still validate discarded records and fields. Indexed text reads reuse a buffer for skipped lines. See the <a href="../../tutorials/07-dataset-files/#read-only-the-columns-a-dataset-uses">file-loading tutorial</a>.</p>
 </li>
+<li>
+<p>Add <code>rash::nn::Conv2d</code>, <code>MultiheadAttention</code>, <code>BatchNorm</code>, and <code>Dropout</code> with family headers and the <code>rash/nn.hpp</code> umbrella. See the <a href="../../tutorials/08-layers/">layer tutorial</a>.</p>
+</li>
+<li>
+<p>Move the activation and optimizer headers into their own folders under <code>rash/nn/</code>. Their types remain available through <code>rash::nn</code> and <code>rash/nn.hpp</code>.</p>
+</li>
 </ul>
 <h2 id="verification">Verification<a class="headerlink" href="#verification" title="Permanent link">&para;</a></h2>
 <p>All fifteen CTest entries passed locally on macOS with Apple Clang in C++17 mode and GCC 14 in C++20 mode. The loader and all four file-reader suites passed under AddressSanitizer and UndefinedBehaviorSanitizer. The CSV and PNG tutorial examples ran in both language modes, and the strict Zensical build passed. The optional adapter was also exercised locally with PNG and JPEG fixtures. Linux, Windows, and Docker verification remain in CI.</p>
@@ -1482,6 +1515,7 @@
 <p>After consolidating the media headers, all sixteen CTest entries passed in C++17 and C++20 with FFmpeg enabled. The native audio and image tests passed in the default build, and the optional image suite passed sanitizer checks. The media tutorials ran in both language modes and a two-source build decoded JPEG and PNG.</p>
 <p>With the dataset transforms added, all sixteen CTest entries passed locally in C++17 and C++20. The image, audio, and text suites passed AddressSanitizer and UndefinedBehaviorSanitizer. The real-file augmentation tutorial ran in evaluation and training modes in both C++ versions. The strict Zensical build passed.</p>
 <p>After the CSV and text reader optimizations, the CSV, text, and DataLoader suites passed with Apple Clang in C++17 and C++20. The CSV and text suites passed under AddressSanitizer and UndefinedBehaviorSanitizer. CSV batching and column selection tutorial examples ran in both language modes.</p>
+<p>After adding the layers, all sixteen default CTest entries passed on macOS with Apple Clang in C++17 and GCC 14 in C++20. The layer suite passed AddressSanitizer and UndefinedBehaviorSanitizer, the layer tutorial ran in both modes, and the strict Zensical build passed.</p>
 
 
 

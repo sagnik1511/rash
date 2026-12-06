@@ -549,6 +549,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/08-layers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Build with neural network layers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -1634,7 +1661,7 @@ cmake<span class="w"> </span>--build<span class="w"> </span>build/cpp17<span cla
 ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/cpp17<span class="w"> </span>--output-on-failure
 </code></pre></div>
 <p>Use a separate build directory to change compiler or language mode. Set <code>CXX=g++</code>, <code>CXX=clang++</code>, or an explicit compiler path before configuring. For the C++20 check, use <code>-B build/cpp20 -DCMAKE_CXX_STANDARD=20</code>. On macOS, see the <a href="../quickstart/#macos">OpenBLAS and GCC setup</a>.</p>
-<p>CTest runs four standalone examples, three tensor test suites, an optimizer suite, a network suite, a data loader suite, four file-reader suites with image, audio, and text transform checks, and a two-source-file header integration test. The ANN smoke test uses 20,000 steps. You can pass a different positive step count to the ANN executable. CTest runs plotting demos in separate directories under <code>test-runs/</code>, where they write <code>data.dat</code> and <code>plot.gnu</code>. They also generate <code>plot.png</code> when <code>gnuplot</code> is installed.</p>
+<p>CTest runs four standalone examples, three tensor test suites, an optimizer suite, network and layer suites, a data loader suite, four file-reader suites with image, audio, and text transform checks, and a two-source-file header integration test. The ANN smoke test uses 20,000 steps. You can pass a different positive step count to the ANN executable. CTest runs plotting demos in separate directories under <code>test-runs/</code>, where they write <code>data.dat</code> and <code>plot.gnu</code>. They also generate <code>plot.png</code> when <code>gnuplot</code> is installed.</p>
 <p>Every test source directly includes at least one public RASH header. Use the narrow header for the API under test, such as <code>rash/tensor.hpp</code>, or use the umbrella header <code>rash/rash.hpp</code>. CMake checks the registered sources, including both files in the header integration test. The positional Makefile checks sources under <code>tests/</code> before compiling.</p>
 <table>
 <thead>
@@ -1666,7 +1693,7 @@ ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/cpp17<span 
 </tr>
 <tr>
 <td>Network modules and forward modes</td>
-<td><code>networkTests</code> checks shapes, shared parameters, scoped inference, repeated training, and graph lifetime.</td>
+<td><code>networkTests</code> checks parameter ownership and inference scope. <code>layerTests</code> checks convolution, attention, batch normalization, dropout, and numerical gradients.</td>
 </tr>
 <tr>
 <td>Headers and build integration</td>
@@ -1693,7 +1720,7 @@ cmake<span class="w"> </span>--build<span class="w"> </span>build/ffmpeg<span cl
 ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/ffmpeg<span class="w"> </span>-R<span class="w"> </span><span class="s1">'^compressedAudioTests$'</span><span class="w"> </span>--output-on-failure
 </code></pre></div>
 <h3 id="run-just-the-network-tests">Run just the network tests<a class="headerlink" href="#run-just-the-network-tests" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code>cmake<span class="w"> </span>--build<span class="w"> </span>build/cpp17<span class="w"> </span>--target<span class="w"> </span>networkTests
+<div class="highlight"><pre><span></span><code>cmake<span class="w"> </span>--build<span class="w"> </span>build/cpp17<span class="w"> </span>--target<span class="w"> </span>networkTests<span class="w"> </span>layerTests
 ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/cpp17<span class="w"> </span>-L<span class="w"> </span><span class="s1">'^network$'</span><span class="w"> </span>--output-on-failure
 </code></pre></div>
 <h3 id="run-just-the-optimizer-tests">Run just the optimizer tests<a class="headerlink" href="#run-just-the-optimizer-tests" title="Permanent link">&para;</a></h3>

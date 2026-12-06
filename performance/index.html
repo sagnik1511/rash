@@ -549,6 +549,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/08-layers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Build with neural network layers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -1150,6 +1177,34 @@
       </span>
     </span>
   </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#neural-network-layer-profile" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Neural network layer profile
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Neural network layer profile">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#layer-header-layout" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Layer header layout
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -2326,6 +2381,34 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#neural-network-layer-profile" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Neural network layer profile
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Neural network layer profile">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#layer-header-layout" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Layer header layout
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -3477,6 +3560,63 @@ build/reader-profile/before<span class="w"> </span>csv-all<span class="w"> </spa
 build/reader-profile/after<span class="w"> </span>csv-column<span class="w"> </span>records.csv
 </code></pre></div>
 <p>Use <code>csv-all</code> or <code>csv-sparse</code> for full-row CSV tests and <code>text-all</code> or <code>text-sparse</code> with the text fixture. CSV and text tests passed under AddressSanitizer and UndefinedBehaviorSanitizer. The updated parser also matched full-row and selected-field results and format errors against the previous reader on 2,000 generated fixtures.</p>
+<h2 id="neural-network-layer-profile">Neural network layer profile<a class="headerlink" href="#neural-network-layer-profile" title="Permanent link">&para;</a></h2>
+<p>These baselines use Apple Clang 21 on macOS arm64, C++20, <code>-O3 -DNDEBUG</code>, and OpenBLAS 0.3.29 with one thread. Times and process peak RSS are medians of five runs per workload after ten warmup steps. Training includes gradient clearing and backward. Evaluation uses the same input with recording disabled.</p>
+<table>
+<thead>
+<tr>
+<th>Layer and input</th>
+<th style="text-align: right;">Steps</th>
+<th style="text-align: right;">Training ms / peak MiB</th>
+<th style="text-align: right;">Evaluation ms / peak MiB</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Conv2d, <code>[2, 3, 24, 24]</code>, eight 3 × 3 filters</td>
+<td style="text-align: right;">375</td>
+<td style="text-align: right;">194.64 / 2.48</td>
+<td style="text-align: right;">52.35 / 2.27</td>
+</tr>
+<tr>
+<td>BatchNorm, <code>[8, 16, 16, 16]</code></td>
+<td style="text-align: right;">400</td>
+<td style="text-align: right;">50.32 / 3.52</td>
+<td style="text-align: right;">3.63 / 2.66</td>
+</tr>
+<tr>
+<td>Dropout, <code>[8, 16, 16, 16]</code>, probability 0.25</td>
+<td style="text-align: right;">400</td>
+<td style="text-align: right;">151.79 / 3.47</td>
+<td style="text-align: right;">1.63 / 2.66</td>
+</tr>
+<tr>
+<td>Causal attention, <code>[2, 32, 32]</code>, four heads</td>
+<td style="text-align: right;">600</td>
+<td style="text-align: right;">90.95 / 3.53</td>
+<td style="text-align: right;">46.21 / 2.69</td>
+</tr>
+<tr>
+<td>Causal attention, <code>[2, 32, 32]</code>, one head</td>
+<td style="text-align: right;">600</td>
+<td style="text-align: right;">62.09 / 3.03</td>
+<td style="text-align: right;">24.95 / 2.53</td>
+</tr>
+</tbody>
+</table>
+<p>Conv2d uses a direct kernel and keeps no unfolded image buffer. BatchNorm saves the mean and inverse standard deviation for each channel. Dropout saves one mask byte per element when backward needs it. Attention materializes a query-by-key score matrix for each head, so its memory use grows with both token counts.</p>
+<p>The first attention implementation split and merged the head layout even with one head. Bypassing those copies reduced single-head training from 65.51 to 62.09 ms and evaluation from 26.58 to 24.95 ms. Single-head training peak RSS moved from 3.23 to 3.03 MiB. Four-head runs used the same layout in both builds and timing ranges overlapped. The attention checksums matched.</p>
+<div class="highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>build/profile
+<span class="nv">layer_cxx</span><span class="o">=</span><span class="si">${</span><span class="nv">CXX</span><span class="k">:-</span><span class="nv">c</span><span class="p">++</span><span class="si">}</span>
+<span class="s2">"</span><span class="nv">$layer_cxx</span><span class="s2">"</span><span class="w"> </span>-std<span class="o">=</span>c++20<span class="w"> </span>-O3<span class="w"> </span>-DNDEBUG<span class="w"> </span>-I.<span class="w"> </span>benchmarks/layerProfile.cpp<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="k">$(</span>pkg-config<span class="w"> </span>--cflags-only-I<span class="w"> </span>--libs<span class="w"> </span>openblas<span class="k">)</span><span class="w"> </span>-o<span class="w"> </span>build/profile/layers
+<span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>build/profile/layers<span class="w"> </span>attention-one<span class="w"> </span>train
+</code></pre></div>
+<p>Use <code>conv2d</code>, <code>batchnorm</code>, <code>dropout</code>, or <code>attention</code> as the first argument for the other workloads. Pass <code>eval</code> to profile inference.</p>
+<h3 id="layer-header-layout">Layer header layout<a class="headerlink" href="#layer-header-layout" title="Permanent link">&para;</a></h3>
+<p>Moving the four layer implementations into family directories produced byte-identical <code>__TEXT,__text</code> sections in the before and after <code>layerProfile.cpp</code> executables. The builds used Apple Clang 21, C++20, <code>-O3 -DNDEBUG -Wl,-x</code>, and OpenBLAS 0.3.29. Five alternating single-thread training runs per build had matching checksums and overlapping timing ranges in every workload. Median times in milliseconds before and after were 213.51 / 222.00 for Conv2d, 59.03 / 58.98 for BatchNorm, 176.47 / 177.37 for Dropout, and 117.23 / 119.35 for four-head attention. Median peak RSS was identical for the first three workloads and 3.50 / 3.55 MiB for attention.</p>
+<p>The subsequent <code>rash::nn</code> namespace cleanup removed the four flat forwarding headers. Using the same build flags and training workloads, median times before and after were 287.63 / 313.59 ms for Conv2d, 103.79 / 103.70 ms for BatchNorm, 271.00 / 271.91 ms for Dropout, and 162.90 / 162.91 ms for four-head attention. All five-run timing ranges overlapped and the checksums matched. Both stripped benchmarks occupied 139,840 bytes. Median peak RSS stayed the same for the first three layers and moved from 3.52 to 3.63 MiB for attention.</p>
+<p>Moving the activation and optimizer headers into family folders produced byte-identical machine-code sections in the <code>profile.cpp</code> benchmark built with <code>-DRASH_BENCH_NETWORK</code>. Both stripped binaries occupied 189,440 bytes. Five alternating single-thread runs had matching checksums and overlapping timing ranges. The weighted Softmax benchmark moved from 170.54 to 167.92 ms, and two-layer training with SGD moved from 636.22 to 622.01 ms. Median training RSS at 20,000 steps was 2.55 MiB before and 2.52 MiB after. Builds used Apple Clang 21 on macOS arm64, C++20, <code>-O3 -DNDEBUG -Wl,-x</code>, and OpenBLAS 0.3.29.</p>
 
 
 
