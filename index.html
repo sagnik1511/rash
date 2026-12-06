@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="CPU tensors, matrix multiplication, and reverse-mode autodiff in C++.">
+        <meta name="description" content="High-performance C++ tensor and autograd library for scientific computing.">
       
       
       
@@ -24,7 +24,7 @@
         
       
       
-      <link rel="icon" href="./assets/images/favicon.png">
+      <link rel="icon" href="./assets/brand/favicon.svg">
       <meta name="generator" content="zensical-0.1.3">
     
     
@@ -60,6 +60,8 @@
         <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
       
     
+    
+      <link rel="stylesheet" href="./stylesheets/branding.css">
     
     <script>__md_scope=new URL(".",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
@@ -100,10 +102,9 @@
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
     <a href="" title="RASH" class="md-header__button md-logo" aria-label="RASH" data-md-component="logo">
-      
-  
-  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-book-open" viewBox="0 0 24 24"><path d="M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>
-
+      <img class="rash-light-art" src="./assets/brand/logo-glacier.png" alt="">
+<img class="rash-dark-art" src="./assets/brand/logo-graphite.png" alt="">
+<span class="rash-ribbon-motion" aria-hidden="true"></span>
     </a>
     <label class="md-header__button md-icon" for="__drawer">
       
@@ -211,10 +212,9 @@
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
     <a href="" title="RASH" class="md-nav__button md-logo" aria-label="RASH" data-md-component="logo">
-      
-  
-  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-book-open" viewBox="0 0 24 24"><path d="M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>
-
+      <img class="rash-light-art" src="./assets/brand/logo-glacier.png" alt="">
+<img class="rash-dark-art" src="./assets/brand/logo-graphite.png" alt="">
+<span class="rash-ribbon-motion" aria-hidden="true"></span>
     </a>
     RASH
   </label>
@@ -675,6 +675,32 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="./branding/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Branding
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
     
     
     
@@ -684,10 +710,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
         
           
-          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
             
   
   
@@ -705,8 +731,8 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_8">
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_9">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -1315,8 +1341,15 @@
   
 
 
-<h1 id="rash-documentation">RASH documentation<a class="headerlink" href="#rash-documentation" title="Permanent link">&para;</a></h1>
-<p>RASH combines contiguous CPU tensors, OpenBLAS-backed matrix multiplication, and a small reverse-mode differentiation engine.</p>
+<h1 id="documentation">Documentation<a class="headerlink" href="#documentation" title="Permanent link">&para;</a></h1>
+<div class="rash-brand-hero">
+  <img class="rash-light-art" src="assets/brand/glacier-light.svg" width="1120" height="280"
+       alt="RASH — Robust Algebraic System for Hypercomputing">
+  <img class="rash-dark-art" src="assets/brand/graphite-dark.svg" width="1120" height="280"
+       alt="RASH — Robust Algebraic System for Hypercomputing">
+</div>
+
+<p><strong>RASH</strong> stands for <strong>Robust Algebraic System for Hypercomputing</strong>. It is a high-performance C++ tensor and autograd library for scientific computing. It combines contiguous CPU tensors, OpenBLAS-backed matrix multiplication, and a small reverse-mode differentiation engine.</p>
 <table>
 <thead>
 <tr>
