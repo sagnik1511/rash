@@ -19,6 +19,24 @@
 inline const char* bool2String(bool val) { return val ? "true" : "false"; }
 
 namespace rash {
+namespace detail {
+
+inline thread_local bool recordingGradients = true;
+
+inline bool recordOperation(bool requiresGrad) { return requiresGrad && recordingGradients; }
+
+class InferenceGuard {
+   public:
+    InferenceGuard() { recordingGradients = false; }
+    ~InferenceGuard() { recordingGradients = previous_; }
+    InferenceGuard(const InferenceGuard&) = delete;
+    InferenceGuard& operator=(const InferenceGuard&) = delete;
+
+   private:
+    bool previous_ = recordingGradients;
+};
+
+}  // namespace detail
 
 /**
  * @brief TensorImpl class represents the implementation details of a tensor.
@@ -239,13 +257,14 @@ class Tensor {
     /**
      * @brief Returns Shape of the Tensor
      */
-    std::vector<int> shape() { return impl->data_.shape(); }
+    std::vector<int> shape() const { return impl->data_.shape(); }
 
     /**
      * @brief Adds two tensors.
      */
-    Tensor operator+(const Tensor& other) {
-        Tensor out(this->impl->data_ + other.impl->data_, this->impl->requiresGrad || other.impl->requiresGrad, "add");
+    Tensor operator+(const Tensor& other) const {
+        Tensor out(impl->data_ + other.impl->data_,
+                   detail::recordOperation(impl->requiresGrad || other.impl->requiresGrad), "add");
         if (out.impl->requiresGrad) {
             out.impl->prev = {impl, other.impl};
             out.impl->_backward = [](const TensorImpl& node, const TensorMeta& incGrad) {
@@ -265,8 +284,8 @@ class Tensor {
     /**
      * @brief Negates a tensor.
      */
-    Tensor operator-() {
-        Tensor out(-impl->data_, impl->requiresGrad, "neg");
+    Tensor operator-() const {
+        Tensor out(-impl->data_, detail::recordOperation(impl->requiresGrad), "neg");
         if (out.impl->requiresGrad) {
             out.impl->prev = {impl};
             out.impl->_backward = [](const TensorImpl& node, const TensorMeta& incGrad) {
@@ -283,8 +302,9 @@ class Tensor {
     /**
      * @brief Substracts two tensors.
      */
-    Tensor operator-(const Tensor& other) {
-        Tensor out(this->impl->data_ - other.impl->data_, this->impl->requiresGrad || other.impl->requiresGrad, "sub");
+    Tensor operator-(const Tensor& other) const {
+        Tensor out(impl->data_ - other.impl->data_,
+                   detail::recordOperation(impl->requiresGrad || other.impl->requiresGrad), "sub");
 
         if (out.impl->requiresGrad) {
             out.impl->prev = {impl, other.impl};
@@ -305,8 +325,9 @@ class Tensor {
     /**
      * @brief Multiplies two tensors.
      */
-    Tensor operator*(const Tensor& other) {
-        Tensor out(this->impl->data_ * other.impl->data_, this->impl->requiresGrad || other.impl->requiresGrad, "mul");
+    Tensor operator*(const Tensor& other) const {
+        Tensor out(impl->data_ * other.impl->data_,
+                   detail::recordOperation(impl->requiresGrad || other.impl->requiresGrad), "mul");
 
         if (out.impl->requiresGrad) {
             out.impl->prev = {impl, other.impl};
@@ -327,8 +348,9 @@ class Tensor {
     /**
      * @brief Divides two tensors.
      */
-    Tensor operator/(const Tensor& other) {
-        Tensor out(impl->data_ / other.impl->data_, impl->requiresGrad || other.impl->requiresGrad, "div");
+    Tensor operator/(const Tensor& other) const {
+        Tensor out(impl->data_ / other.impl->data_,
+                   detail::recordOperation(impl->requiresGrad || other.impl->requiresGrad), "div");
 
         if (out.impl->requiresGrad) {
             out.impl->prev = {impl, other.impl};
@@ -356,7 +378,7 @@ class Tensor {
     /**
      * @brief Greater than comparison of two tensors.
      */
-    Tensor operator>(const Tensor& other) {
+    Tensor operator>(const Tensor& other) const {
         Tensor out(impl->data_ > other.impl->data_, false, "gt");
 
         return out;
@@ -365,7 +387,7 @@ class Tensor {
     /**
      * @brief Greater than equals to comparison of two tensors.
      */
-    Tensor operator>=(const Tensor& other) {
+    Tensor operator>=(const Tensor& other) const {
         Tensor out(impl->data_ >= other.impl->data_, false, "ge");
 
         return out;
@@ -374,7 +396,7 @@ class Tensor {
     /**
      * @brief Less than comparison of two tensors.
      */
-    Tensor operator<(const Tensor& other) {
+    Tensor operator<(const Tensor& other) const {
         Tensor out(impl->data_ < other.impl->data_, false, "lt");
 
         return out;
@@ -383,7 +405,7 @@ class Tensor {
     /**
      * @brief Less than equals to comparison of two tensors.
      */
-    Tensor operator<=(const Tensor& other) {
+    Tensor operator<=(const Tensor& other) const {
         Tensor out(impl->data_ <= other.impl->data_, false, "le");
 
         return out;
@@ -392,8 +414,8 @@ class Tensor {
     /**
      * @brief Computes element-wise exponential of the tensor.
      */
-    Tensor exp() {
-        Tensor out(TensorMeta::exp(impl->data_), impl->requiresGrad, "exp");
+    Tensor exp() const {
+        Tensor out(TensorMeta::exp(impl->data_), detail::recordOperation(impl->requiresGrad), "exp");
         if (out.impl->requiresGrad) {
             out.impl->prev = {impl};
             out.impl->_backward = [expVal = out.impl->data_](const TensorImpl& node, const TensorMeta& incGrad) {
@@ -404,7 +426,7 @@ class Tensor {
         return out;
     }
 
-    Tensor exp2() {
+    Tensor exp2() const {
         return unaryMath(TensorMeta::exp2, "exp2", [](double value, double result, double gradient) {
             // The derivative can remain finite just past the forward overflow boundary.
             const double slope = std::isinf(result) ? std::exp2(value - 1.0) * (2.0 * ln2)
@@ -413,7 +435,7 @@ class Tensor {
         });
     }
 
-    Tensor expm1() {
+    Tensor expm1() const {
         return unaryMath(TensorMeta::expm1, "expm1", [](double value, double, double gradient) {
             return gradient * std::exp(value);
         });
@@ -423,7 +445,7 @@ class Tensor {
      * @brief Returns the transpose of the tensor.
      */
     Tensor T() const {
-        Tensor out(impl->data_.T(), impl->requiresGrad, "transpose");
+        Tensor out(impl->data_.T(), detail::recordOperation(impl->requiresGrad), "transpose");
         if (out.impl->requiresGrad) {
             out.impl->prev = {impl};
             out.impl->_backward = [](const TensorImpl& node, const TensorMeta& incGrad) {
@@ -441,8 +463,8 @@ class Tensor {
      * @brief Computes matrix multiplication of two tensors.
      */
     static Tensor matmul(const Tensor& t1, const Tensor& t2) {
-        Tensor out(TensorMeta::matmul(t1.impl->data_, t2.impl->data_), t1.impl->requiresGrad || t2.impl->requiresGrad,
-                   "matmul");
+        Tensor out(TensorMeta::matmul(t1.impl->data_, t2.impl->data_),
+                   detail::recordOperation(t1.impl->requiresGrad || t2.impl->requiresGrad), "matmul");
         if (out.impl->requiresGrad) {
             out.impl->prev = {t1.impl, t2.impl};
             out.impl->_backward = [](const TensorImpl& node, const TensorMeta& incGrad) {
@@ -460,8 +482,8 @@ class Tensor {
     }
 
     /// Raise each element to a scalar exponent.
-    Tensor pow(double n) {
-        Tensor out(TensorMeta::pow(impl->data_, n), impl->requiresGrad, "pow");
+    Tensor pow(double n) const {
+        Tensor out(TensorMeta::pow(impl->data_, n), detail::recordOperation(impl->requiresGrad), "pow");
         if (out.impl->requiresGrad) {
             out.impl->prev = {impl};
             out.impl->_backward = [n](const TensorImpl& node, const TensorMeta& incGrad) {
@@ -488,67 +510,67 @@ class Tensor {
         return out;
     }
 
-    Tensor sqrt() {
+    Tensor sqrt() const {
         return unaryMath(TensorMeta::sqrt, "sqrt", [](double, double result, double gradient) {
             return gradient / (2.0 * result);
         });
     }
 
-    Tensor log() {
+    Tensor log() const {
         return unaryMath(TensorMeta::log, "log", [](double value, double, double gradient) {
             return value < 0.0 ? std::numeric_limits<double>::quiet_NaN() : gradient / value;
         });
     }
 
-    Tensor log2() {
+    Tensor log2() const {
         return unaryMath(TensorMeta::log2, "log2", [](double value, double, double gradient) {
             return logarithmGradient(value, gradient, ln2);
         });
     }
 
-    Tensor log10() {
+    Tensor log10() const {
         return unaryMath(TensorMeta::log10, "log10", [](double value, double, double gradient) {
             return logarithmGradient(value, gradient, ln10);
         });
     }
 
-    Tensor log1p() {
+    Tensor log1p() const {
         return unaryMath(TensorMeta::log1p, "log1p", [](double value, double, double gradient) {
             return value < -1.0 ? std::numeric_limits<double>::quiet_NaN() : gradient / (1.0 + value);
         });
     }
 
-    Tensor sin() {
+    Tensor sin() const {
         return unaryMath(TensorMeta::sin, "sin", [](double value, double, double gradient) {
             return gradient * std::cos(value);
         });
     }
 
-    Tensor cos() {
+    Tensor cos() const {
         return unaryMath(TensorMeta::cos, "cos", [](double value, double, double gradient) {
             return -gradient * std::sin(value);
         });
     }
 
-    Tensor tan() {
+    Tensor tan() const {
         return unaryMath(TensorMeta::tan, "tan", [](double, double result, double gradient) {
             return gradient * (1.0 + result * result);
         });
     }
 
-    Tensor asin() {
+    Tensor asin() const {
         return unaryMath(TensorMeta::asin, "asin", [](double value, double, double gradient) {
             return gradient / std::sqrt((1.0 - value) * (1.0 + value));
         });
     }
 
-    Tensor acos() {
+    Tensor acos() const {
         return unaryMath(TensorMeta::acos, "acos", [](double value, double, double gradient) {
             return -gradient / std::sqrt((1.0 - value) * (1.0 + value));
         });
     }
 
-    Tensor atan() {
+    Tensor atan() const {
         return unaryMath(TensorMeta::atan, "atan", [](double value, double, double gradient) {
             const double radius = std::hypot(1.0, value);
             return (gradient / radius) / radius;
@@ -557,8 +579,8 @@ class Tensor {
 
     /// Compute the signed angle in radians using broadcast-compatible coordinates.
     static Tensor atan2(const Tensor& y, const Tensor& x) {
-        Tensor out(TensorMeta::atan2(y.impl->data_, x.impl->data_), y.impl->requiresGrad || x.impl->requiresGrad,
-                   "atan2");
+        Tensor out(TensorMeta::atan2(y.impl->data_, x.impl->data_),
+                   detail::recordOperation(y.impl->requiresGrad || x.impl->requiresGrad), "atan2");
         if (out.impl->requiresGrad) {
             out.impl->prev = {y.impl, x.impl};
             out.impl->_backward = [](const TensorImpl& node, const TensorMeta& incoming) {
@@ -571,13 +593,13 @@ class Tensor {
         return out;
     }
 
-    Tensor sinh() {
+    Tensor sinh() const {
         return unaryMath(TensorMeta::sinh, "sinh", [](double value, double, double gradient) {
             return gradient * std::cosh(value);
         });
     }
 
-    Tensor cosh() {
+    Tensor cosh() const {
         return unaryMath(TensorMeta::cosh, "cosh", [](double value, double, double gradient) {
             return gradient * std::sinh(value);
         });
@@ -692,8 +714,8 @@ class Tensor {
     }
 
     template <typename Forward, typename Backward>
-    Tensor unaryMath(Forward forward, const char* tag, Backward backward) {
-        Tensor out(forward(impl->data_), impl->requiresGrad, tag);
+    Tensor unaryMath(Forward forward, const char* tag, Backward backward) const {
+        Tensor out(forward(impl->data_), detail::recordOperation(impl->requiresGrad), tag);
         if (out.impl->requiresGrad) {
             out.impl->prev = {impl};
             out.impl->_backward = [backward](const TensorImpl& node, const TensorMeta& incoming) {

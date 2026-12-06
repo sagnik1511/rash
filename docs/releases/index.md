@@ -24,7 +24,8 @@ Historical versions were assigned from Git history. Their status refers to the s
 | [0.0.0.13](0.0.0.13.md) | Committed | 2026-12-06 | [`15d2c0a`](https://github.com/sagnik1511/rash/commit/15d2c0af765e2702a4a857244e4768a2d1650471) | SGD, momentum, and Adam |
 | [0.0.0.14](0.0.0.14.md) | Committed | 2026-12-06 | [`c9da119`](https://github.com/sagnik1511/rash/commit/c9da119647dfa06a86dd2a91586f5f3d2894bb14) | Fractional powers and differentiable logarithmic and trigonometric math |
 | [0.0.0.15](0.0.0.15.md) | Committed | 2026-12-06 | [`1de2a8d`](https://github.com/sagnik1511/rash/commit/1de2a8d018115f93e6da0890d9889ea4c6cf3a75) | Fewer temporary buffers in elementwise backward |
-| [0.0.0.16](0.0.0.16.md) | Pending | — | Working tree | Shape-first tensor initialization and seedable random modes |
+| [0.0.0.16](0.0.0.16.md) | Committed | 2026-12-06 | [`f75620b`](https://github.com/sagnik1511/rash/commit/f75620bad87928534b91a71bacd8eb0ee388fb42) | Shape-first tensor initialization and seedable random modes |
+| [0.0.0.17](0.0.0.17.md) | Pending | — | Working tree | Network and Linear modules with training and inference forward modes |
 
 ## Maintain the history
 

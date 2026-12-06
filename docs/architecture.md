@@ -11,6 +11,7 @@
 | `rash/rash.hpp` | Public umbrella header. |
 | `rash/tensor.hpp` | Shared handles, graph recording, backward scheduling, and gradient accumulation. |
 | `rash/tensorMeta.hpp` | Owning row-major storage, shape operations, elementwise arithmetic, reductions, and CBLAS dispatch. |
+| `rash/nn/network.hpp`, `rash/nn/linear.hpp` | Named child layers, parameter discovery, and forward modes. |
 | `rash/nn/activation.hpp` | The [activation interface and functions](api.md#activations). |
 | `tests/` | Standalone examples and the tensor regression executable. |
 
@@ -31,6 +32,12 @@ Matrix multiplication has distinct rules for the matrix axes and the leading bat
 | `{..., M, K}` | `{..., K, N}` | Broadcast batch axes followed by `{M, N}`. |
 
 Regular 2D matmul dispatches directly to row-major `cblas_dgemm`. Batched matmul computes offsets into the two input buffers and calls GEMM for each batch. In backward, the matrix products for the two input gradients pass transpose flags to BLAS. An explicit transpose or permutation still creates an owning output. At the metadata level, `transpose()` swaps two axes and `T()` reverses the axes.
+
+## Network forward modes
+
+A network owns its child layers. Trainable layers own their parameter tensors and expose them through recursive registration. Intermediate tensors belong to each forward call and its autograd graph. The training loop builds a fresh graph, calls `loss.backward()`, and updates the registered parameters.
+
+An inference call scopes gradient recording to the current thread for the duration of forward. Standard tensor operations and activations skip graph construction inside that scope, including nested child calls. A layer's parameter handles retain their gradient-tracking flags for later training calls.
 
 ## Reverse-mode autograd
 

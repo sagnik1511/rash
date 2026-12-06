@@ -59,4 +59,7 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
 
     add_rash_test(optimizerTests tests/optimizerTests.cpp)
     set_tests_properties(optimizerTests PROPERTIES LABELS optimizer)
+
+    add_rash_test(networkTests tests/networkTests.cpp)
+    set_tests_properties(networkTests PROPERTIES LABELS network)
 endif()

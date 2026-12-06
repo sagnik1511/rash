@@ -285,3 +285,36 @@ OPENBLAS_NUM_THREADS=1 build/profile/init-inplace initialize-small
 ```
 
 Use `initialize-large` for the larger tensors. Repeat with `-DRASH_BENCH_ALLOCATIONS` to count allocations.
+
+## Network forward modes
+
+The training comparison uses commit `f75620b` as the baseline. Both paths use grouped SGD, identical initial weights and inputs, and the same two-layer ANN for 30,000 steps. The second comparison runs the same module and fixed inputs for 30,000 prediction calls, first recording forward graphs and then using inference mode. It measures forward only.
+
+The builds ran on macOS arm64 with Apple Clang 21, C++20, `-O3 -DNDEBUG`, and OpenBLAS 0.3.29 with one thread. Each workload warms up. Timings are medians from seven runs per path with alternating order. Allocation counts come from separate instrumented builds that count C++ `operator new` calls.
+
+| Workload | Mode | Median time | C++ allocation calls |
+| --- | --- | ---: | ---: |
+| Training | Manual tensor wiring | 411.53 ms | 1,650,043 |
+| Training | Network with Linear layers | 416.56 ms | 1,650,068 |
+| Prediction | Forward with graph recording | 218.26 ms | 750,046 |
+| Prediction | Forward in inference mode | 106.34 ms | 540,046 |
+
+Training loss checksums matched. The module build took about 1.2% longer at the median, with timing ranges of 402.92–414.73 ms for manual wiring and 414.23–420.72 ms for the module. For forward-only prediction, inference reduced median runtime by about 51% and saved 210,000 allocation calls with the same output checksum. Median resident memory stayed flat at the 1,000-, 10,000-, and 20,000-step samples for each path.
+
+### Reproduce the network comparison
+
+```sh
+mkdir -p build/profile/network-base
+git archive f75620b rash | tar -x -C build/profile/network-base
+cxx=${CXX:-c++}
+"$cxx" -std=c++20 -O3 -DNDEBUG -DRASH_BENCH_GROUPED_SGD -Ibuild/profile/network-base \
+  benchmarks/profile.cpp $(pkg-config --cflags-only-I --libs openblas) -o build/profile/network-before
+"$cxx" -std=c++20 -O3 -DNDEBUG -DRASH_BENCH_NETWORK -I. \
+  benchmarks/profile.cpp $(pkg-config --cflags-only-I --libs openblas) -o build/profile/network-after
+OPENBLAS_NUM_THREADS=1 build/profile/network-before training
+OPENBLAS_NUM_THREADS=1 build/profile/network-after training
+OPENBLAS_NUM_THREADS=1 build/profile/network-after network-forward-train
+OPENBLAS_NUM_THREADS=1 build/profile/network-after network-forward-eval
+```
+
+Repeat with `-DRASH_BENCH_ALLOCATIONS` on both builds for allocation counts. The workloads report resident memory checkpoints on macOS.

@@ -51,7 +51,7 @@ class ReLU : public Activation {
      */
     virtual Tensor forward(const Tensor& t) override {
         const auto& input = t.impl->data_;
-        if (!t.impl->requiresGrad) {
+        if (!detail::recordOperation(t.impl->requiresGrad)) {
             return Tensor(TensorMeta::transform(input, [](double value) { return value < 0.0 ? 0.0 : value; }),
                           false, "relu");
         }
@@ -86,7 +86,7 @@ namespace detail {
 
 template <typename Forward, typename Derivative>
 Tensor pointwiseActivation(const Tensor& t, const char* tag, Forward forward, Derivative derivative) {
-    Tensor out(TensorMeta::transform(t.impl->data_, forward), t.impl->requiresGrad, tag);
+    Tensor out(TensorMeta::transform(t.impl->data_, forward), recordOperation(t.impl->requiresGrad), tag);
     if (out.impl->requiresGrad) {
         out.impl->prev = {t.impl};
         out.impl->_backward = [derivative](const TensorImpl& node, const TensorMeta& incoming) {
@@ -181,7 +181,7 @@ class Softmax : public Activation {
             }
         });
 
-        Tensor out(std::move(values), t.impl->requiresGrad, "softmax");
+        Tensor out(std::move(values), detail::recordOperation(t.impl->requiresGrad), "softmax");
         if (out.impl->requiresGrad) {
             out.impl->prev = {t.impl};
             out.impl->_backward = [slices](const TensorImpl& node, const TensorMeta& incoming) {

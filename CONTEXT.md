@@ -11,6 +11,7 @@ RASH is a small CPU tensor and reverse-mode autodiff library. The headers are th
 | Tensor semantics, shape checks, layout, reductions, or BLAS dispatch | `rash/tensorMeta.hpp` |
 | Graph lifecycle, gradient propagation, or public tensor behavior | `rash/tensor.hpp` |
 | Activation values or saved masks | `rash/nn/activation.hpp` |
+| Child-layer ownership, inference mode, and affine layers | `rash/nn/network.hpp` and `rash/nn/linear.hpp` |
 | Parameter updates and optimizer history | `rash/nn/optimizer.hpp` and `tests/optimizerTests.cpp` |
 | Long-running loops and output behavior | `tests/aSimpleANNNetwork.cpp` and [optimization demos](docs/development.md#configure-and-test) |
 | Tensor and autograd checks | `tests/tensorMetaTests.cpp`, `tests/tensorTests.cpp`, and `tests/tensorRegression.cpp` |

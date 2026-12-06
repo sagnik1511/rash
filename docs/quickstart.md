@@ -84,7 +84,7 @@ OPENBLAS_NUM_THREADS=1 ./build/cpp17/aSimpleANNNetwork 20000
 
 CMake defaults to C++17. For a C++20 build, configure a fresh directory with `-B build/cpp20 -DCMAKE_CXX_STANDARD=20`.
 
-The example trains a two-layer network to approximate `sin(x)` using [SGD](api.md#optimizers) over the full dataset. It prints the sum of squared errors every 1,000 steps and at the final step. Pass a positive iteration count for a short smoke run, or omit it to use the default configured in `tests/aSimpleANNNetwork.cpp`. Weight initialization and data order are randomized.
+The example trains a two-layer [network](api.md#network-and-linear) to approximate `sin(x)` using [SGD](api.md#optimizers) over the full dataset. It prints the sum of squared errors every 1,000 steps and at the final step. Pass a positive iteration count for a short smoke run, or omit it to use the default configured in `tests/aSimpleANNNetwork.cpp`. Weight initialization and data order are randomized.
 
 ![One ANN step. The code reuses inputs and parameters, clears parameter gradients, runs the forward pass, backpropagates from squared errors, and updates the parameters.](diagrams/training-loop.svg)
 

@@ -22,6 +22,14 @@
 #define DOUBLE_MAX std::numeric_limits<double>::infinity()
 
 namespace rash {
+namespace detail {
+
+inline std::mt19937& defaultRandomEngine() {
+    static thread_local std::mt19937 engine(std::random_device{}());
+    return engine;
+}
+
+}  // namespace detail
 
 /**
  * @class TensorMeta
@@ -30,11 +38,6 @@ namespace rash {
 class TensorMeta {
     int numel = 0;
     std::vector<int> tensorSize;
-
-    static std::mt19937& defaultRandomEngine() {
-        static thread_local std::mt19937 engine(std::random_device{}());
-        return engine;
-    }
 
     static int checkedNumel(const std::vector<int>& shape) {
         int nonzeroProduct = 1;
@@ -113,7 +116,7 @@ class TensorMeta {
         if (!rawData.empty()) init("uniform");
     }
 
-    void init(std::string_view mode) { init(mode, defaultRandomEngine()); }
+    void init(std::string_view mode) { init(mode, detail::defaultRandomEngine()); }
 
     template <typename Engine>
     void init(std::string_view mode, Engine& engine) {
@@ -420,6 +423,8 @@ class TensorMeta {
      * @return The number of dimensions.
      */
     int ndim() const { return tensorSize.size(); }
+
+    int size(int axis) const { return tensorSize[normalizeAxis(axis, ndim())]; }
 
     /**
      * @brief Returns the shape of the tensor.

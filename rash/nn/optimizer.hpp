@@ -13,11 +13,12 @@
 namespace rash {
 namespace detail {
 
-inline std::vector<std::shared_ptr<TensorImpl>> optimizerParameters(std::initializer_list<Tensor> tensors) {
+inline std::vector<std::shared_ptr<TensorImpl>> optimizerParameters(const Tensor* tensors, std::size_t count) {
     std::vector<std::shared_ptr<TensorImpl>> parameters;
-    parameters.reserve(tensors.size());
+    parameters.reserve(count);
     std::unordered_set<const TensorImpl*> seen;
-    for (const auto& tensor : tensors) {
+    for (std::size_t i = 0; i < count; ++i) {
+        const auto& tensor = tensors[i];
         if (!tensor.impl || !tensor.impl->requiresGrad) {
             throw std::invalid_argument("Optimizer parameters must track gradients");
         }
@@ -46,15 +47,10 @@ inline double optimizerDecay(double value, const char* message) {
 class SGD {
    public:
     SGD(std::initializer_list<Tensor> parameters, double learningRate = 0.01, double momentum = 0.0)
-        : learningRate_(detail::optimizerLearningRate(learningRate)),
-          momentum_(detail::optimizerDecay(momentum, "SGD momentum must be in [0, 1)")),
-          parameters_(detail::optimizerParameters(parameters)) {
-        if (momentum_ == 0.0) return;
-        velocity_.reserve(parameters_.size());
-        for (const auto& parameter : parameters_) {
-            velocity_.emplace_back(parameter->data_.rawData.size(), 0.0);
-        }
-    }
+        : SGD(parameters.begin(), parameters.size(), learningRate, momentum) {}
+
+    SGD(const std::vector<Tensor>& parameters, double learningRate = 0.01, double momentum = 0.0)
+        : SGD(parameters.data(), parameters.size(), learningRate, momentum) {}
 
     void zeroGrad() {
         for (const auto& parameter : parameters_) parameter->zeroGrad();
@@ -81,6 +77,17 @@ class SGD {
     }
 
    private:
+    SGD(const Tensor* parameters, std::size_t count, double learningRate, double momentum)
+        : learningRate_(detail::optimizerLearningRate(learningRate)),
+          momentum_(detail::optimizerDecay(momentum, "SGD momentum must be in [0, 1)")),
+          parameters_(detail::optimizerParameters(parameters, count)) {
+        if (momentum_ == 0.0) return;
+        velocity_.reserve(parameters_.size());
+        for (const auto& parameter : parameters_) {
+            velocity_.emplace_back(parameter->data_.rawData.size(), 0.0);
+        }
+    }
+
     double learningRate_;
     double momentum_;
     std::vector<std::shared_ptr<TensorImpl>> parameters_;
@@ -92,20 +99,11 @@ class Adam {
    public:
     Adam(std::initializer_list<Tensor> parameters, double learningRate = 0.001,
          double beta1 = 0.9, double beta2 = 0.999, double epsilon = 1e-8)
-        : learningRate_(detail::optimizerLearningRate(learningRate)),
-          beta1_(detail::optimizerDecay(beta1, "Adam beta1 must be in [0, 1)")),
-          beta2_(detail::optimizerDecay(beta2, "Adam beta2 must be in [0, 1)")),
-          epsilon_(epsilon),
-          parameters_(detail::optimizerParameters(parameters)) {
-        if (!std::isfinite(epsilon_) || epsilon_ <= 0.0) {
-            throw std::invalid_argument("Adam epsilon must be finite and positive");
-        }
+        : Adam(parameters.begin(), parameters.size(), learningRate, beta1, beta2, epsilon) {}
 
-        state_.reserve(parameters_.size());
-        for (const auto& parameter : parameters_) {
-            state_.emplace_back(parameter->data_.rawData.size());
-        }
-    }
+    Adam(const std::vector<Tensor>& parameters, double learningRate = 0.001,
+         double beta1 = 0.9, double beta2 = 0.999, double epsilon = 1e-8)
+        : Adam(parameters.data(), parameters.size(), learningRate, beta1, beta2, epsilon) {}
 
     void zeroGrad() {
         for (const auto& parameter : parameters_) parameter->zeroGrad();
@@ -137,6 +135,23 @@ class Adam {
     }
 
    private:
+    Adam(const Tensor* parameters, std::size_t count, double learningRate,
+         double beta1, double beta2, double epsilon)
+        : learningRate_(detail::optimizerLearningRate(learningRate)),
+          beta1_(detail::optimizerDecay(beta1, "Adam beta1 must be in [0, 1)")),
+          beta2_(detail::optimizerDecay(beta2, "Adam beta2 must be in [0, 1)")),
+          epsilon_(epsilon),
+          parameters_(detail::optimizerParameters(parameters, count)) {
+        if (!std::isfinite(epsilon_) || epsilon_ <= 0.0) {
+            throw std::invalid_argument("Adam epsilon must be finite and positive");
+        }
+
+        state_.reserve(parameters_.size());
+        for (const auto& parameter : parameters_) {
+            state_.emplace_back(parameter->data_.rawData.size());
+        }
+    }
+
     struct Moments {
         double first = 0.0;
         double second = 0.0;

@@ -110,7 +110,7 @@ See the [tensor math tutorial](tutorials/05-tensor-math.md) for a full example w
 | Task | API |
 | --- | --- |
 | Create storage | `TensorMeta(double)`, `TensorMeta(std::vector<int> shape)`, `TensorMeta(std::vector<double> data, std::vector<int> shape)` |
-| Inspect layout | `shape()`, `ndim()`, `rawData` |
+| Inspect layout | `shape()`, `ndim()`, `size(axis)`, `rawData` |
 | Fill existing storage | `init(mode)`, `init(mode, engine)`, `fillRandomData(engine, distribution)` |
 | Multiply matrices | `TensorMeta::matmul(left, right)` |
 | Apply unary math | `TensorMeta::exp(x)`, `exp2(x)`, `expm1(x)`, `pow(x, n)`, `sqrt(x)`, `log(x)`, `log2(x)`, `log10(x)`, `log1p(x)`, `sin(x)`, `cos(x)`, `tan(x)`, `asin(x)`, `acos(x)`, `atan(x)`, `sinh(x)`, `cosh(x)`, `abs(x)` |
@@ -139,9 +139,25 @@ auto probabilities = rash::Softmax{}(logits);
 
 Sigmoid and Softmax avoid exponentiating large positive inputs. Softmax subtracts the largest logit of each slice and computes the coupled backward gradient without allocating a Jacobian matrix.
 
+## Network and Linear
+
+Derive from `rash::Network` and define `Tensor forwardImpl(Inputs inputs, bool train)`. `Inputs` is a `std::initializer_list<Tensor>`. Use ordinary tensor operations in the body, and pass `train` to child layers. A single-input layer can be called as `layer(input, train)`.
+
+| API | Behavior |
+| --- | --- |
+| `model.forward({inputs}, true)` | Runs the forward pass and records operations that require gradients. Call `loss.backward()` explicitly to accumulate them. |
+| `model.forward({inputs}, false)` | Runs inference with gradient recording disabled for the call and its child calls, then restores the caller's recording mode. |
+| `addModule<Layer>(name, args...)` | In a subclass, constructs and owns a child layer and returns a reference to it. Reusing that reference in forward shares the layer's parameters. |
+| `registerParameter(name, tensor)` | In a subclass, registers a trainable tensor owned by the layer. Built-in layers register their own parameters. |
+| `parameters()`, `namedParameters()` | Collect trainable handles recursively in registration order. Shared tensors appear once, and names use the first registered path, such as `hidden.weight`. |
+
+`rash::Linear(inFeatures, outFeatures)` applies `input × weight + bias` over the last axis. It accepts one input of shape `{..., inFeatures}` and returns `{..., outFeatures}`. The layer initializes weights uniformly within ±1/√inFeatures and biases to zero. Pass a seeded random engine as the third constructor argument to set the draw sequence. `weight()` and `bias()` return shared tensor handles for inspection or initialization.
+
+See the [training tutorial](tutorials/04-training.md) for a complete subclass and both forward modes.
+
 ## Optimizers
 
-Construct an optimizer once with a list of trainable tensor handles. Each handle shares the parameter storage with your model. Listing two handles to the same tensor registers it once.
+Construct an optimizer once with an initializer list or vector of trainable tensor handles, such as `model.parameters()`. Each handle shares the parameter storage with your model. Listing two handles to the same tensor registers it once.
 
 | Optimizer | Update | Persistent state per parameter element |
 | --- | --- | --- |

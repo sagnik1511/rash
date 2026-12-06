@@ -76,7 +76,7 @@ jobs:
         run: |
           set -e
           export OPENBLAS_NUM_THREADS=1
-          for suite in tensorMetaTests tensorTests tensorRegression optimizerTests; do
+          for suite in tensorMetaTests tensorTests tensorRegression optimizerTests networkTests; do
             make "tests/${suite}.cpp" CXX=g++ CXX_STANDARD=20
             "./build/bin/${suite}.exe"
             make "tests/${suite}.cpp" CXX=g++ CXX_STANDARD=17 OUTPUT="build/bin/${suite}17.exe"

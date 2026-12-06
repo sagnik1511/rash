@@ -39,6 +39,23 @@ std::tuple<TensorMeta, TensorMeta> prepareDataset(int numSamples) {
             TensorMeta(std::move(yRaw), {numSamples, 1})};
 }
 
+class SineNetwork final : public Network {
+   public:
+    explicit SineNetwork(int hiddenSize)
+        : hidden_(addModule<Linear>("hidden", 1, hiddenSize)),
+          output_(addModule<Linear>("output", hiddenSize, 1)) {}
+
+   private:
+    Linear& hidden_;
+    Linear& output_;
+    ReLU relu_;
+
+    Tensor forwardImpl(Inputs inputs, bool train) override {
+        if (inputs.size() != 1) throw std::invalid_argument("SineNetwork expects one input tensor");
+        return output_(relu_(hidden_(*inputs.begin(), train)), train);
+    }
+};
+
 int main(int argc, char** argv) {
     // Configuration of the sample ANN
     int numSamples = 100;
@@ -65,29 +82,14 @@ int main(int argc, char** argv) {
     Tensor X(std::move(Xdat), false, "X");
     Tensor y(std::move(ydat), false, "y");
 
-    // First Layer
-    Tensor w1 = Tensor::rand({1, hiddenDimSize}, true, "W1");
-    Tensor b1 = Tensor::rand({hiddenDimSize}, true, "b1");
-
-    // ReLU
-    ReLU relu;
-
-    // Hidden Layer
-    Tensor w2 = Tensor::rand({hiddenDimSize, 1}, true, "W2");
-    Tensor b2 = Tensor::rand({1}, true, "b2");
-
-    SGD optimizer({w1, b1, w2, b2}, lr);
+    SineNetwork model(hiddenDimSize);
+    SGD optimizer(model.parameters(), lr);
 
     // Training Loop
     for (int step = 0; step < numIterations; ++step) {
         optimizer.zeroGrad();
 
-        // Make Predictions from the ANN
-        Tensor hidden = relu(Tensor::matmul(X, w1) + b1);
-        hidden.updateTag("Hidden");
-
-        Tensor pred = Tensor::matmul(hidden, w2) + b2;
-        pred.updateTag("pred");
+        auto pred = model.forward({X}, true);
 
         // Backward seeds each element with one, minimizing the sum of squared errors.
         Tensor diff = (pred - y).pow(2);

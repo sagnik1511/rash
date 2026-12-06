@@ -50,7 +50,7 @@ static TensorMeta filled(std::vector<int> shape, double scale = 1.0) {
     return values;
 }
 
-#ifndef RASH_BENCH_GROUPED_SGD
+#if !defined(RASH_BENCH_GROUPED_SGD) && !defined(RASH_BENCH_NETWORK)
 static void update(Tensor& parameter, double rate) {
 #ifdef RASH_BENCH_BASELINE
     parameter.updateData(parameter.fetchData() - parameter.fetchGrad() * rate);
@@ -69,6 +69,48 @@ struct Result {
 static constexpr std::array<int, 3> rssCheckpoints{1000, 10000, 20000};
 static double residentMemoryMiB();
 
+#ifdef RASH_BENCH_NETWORK
+class ProfileNetwork final : public rash::Network {
+   public:
+    ProfileNetwork()
+        : hidden_(addModule<rash::Linear>("hidden", 1, 15)),
+          output_(addModule<rash::Linear>("output", 15, 1)) {
+        hidden_.weight().updateData(filled({1, 15}, 0.5) + 0.4);
+        hidden_.bias().updateData(filled({15}, 0.5) + 0.4);
+        output_.weight().updateData(filled({15, 1}, 0.5) + 0.4);
+        output_.bias().updateData(TensorMeta(0.1));
+    }
+
+   private:
+    rash::Linear& hidden_;
+    rash::Linear& output_;
+    rash::ReLU activation_;
+
+    Tensor forwardImpl(Inputs inputs, bool train) override {
+        return output_(activation_(hidden_(*inputs.begin(), train)), train);
+    }
+};
+
+static Result networkForward(int iterations, bool train) {
+    ProfileNetwork model;
+    Tensor input(filled({100, 1}) + 0.5, false, "input");
+    Result result;
+    for (int step = 1; step <= iterations; ++step) {
+        auto output = model.forward({input}, train);
+        observe(output.impl->data_);
+        if (step == iterations) result.checksum = static_cast<double>(output.fetchData().sum());
+        for (std::size_t checkpoint = 0; checkpoint < rssCheckpoints.size(); ++checkpoint) {
+            if (step == rssCheckpoints[checkpoint]) result.rssMiB[checkpoint] = residentMemoryMiB();
+        }
+    }
+    return result;
+}
+
+static Result predictionTrain(int iterations) { return networkForward(iterations, true); }
+
+static Result predictionEval(int iterations) { return networkForward(iterations, false); }
+#endif
+
 static Result training(int iterations, bool phases) {
     constexpr double rate = 1e-4;
     const auto shape = std::vector<int>{100, 1};
@@ -80,6 +122,10 @@ static Result training(int iterations, bool phases) {
     }
     Tensor x(std::move(samples), false, "x");
     Tensor y(std::move(targets), false, "y");
+#ifdef RASH_BENCH_NETWORK
+    ProfileNetwork model;
+    rash::SGD optimizer(model.parameters(), rate);
+#else
 #ifdef RASH_BENCH_BASELINE
     Tensor w1(filled({15, 1}, 0.5) + 0.4, true, "w1");
     Tensor w2(filled({1, 15}, 0.5) + 0.4, true, "w2");
@@ -93,10 +139,11 @@ static Result training(int iterations, bool phases) {
 #ifdef RASH_BENCH_GROUPED_SGD
     rash::SGD optimizer({w1, b1, w2, b2}, rate);
 #endif
+#endif
     Result result;
 
     for (int step = 0; step < iterations; ++step) {
-#ifdef RASH_BENCH_GROUPED_SGD
+#if defined(RASH_BENCH_GROUPED_SGD) || defined(RASH_BENCH_NETWORK)
         optimizer.zeroGrad();
 #else
         w1.zeroGrad();
@@ -106,7 +153,9 @@ static Result training(int iterations, bool phases) {
 #endif
 
         const auto start = phases ? Clock::now() : Clock::time_point{};
-#ifdef RASH_BENCH_BASELINE
+#ifdef RASH_BENCH_NETWORK
+        auto pred = model.forward({x}, true);
+#elif defined(RASH_BENCH_BASELINE)
         auto hidden = relu(Tensor::matmul(x, w1.T()) + b1);
         auto pred = Tensor::matmul(hidden, w2.T()) + b2;
 #else
@@ -117,7 +166,7 @@ static Result training(int iterations, bool phases) {
         const auto forwardEnd = phases ? Clock::now() : Clock::time_point{};
         loss.backward();
         const auto backwardEnd = phases ? Clock::now() : Clock::time_point{};
-#ifdef RASH_BENCH_GROUPED_SGD
+#if defined(RASH_BENCH_GROUPED_SGD) || defined(RASH_BENCH_NETWORK)
         optimizer.step();
 #else
         update(w1, rate);
@@ -362,6 +411,10 @@ int main(int argc, char** argv) {
                                {"initialize-small", 20000, smallInitialization},
                                {"initialize-large", 300, largeInitialization}, {"arithmetic", 20000, arithmetic}, {"power", 2000, power}, {"softmax", 500, softmax},
                                {"retention", 20000, retention},
+#ifdef RASH_BENCH_NETWORK
+                               {"network-forward-train", 30000, predictionTrain},
+                               {"network-forward-eval", 30000, predictionEval},
+#endif
 #ifdef RASH_BENCH_EXP2
                                {"exp2", 20000, exp2Backward},
 #endif
