@@ -607,6 +607,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#initialization" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Initialization
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#unary-math" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1231,6 +1242,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../releases/0.0.0.16/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0.0.0.16
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -1290,6 +1328,17 @@
   
     <nav class="md-nav" aria-label="Tensor">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#initialization" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Initialization
+      </span>
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#unary-math" class="md-nav__link">
@@ -1396,9 +1445,14 @@
 <td>The Boolean enables gradient tracking. The string labels the tensor. A scalar uses shape <code>{1}</code>. Dimensions must be nonnegative and fit the library’s <code>int</code> indexing range.</td>
 </tr>
 <tr>
-<td>Initialize random values</td>
+<td>Initialize values</td>
+<td><code>Tensor(shape, requiresGrad = false)</code>, <code>tensor.init(mode)</code>, <code>tensor.init(mode, engine)</code></td>
+<td>Construct a zero-filled tensor and refill it in place. See <a href="#initialization">initialization</a>.</td>
+</tr>
+<tr>
+<td>Create a random tensor</td>
 <td><code>Tensor::rand(shape, requiresGrad = false, tensorTag = "")</code></td>
-<td>Allocates a tensor and fills it with uniform random values.</td>
+<td>Allocates a tensor and fills it with uniform values in <code>[0, 1)</code>.</td>
 </tr>
 <tr>
 <td>Read shape or storage</td>
@@ -1428,6 +1482,37 @@
 </tbody>
 </table>
 <p>The <a href="../architecture/#gradient-contract">gradient contract</a> explains the all-ones seed, shared branches, and operand lifetimes. Use <code>fetchData().sum()</code> for a reporting-only reduction.</p>
+<h3 id="initialization">Initialization<a class="headerlink" href="#initialization" title="Permanent link">&para;</a></h3>
+<p>Construct a tensor with a shape, then call <code>init()</code> to choose its values.</p>
+<div class="highlight"><pre><span></span><code><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="nf">weights</span><span class="p">({</span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="p">},</span><span class="w"> </span><span class="nb">true</span><span class="p">);</span>
+<span class="n">std</span><span class="o">::</span><span class="n">mt19937</span><span class="w"> </span><span class="nf">rng</span><span class="p">(</span><span class="mi">42</span><span class="p">);</span>
+<span class="n">weights</span><span class="p">.</span><span class="n">init</span><span class="p">(</span><span class="s">"normal"</span><span class="p">,</span><span class="w"> </span><span class="n">rng</span><span class="p">);</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>Distribution</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>"uniform"</code>, <code>"random"</code></td>
+<td>Uniform on <code>[0, 1)</code></td>
+</tr>
+<tr>
+<td><code>"normal"</code></td>
+<td>Normal with mean 0 and standard deviation 1</td>
+</tr>
+<tr>
+<td><code>"skewed"</code></td>
+<td>Positive, right-skewed log-normal with underlying normal mean 0 and standard deviation 1</td>
+</tr>
+</tbody>
+</table>
+<p>Supply a C++ random engine such as <code>std::mt19937</code>, <code>std::mt19937_64</code>, or <code>std::minstd_rand</code> to choose the algorithm. The engine advances in place. A seed reproduces values with the same standard library, engine, mode, and draw sequence. Calls without an engine use a thread-local <code>std::mt19937</code> seeded once from <code>std::random_device</code>.</p>
+<p><code>init()</code> preserves the tensor's shape and storage, updates its aliases, and clears any stored gradient. Use it before constructing a forward graph with those values. Unknown mode names throw <code>std::invalid_argument</code>. For custom distribution parameters or other distributions, use <code>TensorMeta::fillRandomData(engine, distribution)</code>.</p>
+<p><a href="../tutorials/01-tensors/#repeat-an-initialization">Try seeded initialization</a></p>
 <h3 id="unary-math">Unary math<a class="headerlink" href="#unary-math" title="Permanent link">&para;</a></h3>
 <p>These methods operate on each element, preserve the input shape, and support backward on trainable tensors. Sine, cosine, and tangent take radians. Inverse trigonometric functions return radians.</p>
 <table>
@@ -1571,6 +1656,10 @@
 <tr>
 <td>Inspect layout</td>
 <td><code>shape()</code>, <code>ndim()</code>, <code>rawData</code></td>
+</tr>
+<tr>
+<td>Fill existing storage</td>
+<td><code>init(mode)</code>, <code>init(mode, engine)</code>, <code>fillRandomData(engine, distribution)</code></td>
 </tr>
 <tr>
 <td>Multiply matrices</td>
