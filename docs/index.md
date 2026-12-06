@@ -1,6 +1,13 @@
-# RASH documentation
+# Documentation
 
-RASH combines contiguous CPU tensors, OpenBLAS-backed matrix multiplication, and a small reverse-mode differentiation engine.
+<div class="rash-brand-hero">
+  <img class="rash-light-art" src="assets/brand/glacier-light.svg" width="1120" height="280"
+       alt="RASH — Robust Algebraic System for Hypercomputing">
+  <img class="rash-dark-art" src="assets/brand/graphite-dark.svg" width="1120" height="280"
+       alt="RASH — Robust Algebraic System for Hypercomputing">
+</div>
+
+**RASH** stands for **Robust Algebraic System for Hypercomputing**. It is a high-performance C++ tensor and autograd library for scientific computing. It combines contiguous CPU tensors, OpenBLAS-backed matrix multiplication, and a small reverse-mode differentiation engine.
 
 | Goal | Guide |
 | --- | --- |

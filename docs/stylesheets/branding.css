@@ -1,0 +1,38 @@
+body:not([data-md-color-scheme="slate"]) .rash-dark-art,
+body[data-md-color-scheme="slate"] .rash-light-art {
+  display: none;
+}
+
+.rash-brand-hero {
+  margin: 1rem 0 1.5rem;
+}
+
+.rash-brand-hero img {
+  width: 100%;
+  height: auto;
+}
+
+.rash-ribbon-motion {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .md-header .md-logo {
+    position: relative;
+  }
+
+  .md-header .md-logo .rash-ribbon-motion {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 1.2rem;
+    height: 1.2rem;
+    margin: auto;
+    background: url("../assets/brand/ribbon-glacier.webp") center / contain no-repeat;
+    pointer-events: none;
+  }
+
+  body[data-md-color-scheme="slate"] .md-header .md-logo .rash-ribbon-motion {
+    background-image: url("../assets/brand/ribbon-graphite.webp");
+  }
+}

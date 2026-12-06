@@ -514,3 +514,21 @@ The nearest-neighbor resize fast path copies samples directly. The first impleme
 Medians of five alternating runs per path after warmup, on macOS arm64 with Apple Clang 21, C++20, and `-O3 -DNDEBUG`. For the resize workload, fill a CHW image with bytes `(17 * index) % 256`. At iteration `i`, sum output pixel `(373 * i) % outputSize`. Both paths produced checksum 31006. For the text workload, build the line from 550 copies of `"   alpha\t beta\n gamma   "`, and at iteration `i` add the output length and byte `(17 * i) % outputSize`. Both paths produced checksum 33043600. Measure the loop with `std::chrono::steady_clock` and peak RSS with `getrusage(RUSAGE_SELF)` on macOS.
 
 For audio downsampling, computing each window's normalization factor once took a median 23.03 ms versus 23.74 ms for dividing every source weight by the window width. Peak RSS was 6.23 MiB versus 6.22 MiB and the timing ranges overlapped. The same build setup resampled five seconds of 48 kHz stereo to 16 kHz 64 times per run. Set source sample `j` to `j % 17` and sum output sample `(37 * iteration) % outputSize` after each conversion. Both paths produced approximately 516.666667.
+
+## Navbar ribbon asset
+
+The first encoded preview used two 96 × 96 WebP files at 20 frames per second. The earlier navbar used a shared 64 × 64 WebP at 16 frames per second. At the rendered 24 px size the animation remains visible through all three crossings. The dark theme recolors the shared file in CSS. Reduced motion uses the static logo.
+
+| WebP asset bytes | 96 px preview | 64 px shared asset |
+| --- | ---: | ---: |
+| Light theme | 340,478 | 160,422 |
+| Dark theme | 319,280 | 160,422 |
+| Total on disk | 659,758 | 160,422 |
+
+Measured on macOS with `wc -c` on files produced by the animation generator. The baseline used two palettes, 60 simulation steps, and WebP quality 82. The shared asset uses one palette, 48 steps, and quality 78. These measurements cover encoded size. Regenerate the current asset with `python3 branding/build_ribbon.py`.
+
+The follow-up uses the original publishing PNGs and animated interior overlays at 72 × 72 pixels. The Glacier overlay is 123,390 bytes and Graphite is 98,956 bytes. The navbar requests the current palette only. The per-theme payload is smaller than the shared full-mark WebP. Together the two overlays take 222,346 bytes on disk. Regenerate them with the same command above.
+
+The README composites each PNG with its matching overlay into one transparent WebP. Reducing the first 144 px encode at quality 82 to 112 px at quality 76 reduced Glacier from 485,958 to 315,022 bytes and Graphite from 436,768 to 288,182 bytes. Both encodes use the same 49 frames and single circuit. Chrome verified palette selection and the reduced-motion PNG fallback at the README's 96 px display size. The navbar overlays regenerate byte for byte.
+
+Continuous playback uses 48 distinct frames over three seconds. The WebPs set the repeat count to unlimited and omit the duplicate endpoint. The looping navbar overlays are 128,122 bytes for Glacier and 103,292 bytes for Graphite. The looping README marks are 313,414 and 286,044 bytes, respectively.

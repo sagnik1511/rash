@@ -1,12 +1,13 @@
 [project]
 site_name = "RASH"
-site_description = "CPU tensors, matrix multiplication, and reverse-mode autodiff in C++."
+site_description = "High-performance C++ tensor and autograd library for scientific computing."
 site_url = "https://sagnik1511.github.io/rash/"
 repo_url = "https://github.com/sagnik1511/rash"
 repo_name = "sagnik1511/rash"
 edit_uri = "edit/main/docs/"
 docs_dir = "docs"
 site_dir = "build/site"
+extra_css = ["stylesheets/branding.css"]
 
 [[project.nav]]
 Home = "index.md"
@@ -39,6 +40,9 @@ Architecture = "architecture.md"
 Development = "development.md"
 
 [[project.nav]]
+Branding = "branding.md"
+
+[[project.nav]]
 Releases = [
     "releases/index.md",
     { "0.0.0.0" = "releases/0.0.0.0.md" },
@@ -63,6 +67,9 @@ Releases = [
 ]
 
 [project.theme]
+custom_dir = "overrides"
+logo = "assets/brand/logo-glacier.png"
+favicon = "assets/brand/favicon.svg"
 features = [
     "navigation.top",
     "navigation.footer",

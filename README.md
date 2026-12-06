@@ -1,6 +1,21 @@
-# RASH
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/graphite-dark.svg">
+    <img src="docs/assets/brand/glacier-light.svg" alt="RASH — Robust Algebraic System for Hypercomputing" width="1120">
+  </picture>
+</h1>
 
-RASH is a header-only C++ library for CPU tensor operations and automatic differentiation. It started as a way to learn how tensor libraries and neural network training work from the inside. Its matrix multiplication uses a CBLAS implementation such as OpenBLAS.
+**RASH** stands for **Robust Algebraic System for Hypercomputing**. It is a high-performance C++ tensor and autograd library for scientific computing. The library is header-only. It started as a way to learn how tensor libraries and neural network training work from the inside. Its matrix multiplication uses a CBLAS implementation such as OpenBLAS.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/assets/brand/logo-graphite.png">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/brand/logo-glacier.png">
+    <source media="(prefers-color-scheme: dark)" type="image/webp" srcset="docs/assets/brand/ribbon-graphite-mark.webp">
+    <source type="image/webp" srcset="docs/assets/brand/ribbon-glacier-mark.webp">
+    <img src="docs/assets/brand/logo-glacier.png" alt="RASH ribbon logo" width="96" height="96">
+  </picture>
+</p>
 
 ## Start here
 
@@ -14,6 +29,7 @@ RASH is a header-only C++ library for CPU tensor operations and automatic differ
 | Investigate allocation counts or memory growth | [Performance and memory](docs/performance.md) |
 | Orient a contributor or coding agent | [Project context](CONTEXT.md) and [project memory](MEMORY.md) |
 | Read release changes and verification status | [Releases](docs/releases/index.md) |
+| Find RASH logos and banners | [Brand assets](docs/branding.md) |
 
 ## Your first tensor
 

@@ -50,3 +50,6 @@ Makefile
 
 # Local Graphviz sources for published SVG diagrams
 /docs/diagrams/**/*.dot
+
+# Local full-resolution brand concepts
+/branding/concepts/
