@@ -804,6 +804,34 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#mixed-arithmetic-backward-pass" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Mixed arithmetic backward pass
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Mixed arithmetic backward pass">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reproduce-the-comparison_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reproduce the comparison
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1316,6 +1344,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../releases/0.0.0.15/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0.0.0.15
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -1537,6 +1592,34 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Reproduce the exp2 comparison
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mixed-arithmetic-backward-pass" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Mixed arithmetic backward pass
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Mixed arithmetic backward pass">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reproduce-the-comparison_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reproduce the comparison
       </span>
     </span>
   </a>
@@ -1946,6 +2029,71 @@ cp<span class="w"> </span>-R<span class="w"> </span>rash<span class="w"> </span>
 <span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>build/profile/exp2-after<span class="w"> </span>exp2
 </code></pre></div>
 <p>Repeat with <code>-DRASH_BENCH_ALLOCATIONS</code> on both builds for allocation counts. The workload reports resident memory checkpoints on macOS.</p>
+<h2 id="mixed-arithmetic-backward-pass">Mixed arithmetic backward pass<a class="headerlink" href="#mixed-arithmetic-backward-pass" title="Permanent link">&para;</a></h2>
+<p>The initial screen used fixed workloads for two-layer training, a mixed elementwise expression, matrix products with and without backward, broadcasting, broadcast reduction, a standalone reduction, Softmax, cubic power, and long-loop retention. The workloads have different shapes and iteration counts. In the mixed expression, separate instrumentation around each backward callback attributed about 138 ms and 200,000 allocation calls to division and about 89 ms and 80,000 calls to multiplication over 20,000 steps. These were the two largest callback times in that expression.</p>
+<p>The updated path accumulates same-shape multiplication and division numerator gradients into existing buffers. For the denominator of a division, it computes the broadcasted derivative in one buffer and scales it in place. The existing broadcast reduction adds contributions back to the operand shape.</p>
+<p>The comparison uses commit <code>c9da119</code> as the baseline. Both builds used macOS arm64, Apple Clang 21 in C++20 mode, <code>-O3 -DNDEBUG</code>, and OpenBLAS 0.3.29 with one thread. Inputs are fixed, there is no per-step logging, and each workload warms up before measurement. Timings are medians of seven alternating runs. Allocation calls come from separate instrumented binaries and count C++ <code>operator new</code> calls.</p>
+<table>
+<thead>
+<tr>
+<th>Workload</th>
+<th style="text-align: right;">Baseline time</th>
+<th style="text-align: right;">Updated time</th>
+<th style="text-align: right;">Baseline allocations</th>
+<th style="text-align: right;">Updated allocations</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mixed arithmetic forward and backward, 20,000 steps</td>
+<td style="text-align: right;">526.19 ms</td>
+<td style="text-align: right;">439.45 ms</td>
+<td style="text-align: right;">980,036</td>
+<td style="text-align: right;">780,036</td>
+</tr>
+<tr>
+<td>Long-loop graph retention, 20,000 steps</td>
+<td style="text-align: right;">40.83 ms</td>
+<td style="text-align: right;">38.08 ms</td>
+<td style="text-align: right;">420,007</td>
+<td style="text-align: right;">380,007</td>
+</tr>
+<tr>
+<td>Two-layer ANN, 30,000 steps</td>
+<td style="text-align: right;">411.25 ms</td>
+<td style="text-align: right;">410.31 ms</td>
+<td style="text-align: right;">1,650,036</td>
+<td style="text-align: right;">1,650,036</td>
+</tr>
+<tr>
+<td>32 × 32 matmul forward and backward, 20,000 steps</td>
+<td style="text-align: right;">145.25 ms</td>
+<td style="text-align: right;">145.21 ms</td>
+<td style="text-align: right;">200,024</td>
+<td style="text-align: right;">200,024</td>
+</tr>
+<tr>
+<td>Softmax forward and backward, 500 steps</td>
+<td style="text-align: right;">112.23 ms</td>
+<td style="text-align: right;">111.43 ms</td>
+<td style="text-align: right;">10,006</td>
+<td style="text-align: right;">10,006</td>
+</tr>
+</tbody>
+</table>
+<p>The mixed expression ran about 16% faster and saved 200,000 allocation calls. Its timing ranges were 519.27–528.01 ms before and 438.14–452.38 ms after. The ANN, matmul, and Softmax timings were within run-to-run variation. All reported checksums matched. The mixed expression's median RSS was flat at about 2.84 MiB before and 2.80 MiB after, sampled at 1,000, 10,000, and 20,000 steps. These are resident memory samples.</p>
+<h3 id="reproduce-the-comparison_1">Reproduce the comparison<a class="headerlink" href="#reproduce-the-comparison_1" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>build/profile/arithmetic-base
+git<span class="w"> </span>archive<span class="w"> </span>c9da119<span class="w"> </span>rash<span class="w"> </span><span class="p">|</span><span class="w"> </span>tar<span class="w"> </span>-x<span class="w"> </span>-C<span class="w"> </span>build/profile/arithmetic-base
+<span class="nv">cxx</span><span class="o">=</span><span class="si">${</span><span class="nv">CXX</span><span class="k">:-</span><span class="nv">c</span><span class="p">++</span><span class="si">}</span>
+<span class="s2">"</span><span class="nv">$cxx</span><span class="s2">"</span><span class="w"> </span>-std<span class="o">=</span>c++20<span class="w"> </span>-O3<span class="w"> </span>-DNDEBUG<span class="w"> </span>-Ibuild/profile/arithmetic-base<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>benchmarks/profile.cpp<span class="w"> </span><span class="k">$(</span>pkg-config<span class="w"> </span>--cflags-only-I<span class="w"> </span>--libs<span class="w"> </span>openblas<span class="k">)</span><span class="w"> </span>-o<span class="w"> </span>build/profile/arithmetic-before
+<span class="s2">"</span><span class="nv">$cxx</span><span class="s2">"</span><span class="w"> </span>-std<span class="o">=</span>c++20<span class="w"> </span>-O3<span class="w"> </span>-DNDEBUG<span class="w"> </span>-I.<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>benchmarks/profile.cpp<span class="w"> </span><span class="k">$(</span>pkg-config<span class="w"> </span>--cflags-only-I<span class="w"> </span>--libs<span class="w"> </span>openblas<span class="k">)</span><span class="w"> </span>-o<span class="w"> </span>build/profile/arithmetic-after
+<span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>build/profile/arithmetic-before<span class="w"> </span>arithmetic
+<span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>build/profile/arithmetic-after<span class="w"> </span>arithmetic
+</code></pre></div>
+<p>Run both binaries with <code>training</code>, <code>retention</code>, <code>matmul-backward</code>, or <code>softmax</code> for the comparison workloads. Use <code>training --phases</code> to report its phases, and repeat with <code>-DRASH_BENCH_ALLOCATIONS</code> on both builds to count allocations.</p>
 
 
 
