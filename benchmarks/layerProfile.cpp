@@ -1,5 +1,6 @@
 #include "rash/nn/attention/multihead.hpp"
 #include "rash/nn/normalization/batchnorm.hpp"
+#include "rash/nn/normalization/fold_batchnorm.hpp"
 #include "rash/nn/convolution/conv2d.hpp"
 #include "rash/nn/convolution/conv1d.hpp"
 #include "rash/nn/recurrent/rnn.hpp"
@@ -27,6 +28,22 @@
 #endif
 
 namespace {
+
+template <typename Layer>
+class WithBatchNorm final : public rash::Network {
+   public:
+    template <typename... Args>
+    WithBatchNorm(int channels, Args... args)
+        : layer(addModule<Layer>("layer", args...)), norm(addModule<rash::nn::BatchNorm>("norm", channels)) {}
+
+    Layer& layer;
+    rash::nn::BatchNorm& norm;
+
+   private:
+    rash::Tensor forwardImpl(const rash::Tensor& input, bool train) override {
+        return norm(layer(input, train), train);
+    }
+};
 
 void run(rash::Network& layer, std::vector<int> shape, bool train, int steps, int vocabulary = 0) {
     rash::TensorMeta values(std::move(shape));
@@ -75,7 +92,40 @@ int main(int argc, char** argv) {
     if (mode != "train" && mode != "eval") return 1;
     const bool train = mode == "train";
     rash::detail::defaultRandomEngine().seed(534);
-    if (name == "conv2d") {
+    if (name == "fold-linear" || name == "batchnorm-after-linear") {
+        if (train) return 1;
+        WithBatchNorm<rash::nn::Linear> model(96, 128, 96);
+        if (name == "fold-linear") {
+            auto folded = rash::nn::foldBatchNorm(model.layer, model.norm);
+            run(*folded, {64, 128}, false, 1200);
+        } else {
+            run(model, {64, 128}, false, 1200);
+        }
+    } else if (name == "fold-conv" || name == "batchnorm-after-conv") {
+        if (train) return 1;
+        WithBatchNorm<rash::nn::Conv2d> model(16, 8, 16, 3, 1, 1);
+        if (name == "fold-conv") {
+            auto folded = rash::nn::foldBatchNorm(model.layer, model.norm);
+            run(*folded, {4, 8, 24, 24}, false, 240);
+        } else {
+            run(model, {4, 8, 24, 24}, false, 240);
+        }
+    } else if (name == "linear-small") {
+        rash::nn::Linear layer(48, 32);
+        run(layer, {1, 48}, train, 30000);
+    } else if (name == "linear-batch") {
+        rash::nn::Linear layer(128, 96);
+        run(layer, {8, 8, 128}, train, 1200);
+    } else if (name == "gradient-reset") {
+        rash::nn::Linear layer(384, 512);
+        run(layer, {4, 384}, train, 1200);
+    } else if (name == "conv-tile") {
+        rash::nn::Conv2d layer(16, 32, 3, 1, 1);
+        run(layer, {2, 16, 24, 24}, train, 90);
+    } else if (name == "attention-causal-long") {
+        rash::nn::MultiheadAttention layer(64, 4, true);
+        run(layer, {2, 96, 64}, train, 150);
+    } else if (name == "conv2d") {
         rash::nn::Conv2d layer(3, 8, 3, 1, 1);
         run(layer, {2, 3, 24, 24}, train, 375);
     } else if (name == "conv1d") {
@@ -84,6 +134,9 @@ int main(int argc, char** argv) {
     } else if (name == "rnn") {
         rash::nn::Rnn layer(24, 32);
         run(layer, {8, 32, 24}, train, 120);
+    } else if (name == "lstm-single") {
+        rash::nn::Lstm layer(24, 32);
+        run(layer, {1, 32, 24}, train, 500);
     } else if (name == "lstm") {
         rash::nn::Lstm layer(24, 32);
         run(layer, {8, 32, 24}, train, 120);

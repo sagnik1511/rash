@@ -20,6 +20,21 @@ using rash_test::expectError;
 using rash_test::expectNear;
 using rash_test::require;
 
+void fusedLinear() {
+    rash::nn::Linear layer(2, 3);
+    layer.weight().updateData(TensorMeta({1, 2, 3, 4, 5, 6}, {2, 3}));
+    layer.bias().updateData(TensorMeta({-1, 0, 1}, {3}));
+    Tensor input({1, 2, 3, 4, 5, 6, 7, 8}, {2, 2, 2}, true, "input");
+    auto result = layer(input);
+    expect(result.fetchData(), {2, 2, 3}, {8, 12, 16, 18, 26, 34, 28, 40, 52, 38, 54, 70});
+    result.backward();
+    expect(input.fetchGrad(), {2, 2, 2}, {6, 15, 6, 15, 6, 15, 6, 15});
+    expect(layer.weight().fetchGrad(), {2, 3}, {16, 16, 16, 20, 20, 20});
+    expect(layer.bias().fetchGrad(), {3}, {4, 4, 4});
+    expect(layer(Tensor({1., 2.}, {2}, false, "vector"), false).fetchData(), {3}, {8, 12, 16});
+    expect(layer(Tensor({2, 0, 2}), false).fetchData(), {2, 0, 3}, {});
+}
+
 void convolution() {
     rash::nn::Conv2d conv(1, 1, 2);
     conv.weight().updateData(TensorMeta({1, 0, 0, 1}, {1, 1, 2, 2}));
@@ -72,6 +87,39 @@ void convolutionDerivative() {
     Tensor input({1, 0, -1, 2, 0.5, 4, -3, 2}, {1, 2, 2, 2}, true, "image");
     checkInputDerivative(input, TensorMeta({0.5, -0.1, 0.6, 0.7, -0.8, 0.9}, {1, 2, 3, 1}),
                          [&](const Tensor& value, bool train) { return conv(value, train); });
+}
+
+void tiledConvolution() {
+    constexpr int side = 9;
+    constexpr int filterCount = 8;
+    rash::nn::Conv2d layer(2, filterCount, 3, 1, 1);
+    layer.weight().updateData(TensorMeta(std::vector<double>(filterCount * 18, 1.0), {filterCount, 2, 3, 3}));
+    Tensor input(std::vector<double>(2 * side * side, 1.0), {1, 2, side, side}, true, "input");
+    auto result = layer(input);
+
+    std::vector<double> imageCounts;
+    for (int y = 0; y < side; ++y) {
+        for (int x = 0; x < side; ++x) {
+            imageCounts.push_back((y == 0 || y == side - 1 ? 2 : 3) * (x == 0 || x == side - 1 ? 2 : 3));
+        }
+    }
+    std::vector<double> output, dx, dw;
+    for (int i = 0; i < filterCount; ++i) {
+        for (double count : imageCounts) output.push_back(count * 2);
+        for (int channel = 0; channel < 2; ++channel) {
+            for (int y = 0; y < 3; ++y) {
+                for (int x = 0; x < 3; ++x) dw.push_back((side - (y != 1)) * (side - (x != 1)));
+            }
+        }
+    }
+    for (int channel = 0; channel < 2; ++channel) {
+        for (double count : imageCounts) dx.push_back(count * filterCount);
+    }
+    expect(result.fetchData(), {1, filterCount, side, side}, output);
+    result.backward();
+    expect(input.fetchGrad(), {1, 2, side, side}, dx);
+    expect(layer.weight().fetchGrad(), {filterCount, 2, 3, 3}, dw);
+    expect(layer.bias().fetchGrad(), {filterCount}, std::vector<double>(filterCount, side * side));
 }
 
 void convolution1d() {
@@ -183,17 +231,18 @@ void recurrentTiles() {
     rash::nn::Rnn layer(1, 1);
     layer.inputWeight().updateData(TensorMeta({2.0}, {1, 1}));
     layer.hiddenWeight().updateData(TensorMeta({1, 1}));
-    std::vector<double> samples(38), expected(38), derivative(38);
+    constexpr int samplesCount = 9 * 19;
+    std::vector<double> samples(samplesCount), expected(samplesCount), derivative(samplesCount);
     for (std::size_t i = 0; i < samples.size(); ++i) {
-        samples[i] = static_cast<double>(i) / 38.0 - 0.5;
+        samples[i] = static_cast<double>(i) / samplesCount - 0.5;
         expected[i] = std::tanh(2.0 * samples[i]);
         derivative[i] = 2.0 * (1.0 - expected[i] * expected[i]);
     }
-    Tensor input(samples, {2, 19, 1}, true, "tiled");
+    Tensor input(samples, {9, 19, 1}, true, "tiled");
     auto output = layer(input);
-    expect(output.fetchData(), {2, 19, 1}, expected);
+    expect(output.fetchData(), {9, 19, 1}, expected);
     output.backward();
-    expect(input.fetchGrad(), {2, 19, 1}, derivative);
+    expect(input.fetchGrad(), {9, 19, 1}, derivative);
 }
 
 void recurrentLifetime() {
@@ -489,6 +538,58 @@ void batchNormDerivative() {
     expect(norm.runningMean(), {2}, {0, 0});
 }
 
+void foldedBatchNorm() {
+    rash::nn::Linear linear(2, 2);
+    rash::nn::BatchNorm norm(2, 0.01, 1.0);
+    norm.weight().updateData(TensorMeta({0.5, -1.5}, {2}));
+    norm.bias().updateData(TensorMeta({1., -0.3}, {2}));
+    const Tensor x({1, 2, 3, 4, 5, 6}, {3, 2}, true, "x");
+    norm(linear(x, false), true);
+    const auto expected = norm(linear(x, false), false).fetchData();
+    auto folded = rash::nn::foldBatchNorm(linear, norm);
+    require(folded->parameters().empty(), "Folded Linear exposed trainable parameters");
+    linear.weight().updateData(TensorMeta({2, 2, 2, 2}, {2, 2}));
+    const auto inference = (*folded)(x, true);
+    require(!inference.impl->requiresGrad, "Folded Linear recorded a graph");
+    expect(inference.fetchData(), expected.shape(), expected.rawData);
+    expectError<std::invalid_argument>([&] { (*folded)(Tensor({1, 3, 2})); },
+                                      "Folded Linear accepted incompatible BatchNorm axes");
+
+    rash::nn::Conv1d conv1(1, 2, 2, 1, 1);
+    const auto sequence = x.reshape({3, 1, 2});
+    norm(conv1(sequence, false), true);
+    auto folded1 = rash::nn::foldBatchNorm(conv1, norm);
+    const auto expected1 = norm(conv1(sequence, false), false).fetchData();
+    expect((*folded1)(sequence).fetchData(), expected1.shape(), expected1.rawData);
+
+    rash::nn::Conv2d conv2(1, 2, {1, 2}, {1, 2}, {0, 1});
+    const auto image = x.reshape({3, 1, 1, 2});
+    norm(conv2(image, false), true);
+    auto folded2 = rash::nn::foldBatchNorm(conv2, norm);
+    const auto expected2 = norm(conv2(image, false), false).fetchData();
+    expect((*folded2)(image).fetchData(), expected2.shape(), expected2.rawData);
+    expectError<std::invalid_argument>([&] { rash::nn::foldBatchNorm(conv2, rash::nn::BatchNorm(3)); },
+                                      "Fold accepted mismatched output channels");
+}
+
+void lazyGradientReset() {
+    Tensor x({2., 3.}, {2}, true, "x");
+    (x * x).backward();
+    expect(x.fetchGrad(), {2}, {4, 6});
+    x.zeroGrad();
+    expect(x.fetchGrad(), {2}, {0, 0});
+    (x * x + x).backward();
+    expect(x.fetchGrad(), {2}, {5, 7});
+    (x + x).backward();
+    expect(x.fetchGrad(), {2}, {7, 9});
+
+    rash::nn::SGD momentum({x}, 0.01, 0.5);
+    momentum.step();
+    x.zeroGrad();
+    momentum.step();
+    expect(x.fetchData(), {2}, {1.895, 2.865});
+}
+
 void dropout() {
     const std::vector<double> ones(64, 1.0);
     Tensor x(ones, {8, 8}, true, "x");
@@ -672,6 +773,10 @@ void rejectInvalidLossInputs() {
 
 int main() {
     return rash_test::runCases({
+        {"Fused Linear values and gradients across ranks", fusedLinear},
+        {"Tiled convolution partial block and gradients", tiledConvolution},
+        {"BatchNorm inference snapshots", foldedBatchNorm},
+        {"Lazy gradient reset and shared branches", lazyGradientReset},
         {"Conv2d forward and backward", convolution},
         {"Conv2d finite differences", convolutionDerivative},
         {"Conv1d channel-first values and gradients", convolution1d},

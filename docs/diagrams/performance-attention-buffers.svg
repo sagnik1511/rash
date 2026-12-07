@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 590 252" width="590" height="252" role="img" aria-labelledby="title summary">
+  <title id="title">Attention score buffers before and after</title>
+  <desc id="summary">Before, scoring, scaling, masking, and softmax materialize separate score-sized tensors, with a separate key transpose and causal mask. After, a transpose flag avoids the key copy, GEMM scales the scores, and causal softmax overwrites the score buffer with probabilities.</desc>
+  <style>
+    text { fill:#17364a; font: 16px system-ui,sans-serif; }
+    .heading { font-size:18px; font-weight:650; }
+    .sub { font-size:14px; }
+  </style>
+  <rect width="590" height="252" rx="12" fill="#f6fbff"/>
+  <text class="heading" x="22" y="30">Before · Separate score-sized results</text>
+  <g fill="#fae6cf" stroke="#c2986a">
+    <rect x="22" y="48" width="126" height="42" rx="5"/>
+    <rect x="160" y="48" width="126" height="42" rx="5"/>
+    <rect x="298" y="48" width="126" height="42" rx="5"/>
+    <rect x="436" y="48" width="132" height="42" rx="5"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="85" y="75">Scores</text>
+    <text x="223" y="75">Scaled</text>
+    <text x="361" y="75">Masked</text>
+    <text x="502" y="75">Probabilities</text>
+  </g>
+  <text class="sub" x="22" y="113">Separate transposed key and dense causal mask</text>
+  <path d="M22 132H568" stroke="#c6d8e4"/>
+  <text class="heading" x="22" y="160">After · One score-sized result buffer</text>
+  <rect x="22" y="178" width="546" height="42" rx="5" fill="#d9eee4" stroke="#78ac96"/>
+  <text x="295" y="204" text-anchor="middle">Scaled scores overwritten by causal probabilities</text>
+  <text class="sub" x="22" y="241">BLAS transpose flag · softmax visits the allowed keys</text>
+</svg>

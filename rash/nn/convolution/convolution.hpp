@@ -4,12 +4,16 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstddef>
 #include <limits>
 #include <random>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 #include "../network.hpp"
+
+namespace rash::nn::normalization_detail { struct BatchNormFold; }
 
 namespace rash::nn::convolution_detail {
 
@@ -36,6 +40,15 @@ class Convolution : public Network {
                                            std::uniform_real_distribution<double>(-limit, limit));
         registerParameter("weight", weight_);
         registerParameter("bias", bias_);
+    }
+
+    Convolution(const Convolution& source, TensorMeta weight, TensorMeta bias)
+        : inChannels_(source.inChannels_), outChannels_(source.outChannels_), kernel_(source.kernel_),
+          stride_(source.stride_), padding_(source.padding_), weight_(std::move(weight), false, "weight"),
+          bias_(std::move(bias), false, "bias"), inferenceOnly_(true) {
+        registerBuffer("weight", weight_);
+        registerBuffer("bias", bias_);
+        infer();
     }
 
    private:
@@ -87,6 +100,103 @@ class Convolution : public Network {
         }
     };
 
+    struct Tile {
+        static constexpr int rows = 64;
+        const Geometry& geometry;
+        int columns;
+        int positions;
+
+        bool eligible() const {
+            // Cap each scratch matrix at 512 KiB and leave narrow jobs on the direct kernel.
+            return geometry.batches > 0 && positions >= 16 && geometry.outputs >= 8 &&
+                   columns >= 16 && columns <= 1024 && geometry.outputs <= 1024;
+        }
+
+        template <class Visit>
+        void each(Visit visit) const {
+            for (int batch = 0; batch < geometry.batches; ++batch) {
+                for (int start = 0; start < positions;) {
+                    const int count = std::min(rows, positions - start);
+                    visit(batch, start, count);
+                    start += count;
+                }
+            }
+        }
+
+        template <class Visit>
+        void window(int batch, int position, Visit visit) const {
+            const auto top = static_cast<std::int64_t>(position / geometry.outWidth) *
+                             geometry.stride[0] - geometry.padding[0];
+            const auto left = static_cast<std::int64_t>(position % geometry.outWidth) *
+                              geometry.stride[1] - geometry.padding[1];
+            geometry.eachInput(batch, 0, top, left, visit);
+        }
+
+        void pack(int batch, int start, int count, const double* source, double* packed) const {
+            std::fill_n(packed, static_cast<std::size_t>(count) * columns, 0.0);
+            for (int row = 0; row < count; ++row) {
+                auto* destination = packed + static_cast<std::size_t>(row) * columns;
+                window(batch, start + row, [&](std::size_t image, std::size_t filter, std::size_t width) {
+                    std::copy_n(source + image, width, destination + filter);
+                });
+            }
+        }
+
+        std::size_t index(int batch, int channel, int position) const {
+            return (static_cast<std::size_t>(batch) * geometry.outputs + channel) * positions + position;
+        }
+
+        void forward(const double* source, const double* weights, const double* bias, double* output) const {
+            const int outputs = geometry.outputs;
+            std::vector<double> packed(rows * columns), result(rows * outputs);
+            each([&](int batch, int start, int count) {
+                pack(batch, start, count, source, packed.data());
+                cblas_dgemm(CblasRowMajor, CblasNoTrans, CblasTrans, count, outputs, columns,
+                            1.0, packed.data(), columns, weights, columns, 0.0, result.data(), outputs);
+                for (int channel = 0; channel < outputs; ++channel) {
+                    auto* destination = output + index(batch, channel, start);
+                    for (int row = 0; row < count; ++row) {
+                        destination[row] = result[row * outputs + channel] + bias[channel];
+                    }
+                }
+            });
+        }
+
+        void backward(const double* source, const double* weights, const double* incoming,
+                      double* dx, double* dw, double* db) const {
+            const int outputs = geometry.outputs;
+            std::vector<double> packed(dx || dw ? rows * columns : 0), gradient(rows * outputs);
+            each([&](int batch, int start, int count) {
+                for (int channel = 0; channel < outputs; ++channel) {
+                    const auto* values = incoming + index(batch, channel, start);
+                    for (int row = 0; row < count; ++row) {
+                        gradient[row * outputs + channel] = values[row];
+                        if (db) db[channel] += values[row];
+                    }
+                }
+                if (dw) {
+                    pack(batch, start, count, source, packed.data());
+                    cblas_dgemm(CblasRowMajor, CblasTrans, CblasNoTrans, outputs, columns, count,
+                                1.0, gradient.data(), outputs, packed.data(), columns, 1.0, dw, columns);
+                }
+                if (dx) {
+                    cblas_dgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, count, columns, outputs,
+                                1.0, gradient.data(), outputs, weights, columns, 0.0, packed.data(), columns);
+                    for (int row = 0; row < count; ++row) {
+                        const auto* values = packed.data() + row * columns;
+                        window(batch, start + row, [&](std::size_t image, std::size_t filter, std::size_t width) {
+                            for (std::size_t i = 0; i < width; ++i) dx[image + i] += values[filter + i];
+                        });
+                    }
+                }
+            });
+        }
+    };
+
+    static bool finite(const std::vector<double>& values) {
+        return std::all_of(values.begin(), values.end(), [](double value) { return std::isfinite(value); });
+    }
+
     int inChannels_;
     int outChannels_;
     Extent kernel_;
@@ -94,6 +204,7 @@ class Convolution : public Network {
     Extent padding_;
     Tensor weight_;
     Tensor bias_;
+    bool inferenceOnly_ = false;
 
     static std::vector<int> spatialShape(int leading, int channels, int height, int width) {
         if constexpr (OneDimensional) return {leading, channels, width};
@@ -137,19 +248,27 @@ class Convolution : public Network {
                          kernel_, stride_, padding_};
         TensorMeta values(spatialShape(g.batches, g.outputs, g.outHeight, g.outWidth));
         const auto& weights = weight_.impl->data_.rawData;
-        g.eachOutput([&](int n, int oc, auto top, auto left, std::size_t out) {
-            double sum = bias_.impl->data_.rawData[oc];
-            g.eachInput(n, oc, top, left, [&](std::size_t image, std::size_t filter, std::size_t count) {
-                for (std::size_t i = 0; i < count; ++i) sum += source.rawData[image + i] * weights[filter + i];
+        const auto& bias = bias_.impl->data_.rawData;
+        const int columns = static_cast<int>(weights.size() / g.outputs);
+        const Tile tile{g, columns, g.outHeight * g.outWidth};
+        const bool tiled = tile.eligible() && finite(weights);
+        if (tiled) {
+            tile.forward(source.rawData.data(), weights.data(), bias.data(), values.rawData.data());
+        } else {
+            g.eachOutput([&](int n, int oc, auto top, auto left, std::size_t out) {
+                double sum = bias[oc];
+                g.eachInput(n, oc, top, left, [&](std::size_t image, std::size_t filter, std::size_t count) {
+                    for (std::size_t i = 0; i < count; ++i) sum += source.rawData[image + i] * weights[filter + i];
+                });
+                values.rawData[out] = sum;
             });
-            values.rawData[out] = sum;
-        });
+        }
 
-        Tensor result(std::move(values), detail::recordOperation(input->requiresGrad || weight_.impl->requiresGrad ||
+        Tensor result(std::move(values), !inferenceOnly_ && detail::recordOperation(input->requiresGrad || weight_.impl->requiresGrad ||
                                                                  bias_.impl->requiresGrad), OneDimensional ? "conv1d" : "conv2d");
         if (result.impl->requiresGrad) {
             result.impl->prev = {input, weight_.impl, bias_.impl};
-            result.impl->_backward = [g](const TensorImpl& node, const TensorMeta& incoming) {
+            result.impl->_backward = [g, tiled, columns](const TensorImpl& node, const TensorMeta& incoming) {
                 const auto& x = node.prev[0];
                 const auto& w = node.prev[1];
                 const auto& b = node.prev[2];
@@ -158,19 +277,27 @@ class Convolution : public Network {
                 if (w->requiresGrad) dw = TensorMeta(w->data_.shape());
                 if (b->requiresGrad) db = TensorMeta(b->data_.shape());
 
-                g.eachOutput([&](int n, int oc, auto top, auto left, std::size_t out) {
-                    const double gradient = incoming.rawData[out];
-                    if (b->requiresGrad) db.rawData[oc] += gradient;
-                    if (!x->requiresGrad && !w->requiresGrad) return;
-                    g.eachInput(n, oc, top, left, [&](std::size_t image, std::size_t filter, std::size_t count) {
-                        if (x->requiresGrad) {
-                            for (std::size_t i = 0; i < count; ++i) dx.rawData[image + i] += gradient * w->data_.rawData[filter + i];
-                        }
-                        if (w->requiresGrad) {
-                            for (std::size_t i = 0; i < count; ++i) dw.rawData[filter + i] += gradient * x->data_.rawData[image + i];
-                        }
+                if (tiled && finite(incoming.rawData)) {
+                    const Tile backwardTile{g, columns, g.outHeight * g.outWidth};
+                    backwardTile.backward(x->data_.rawData.data(), w->data_.rawData.data(), incoming.rawData.data(),
+                                          x->requiresGrad ? dx.rawData.data() : nullptr,
+                                          w->requiresGrad ? dw.rawData.data() : nullptr,
+                                          b->requiresGrad ? db.rawData.data() : nullptr);
+                } else {
+                    g.eachOutput([&](int n, int oc, auto top, auto left, std::size_t out) {
+                        const double gradient = incoming.rawData[out];
+                        if (b->requiresGrad) db.rawData[oc] += gradient;
+                        if (!x->requiresGrad && !w->requiresGrad) return;
+                        g.eachInput(n, oc, top, left, [&](std::size_t image, std::size_t filter, std::size_t count) {
+                            if (x->requiresGrad) {
+                                for (std::size_t i = 0; i < count; ++i) dx.rawData[image + i] += gradient * w->data_.rawData[filter + i];
+                            }
+                            if (w->requiresGrad) {
+                                for (std::size_t i = 0; i < count; ++i) dw.rawData[filter + i] += gradient * x->data_.rawData[image + i];
+                            }
+                        });
                     });
-                });
+                }
 
                 if (x->requiresGrad) x->accumulateGrad(std::move(dx));
                 if (w->requiresGrad) w->accumulateGrad(std::move(dw));

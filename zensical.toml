@@ -7,7 +7,7 @@ repo_name = "sagnik1511/rash"
 edit_uri = "edit/main/docs/"
 docs_dir = "docs"
 site_dir = "build/site"
-extra_css = ["stylesheets/branding.css"]
+extra_css = ["stylesheets/branding.css", "stylesheets/performance.css"]
 
 [[project.nav]]
 Home = "index.md"

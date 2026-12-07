@@ -297,6 +297,12 @@ Dropout accepts probabilities from zero through one. Zero preserves the input an
 
 See the [layer tutorial](tutorials/08-layers.md) for a convolution block and an attention example.
 
+### Fold BatchNorm for inference
+
+Call `rash::nn::foldBatchNorm(layer, norm)` from `rash/nn/normalization/fold_batchnorm.hpp` or `rash/nn.hpp` when a `Linear`, `Conv1d`, or `Conv2d` feeds directly into `BatchNorm`. It returns a `std::unique_ptr` to a layer of the same type with the learned affine transformation and running statistics folded into its weights and bias.
+
+The result is an inference-only snapshot with no trainable parameters. The original layer and BatchNorm are independent of that snapshot, so changes to their values take effect in the folded layer when you build a new snapshot. Prepare it after training or checkpoint loading. A folded `Linear` accepts `[batch, features]`, where the last axis matches BatchNorm's channel axis. Keep the original layer for any branch that uses its pre-normalization output.
+
 ### Conv1d and recurrent layers
 
 | Layer | Header | Input and output |

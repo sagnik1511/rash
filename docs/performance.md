@@ -2,6 +2,17 @@
 
 [Documentation](index.md) · [Architecture](architecture.md) · [Development](development.md)
 
+Each experiment gives the change, its measurements, and testing commands when available. The **Before** and **After** columns compare implementations of the same workload. An em dash indicates a single-configuration measurement.
+
+| After color | How to read it |
+| --- | --- |
+| <span class="perf-result perf-gain">↓ Green</span> | At least 5% lower, with no reported overlap for timing runs |
+| <span class="perf-result perf-slight-gain">↓ Pale green</span> | Lower by less than 5%, or lower with overlapping timing ranges |
+| <span class="perf-result perf-loss">↑ Red</span> | At least 5% higher, with no reported overlap for timing runs |
+| <span class="perf-result perf-slight-loss">↑ Orange</span> | Higher by less than 5%, or higher with overlapping timing ranges |
+
+The percentages are relative to **Before**. The 5% threshold is a reading aid. The notes report run-to-run variability where available. The lower measured value is bold, including small differences. Equal values and timing ranges are uncolored.
+
 ## Identify what is growing
 
 | Observation | Measure | Check |
@@ -38,47 +49,71 @@ Use the same benchmark for the baseline and the optimized build. Fix the input o
 
 Add a short entry to this guide for each optimization session. Include the revision or working-tree state, the reproduction command, the workload and environment, and the correctness checks that passed. Report each metric with units and both measurements.
 
-| Workload | Metric | Baseline | After | Interpretation |
-| --- | --- | ---: | ---: | --- |
-| Operation or loop with fixed inputs | Elapsed time, RSS, or allocation count | Measured value | Measured value | Scope, variability, or tradeoff |
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Elapsed time, RSS, or allocation count | Workload and measurement conditions | Measured value with units | Measured value with units |
 
 If the difference is within measurement noise, record that result. If a profile cannot run, state the blocker and mark the metric pending. Keep previous measurements tied to their original workload and revision.
 
 ## Recorded comparison
 
-These measurements characterize one workload on one machine. Use them to understand the mechanisms and repeat the experiment with your own shapes when making performance claims.
+The graph fix releases discarded results and abandoned training branches. The allocation probe also measures temporary storage used by matmul, transpose, and inference ReLU.
 
-The RSS probe built the same program against the original `5297697` headers and the revised headers. Each iteration zeroed a 256-element parameter's gradient, built a shared intermediate and an unused exponential branch, then backpropagated through a separate multiplication loss. The release build used Clang, OpenBLAS with one thread, and macOS `task_info` for RSS.
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Resident memory | 1,000 steps | 8.8 MiB | <span class="perf-result perf-gain"><strong>2.17 MiB</strong> <small>↓ 75.3%</small></span> |
+| Resident memory | 10,000 steps | 67.4 MiB | <span class="perf-result perf-gain"><strong>2.20 MiB</strong> <small>↓ 96.7%</small></span> |
+| Resident memory | 20,000 steps | 132.5 MiB | <span class="perf-result perf-gain"><strong>2.20 MiB</strong> <small>↓ 98.3%</small></span> |
+| C++ allocation calls | 2D matmul · 512 × 512 doubles | 51 | <span class="perf-result perf-gain"><strong>2</strong> <small>↓ 96.1%</small></span> |
+| C++ allocation calls | Transpose · 512 × 512 doubles | 262,155 | <span class="perf-result perf-gain"><strong>7</strong> <small>↓ &gt;99.9%</small></span> |
+| C++ allocation calls | Inference ReLU · 512 × 512 doubles | 40 | <span class="perf-result perf-gain"><strong>3</strong> <small>↓ 92.5%</small></span> |
 
-| Iteration | Original RSS | Revised RSS |
-| ---: | ---: | ---: |
-| 1,000 | 8.8 MiB | 2.17 MiB |
-| 10,000 | 67.4 MiB | 2.20 MiB |
-| 20,000 | 132.5 MiB | 2.20 MiB |
+<details>
+<summary>Benchmark setup and context</summary>
+<p>These measurements characterize one workload on one machine. Use them to understand the mechanisms and repeat the experiment with your own shapes when making performance claims.</p>
+<p>The RSS probe built the same program against the original <code>5297697</code> headers and the revised headers. Each iteration zeroed a 256-element parameter&#x27;s gradient, built a shared intermediate and an unused exponential branch, then backpropagated through a separate multiplication loss. The release build used Clang, OpenBLAS with one thread, and macOS <code>task_info</code> for RSS.</p>
+</details>
 
-A separate release-build allocation probe on `512 × 512` double tensors counted 51 → 2 allocations for 2D matmul, 262,155 → 7 for transpose, and 40 → 3 for inference ReLU. Each revised operation made one payload-sized allocation. These counts describe allocation events during the operation. Measure peak RSS and elapsed time separately when comparing those metrics.
+A separate release-build allocation probe on `512 × 512` double tensors counted 51 → **2 allocations** for 2D matmul, 262,155 → **7** for transpose, and 40 → **3** for inference ReLU. Each revised operation made one payload-sized allocation. These counts describe allocation events during the operation. Measure peak RSS and elapsed time separately when comparing those metrics.
 
 ## CPU hot-path pass
 
-The `0.0.0.12` candidate was compared with source commit `6c8ec5e` on macOS arm64 using Apple Clang 21, C++20, `-O3 -DNDEBUG`, and OpenBLAS 0.3.29 with one thread. The workloads use fixed values, no per-step logging, and a warmup before measurement. Times are medians of five separate runs per build, alternating the order. Allocation counts come from a separate build that counts C++ `operator new` calls, excluding OpenBLAS's internal allocations.
+Faster row-wise broadcast, reduction, and gradient accumulation paths cut work in the two-layer training loop. The plain GEMM case measures the same BLAS operation across builds.
 
-| Workload | Baseline ms | After ms | Baseline allocations | After allocations |
-| --- | ---: | ---: | ---: | ---: |
-| Two-layer training, 30,000 steps | 588.64 | 420.34 | 4,230,042 | 1,650,036 |
-| Add a 512-element bias to 1,024 rows, 240 calls | 301.22 | 34.40 | 1,204 | 1,204 |
-| Reduce a broadcast gradient of the same shape, 240 calls | 291.70 | 21.58 | 484 | 484 |
-| Sum 1,024 rows of 512 elements, 240 calls | 519.20 | 95.10 | 1,682 | 722 |
-| Plain 384 × 384 GEMM, 100 calls | 106.45 | 106.31 | 202 | 202 |
-| Softmax with weighted backward on 256 × 128 logits, 500 calls | 182.06 | 113.77 | 14,006 | 10,006 |
-| Discarded exponential branch, 20,000 steps | 42.67 | 38.96 | 580,007 | 420,007 |
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Elapsed time | Two-layer training, 30,000 steps | 588.64 ms | <span class="perf-result perf-gain"><strong>420.34 ms</strong> <small>↓ 28.6%</small></span> |
+| C++ allocation calls | Two-layer training, 30,000 steps | 4,230,042 | <span class="perf-result perf-gain"><strong>1,650,036</strong> <small>↓ 61.0%</small></span> |
+| Elapsed time | Add a 512-element bias to 1,024 rows, 240 calls | 301.22 ms | <span class="perf-result perf-gain"><strong>34.40 ms</strong> <small>↓ 88.6%</small></span> |
+| C++ allocation calls | Add a 512-element bias to 1,024 rows, 240 calls | 1,204 | 1,204 |
+| Elapsed time | Reduce a broadcast gradient of the same shape, 240 calls | 291.70 ms | <span class="perf-result perf-gain"><strong>21.58 ms</strong> <small>↓ 92.6%</small></span> |
+| C++ allocation calls | Reduce a broadcast gradient of the same shape, 240 calls | 484 | 484 |
+| Elapsed time | Sum 1,024 rows of 512 elements, 240 calls | 519.20 ms | <span class="perf-result perf-gain"><strong>95.10 ms</strong> <small>↓ 81.7%</small></span> |
+| C++ allocation calls | Sum 1,024 rows of 512 elements, 240 calls | 1,682 | <span class="perf-result perf-gain"><strong>722</strong> <small>↓ 57.1%</small></span> |
+| Elapsed time | Plain 384 × 384 GEMM, 100 calls | 106.45 ms | <span class="perf-result perf-slight-gain"><strong>106.31 ms</strong> <small>↓ 0.1%</small></span> |
+| C++ allocation calls | Plain 384 × 384 GEMM, 100 calls | 202 | 202 |
+| Elapsed time | Softmax with weighted backward on 256 × 128 logits, 500 calls | 182.06 ms | <span class="perf-result perf-gain"><strong>113.77 ms</strong> <small>↓ 37.5%</small></span> |
+| C++ allocation calls | Softmax with weighted backward on 256 × 128 logits, 500 calls | 14,006 | <span class="perf-result perf-gain"><strong>10,006</strong> <small>↓ 28.6%</small></span> |
+| Elapsed time | Discarded exponential branch, 20,000 steps | 42.67 ms | <span class="perf-result perf-gain"><strong>38.96 ms</strong> <small>↓ 8.7%</small></span> |
+| C++ allocation calls | Discarded exponential branch, 20,000 steps | 580,007 | <span class="perf-result perf-gain"><strong>420,007</strong> <small>↓ 27.6%</small></span> |
+| Elapsed time | Two-layer workload · forward phase | 268.68 ms | <span class="perf-result perf-gain"><strong>214.33 ms</strong> <small>↓ 20.2%</small></span> |
+| Elapsed time | Two-layer workload · backward phase | 288.03 ms | <span class="perf-result perf-gain"><strong>193.12 ms</strong> <small>↓ 33.0%</small></span> |
+| Elapsed time | Two-layer workload · parameter update phase | 29.01 ms | <span class="perf-result perf-gain"><strong>1.27 ms</strong> <small>↓ 95.6%</small></span> |
 
-The training workload's final loss checksum was identical in both builds. In a separate phase-timed run, the forward, backward, and update totals moved from 268.68, 288.03, and 29.01 ms to 214.33, 193.12, and 1.27 ms, respectively. These phase measurements use three runs and a separate timer around each phase.
+<details>
+<summary>Benchmark setup and context</summary>
+<p>The <code>0.0.0.12</code> candidate was compared with source commit <code>6c8ec5e</code> on macOS arm64 using Apple Clang 21, C++20, <code>-O3 -DNDEBUG</code>, and OpenBLAS 0.3.29 with one thread. The workloads use fixed values, no per-step logging, and a warmup before measurement. Times are medians of five separate runs per build, alternating the order. Allocation counts come from a separate build that counts C++ <code>operator new</code> calls, excluding OpenBLAS&#x27;s internal allocations.</p>
+</details>
 
-The plain GEMM comparison was within observed timing variability. In the discarded-branch workload, resident memory stayed flat at approximately 2.30 MiB before and 2.25 MiB after, sampled at 1,000, 10,000, and 20,000 steps. The small RSS difference does not establish a peak-memory improvement.
+The training workload's final loss checksum was identical in both builds. In a separate phase-timed run, the forward, backward, and update totals moved from 268.68, 288.03, and 29.01 ms to **214.33, 193.12, and 1.27 ms**, respectively. These phase measurements use three runs and a separate timer around each phase.
+
+The plain GEMM comparison was within observed timing variability. In the discarded-branch workload, resident memory stayed flat at approximately 2.30 MiB before and **2.25 MiB** after, sampled at 1,000, 10,000, and 20,000 steps. The small RSS difference does not establish a peak-memory improvement.
 
 ### Reproduce the comparison
 
 From the repository root, compile the same benchmark against the baseline headers and the current headers. The baseline macro selects the previous ANN weight layout and parameter update expression. Other workloads use the same public operations in both builds.
+
+**Testing commands**
 
 ```sh
 mkdir -p build/profile/base
@@ -96,19 +131,26 @@ Use `broadcast`, `broadcast-gradient`, `reduce`, `matmul`, `softmax`, or `retent
 
 ## Optimizer API pass
 
-This pass compared four direct `Tensor::applyGradient()` calls, as used in `b3fdb17`, with one grouped plain `SGD::step()` in the optimizer working tree. Both paths used the current headers, the same gradient clearing and update rules, and the deterministic two-layer ANN workload with 100 samples and 30,000 measured steps. The macOS arm64 build used Apple Clang 21, C++20, `-O3 -DNDEBUG`, and OpenBLAS 0.3.29 with one thread. Timing is the median of seven runs per mode with alternating order. Allocation counts come from separate instrumented builds and include setup for the measured run.
+The training loop replaced four direct gradient updates with one grouped SGD step. The grouped path registers parameters once and uses the same in-place update rule.
 
-| Metric | Direct updates | Grouped SGD |
-| --- | ---: | ---: |
-| Median training time | 415.65 ms | 416.43 ms |
-| Observed timing range | 407.91–421.52 ms | 415.76–449.46 ms |
-| C++ allocation calls | 1,650,036 | 1,650,043 |
-| Median RSS at 1,000, 10,000, and 20,000 steps | 2.52 MiB at each sample | 2.52 MiB at each sample |
-| Final loss checksum | 17.37187758945599 | 17.37187758945599 |
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Median training time | Direct updates → grouped SGD | **415.65 ms** | <span class="perf-result perf-slight-loss">416.43 ms <small>↑ 0.2%</small></span> |
+| Observed timing range | Direct updates → grouped SGD | 407.91–421.52 ms | 415.76–449.46 ms |
+| C++ allocation calls | Direct updates → grouped SGD | **1,650,036** | <span class="perf-result perf-slight-loss">1,650,043 <small>↑ &lt;0.1%</small></span> |
+| Median RSS at 1,000, 10,000, and 20,000 steps | Direct updates → grouped SGD | 2.52 MiB at each sample | 2.52 MiB at each sample |
+| Final loss checksum | Direct updates → grouped SGD | 17.37187758945599 | 17.37187758945599 |
+
+<details>
+<summary>Benchmark setup and context</summary>
+<p>This pass compared four direct <code>Tensor::applyGradient()</code> calls, as used in <code>b3fdb17</code>, with one grouped plain <code>SGD::step()</code> in the optimizer working tree. Both paths used the current headers, the same gradient clearing and update rules, and the deterministic two-layer ANN workload with 100 samples and 30,000 measured steps. The macOS arm64 build used Apple Clang 21, C++20, <code>-O3 -DNDEBUG</code>, and OpenBLAS 0.3.29 with one thread. Timing is the median of seven runs per mode with alternating order. Allocation counts come from separate instrumented builds and include setup for the measured run.</p>
+</details>
 
 The median time difference was within run-to-run variation. The grouped API simplifies the training loop by clearing gradients and updating all parameters through two calls. Plain SGD still uses the existing in-place update for each parameter, with registration performed once. The seven extra allocations are a fixed setup cost in this workload. RSS stayed flat over the sampled steps. These measurements cover plain SGD. Momentum and Adam retain their own fixed-size state buffers. The C++17 optimizer and ANN tests passed after the profile.
 
 ### Reproduce the optimizer comparison
+
+**Testing commands**
 
 ```sh
 mkdir -p build/profile
@@ -125,16 +167,25 @@ Repeat with `-DRASH_BENCH_ALLOCATIONS` on both builds to count allocations. The 
 
 ## Power backward pass
 
-The fractional-power change uses one pass to scale the incoming gradient for general exponents. The comparison uses commit `15d2c0a` as the baseline, with fixed inputs on macOS arm64, Apple Clang 21, C++20, `-O3 -DNDEBUG`, and OpenBLAS 0.3.29 with one thread. Times are medians of seven runs per build with alternating order. Allocation counts come from a separate build that counts C++ `operator new` calls. Both workloads include a warmup.
+Fractional powers use one pass to scale the incoming gradient. The cubic path keeps its multiply-based square and avoids an extra gradient allocation.
 
-| Workload | Baseline time | Updated time | Baseline allocations | Updated allocations |
-| --- | ---: | ---: | ---: | ---: |
-| Cubic forward and backward, 4,096 elements, 2,000 steps | 91.08 ms | 87.80 ms | 24,008 | 16,008 |
-| Two-layer ANN with squared loss, 30,000 steps | 430.27 ms | 426.65 ms | 1,650,036 | 1,650,036 |
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Elapsed time | Cubic forward and backward, 4,096 elements, 2,000 steps | 91.08 ms | <span class="perf-result perf-slight-gain"><strong>87.80 ms</strong> <small>↓ 3.6%</small></span> |
+| C++ allocation calls | Cubic forward and backward, 4,096 elements, 2,000 steps | 24,008 | <span class="perf-result perf-gain"><strong>16,008</strong> <small>↓ 33.3%</small></span> |
+| Elapsed time | Two-layer ANN with squared loss, 30,000 steps | 430.27 ms | <span class="perf-result perf-slight-gain"><strong>426.65 ms</strong> <small>↓ 0.8%</small></span> |
+| C++ allocation calls | Two-layer ANN with squared loss, 30,000 steps | 1,650,036 | 1,650,036 |
 
-The cubic workload used 33% fewer C++ allocations and produced the same final gradient checksum. The first fused implementation replaced the multiply-based square used by cubic backward with a general `std::pow()` call and ran at roughly 165 ms. The final implementation preserves the multiplication. The final timing ranges overlapped in both workloads. The ANN's final loss checksum matched, and median resident memory held at about 2.50 MiB before and 2.53 MiB after at 1,000, 10,000, and 20,000 steps.
+<details>
+<summary>Benchmark setup and context</summary>
+<p>The fractional-power change uses one pass to scale the incoming gradient for general exponents. The comparison uses commit <code>15d2c0a</code> as the baseline, with fixed inputs on macOS arm64, Apple Clang 21, C++20, <code>-O3 -DNDEBUG</code>, and OpenBLAS 0.3.29 with one thread. Times are medians of seven runs per build with alternating order. Allocation counts come from a separate build that counts C++ <code>operator new</code> calls. Both workloads include a warmup.</p>
+</details>
+
+The cubic workload used 33% fewer C++ allocations and produced the same final gradient checksum. The first fused implementation replaced the multiply-based square used by cubic backward with a general `std::pow()` call and ran at roughly 165 ms. The final implementation preserves the multiplication. The final timing ranges overlapped in both workloads. The ANN's final loss checksum matched, and median resident memory held at about **2.50 MiB** before and 2.53 MiB after at 1,000, 10,000, and 20,000 steps.
 
 ### Reproduce the power comparison
+
+**Testing commands**
 
 ```sh
 mkdir -p build/profile/power-base
@@ -152,22 +203,28 @@ Run each binary with `training` to compare the ANN's squared-loss path. Repeat w
 
 ## Atan2 backward pass
 
-The initial `atan2()` implementation built each broadcasted partial derivative, then allocated a second tensor for multiplication by the incoming gradient. The final implementation multiplies into the partial derivative's existing buffer. Both use the same coordinate scaling and broadcast reduction and compute gradients for both operands.
+Backward scales each broadcasted partial derivative in its existing buffer. The calculation still uses the same coordinate scaling and gradient reduction.
 
-The workload broadcasts coordinates of shapes `{64, 1}` and `{1, 64}`, then runs forward and backward for 20,000 steps after warmup. Both builds used fixed inputs on macOS arm64, Apple Clang 21, C++20, `-O3 -DNDEBUG`, and OpenBLAS 0.3.29 with one thread. Times are medians of seven runs per build with alternating order. A separate build counted C++ `operator new` calls.
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Median time | Separate partial-derivative buffer → in-place scaling | 827.89 ms | <span class="perf-result perf-slight-gain"><strong>798.47 ms</strong> <small>↓ 3.6%</small></span> |
+| Observed time range | Separate partial-derivative buffer → in-place scaling | 820.31–832.70 ms | 788.67–1,074.10 ms |
+| C++ allocation calls | Separate partial-derivative buffer → in-place scaling | 540,028 | <span class="perf-result perf-gain"><strong>460,028</strong> <small>↓ 14.8%</small></span> |
+| Median RSS at 1,000, 10,000, and 20,000 steps | Separate partial-derivative buffer → in-place scaling | 2.31 MiB at each sample | <span class="perf-result perf-slight-gain"><strong>2.28 MiB at each sample</strong> <small>↓ 1.3%</small></span> |
 
-| Metric | Initial implementation | Updated implementation |
-| --- | ---: | ---: |
-| Median time | 827.89 ms | 798.47 ms |
-| Observed time range | 820.31–832.70 ms | 788.67–1,074.10 ms |
-| C++ allocation calls | 540,028 | 460,028 |
-| Median RSS at 1,000, 10,000, and 20,000 steps | 2.31 MiB at each sample | 2.28 MiB at each sample |
+<details>
+<summary>Benchmark setup and context</summary>
+<p>The initial <code>atan2()</code> implementation built each broadcasted partial derivative, then allocated a second tensor for multiplication by the incoming gradient. The final implementation multiplies into the partial derivative&#x27;s existing buffer. Both use the same coordinate scaling and broadcast reduction and compute gradients for both operands.</p>
+<p>The workload broadcasts coordinates of shapes <code>{64, 1}</code> and <code>{1, 64}</code>, then runs forward and backward for 20,000 steps after warmup. Both builds used fixed inputs on macOS arm64, Apple Clang 21, C++20, <code>-O3 -DNDEBUG</code>, and OpenBLAS 0.3.29 with one thread. Times are medians of seven runs per build with alternating order. A separate build counted C++ <code>operator new</code> calls.</p>
+</details>
 
 Both builds produced the same gradient checksum. Scaling in place saved 80,000 allocation calls over the run. The observed timing ranges overlapped, and median resident memory stayed flat at the sampled steps.
 
 ### Reproduce the atan2 comparison
 
 Copy the current headers into a scratch include directory. In the copied `rash/tensor.hpp`, replace the loop that scales `partial.rawData` and the following `return partial;` inside `atan2Gradient()` with `return partial * incoming;`.
+
+**Testing commands**
 
 ```sh
 mkdir -p build/profile/atan2-base
@@ -186,22 +243,28 @@ Repeat with `-DRASH_BENCH_ALLOCATIONS` on both builds for allocation counts. The
 
 ## Exp2 backward pass
 
-The initial `exp2()` implementation computed the exponential in both the forward and backward passes. The final implementation reuses the forward value for the derivative. Both versions use a scaled calculation at the forward overflow boundary, where the derivative can still be finite.
+Backward reuses the forward exponential value, with the same scaled calculation at the overflow boundary.
 
-The workload runs forward and backward on a 1,024-element tensor for 20,000 steps after warmup. Both builds used fixed inputs on macOS arm64, Apple Clang 21, C++20, `-O3 -DNDEBUG`, and OpenBLAS 0.3.29 with one thread. Times are medians of seven runs per build with alternating order. A separate build counted C++ `operator new` calls.
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Median time | Recompute exponential → reuse forward value | 129.57 ms | <span class="perf-result perf-gain"><strong>79.97 ms</strong> <small>↓ 38.3%</small></span> |
+| Observed time range | Recompute exponential → reuse forward value | 125.66–131.26 ms | 79.71–80.24 ms |
+| C++ allocation calls | Recompute exponential → reuse forward value | 160,008 | 160,008 |
+| Median RSS at 1,000, 10,000, and 20,000 steps | Recompute exponential → reuse forward value | 2.23 MiB at each sample | <span class="perf-result perf-slight-gain"><strong>2.22 MiB at each sample</strong> <small>↓ 0.4%</small></span> |
 
-| Metric | Recompute in backward | Reuse the forward value |
-| --- | ---: | ---: |
-| Median time | 129.57 ms | 79.97 ms |
-| Observed time range | 125.66–131.26 ms | 79.71–80.24 ms |
-| C++ allocation calls | 160,008 | 160,008 |
-| Median RSS at 1,000, 10,000, and 20,000 steps | 2.23 MiB at each sample | 2.22 MiB at each sample |
+<details>
+<summary>Benchmark setup and context</summary>
+<p>The initial <code>exp2()</code> implementation computed the exponential in both the forward and backward passes. The final implementation reuses the forward value for the derivative. Both versions use a scaled calculation at the forward overflow boundary, where the derivative can still be finite.</p>
+<p>The workload runs forward and backward on a 1,024-element tensor for 20,000 steps after warmup. Both builds used fixed inputs on macOS arm64, Apple Clang 21, C++20, <code>-O3 -DNDEBUG</code>, and OpenBLAS 0.3.29 with one thread. Times are medians of seven runs per build with alternating order. A separate build counted C++ <code>operator new</code> calls.</p>
+</details>
 
 Reusing the forward values reduced median runtime by about 38% on this workload. Both builds produced the same gradient checksum, and median resident memory stayed flat at the sampled steps.
 
 ### Reproduce the exp2 comparison
 
 Copy the current headers into a scratch include directory. In the copied `rash/tensor.hpp`, change the ordinary slope branch in `Tensor::exp2()` from `result * ln2` to `std::exp2(value) * ln2`.
+
+**Testing commands**
 
 ```sh
 mkdir -p build/profile/exp2-base
@@ -220,23 +283,33 @@ Repeat with `-DRASH_BENCH_ALLOCATIONS` on both builds for allocation counts. The
 
 ## Mixed arithmetic backward pass
 
-The initial screen used fixed workloads for two-layer training, a mixed elementwise expression, matrix products with and without backward, broadcasting, broadcast reduction, a standalone reduction, Softmax, cubic power, and long-loop retention. The workloads have different shapes and iteration counts. In the mixed expression, separate instrumentation around each backward callback attributed about 138 ms and 200,000 allocation calls to division and about 89 ms and 80,000 calls to multiplication over 20,000 steps. These were the two largest callback times in that expression.
+Multiplication and division write same-shape gradients into existing buffers. The denominator derivative uses one broadcasted buffer, which is scaled in place.
 
-The updated path accumulates same-shape multiplication and division numerator gradients into existing buffers. For the denominator of a division, it computes the broadcasted derivative in one buffer and scales it in place. The existing broadcast reduction adds contributions back to the operand shape.
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Elapsed time | Mixed arithmetic forward and backward, 20,000 steps | 526.19 ms | <span class="perf-result perf-gain"><strong>439.45 ms</strong> <small>↓ 16.5%</small></span> |
+| C++ allocation calls | Mixed arithmetic forward and backward, 20,000 steps | 980,036 | <span class="perf-result perf-gain"><strong>780,036</strong> <small>↓ 20.4%</small></span> |
+| Elapsed time | Long-loop graph retention, 20,000 steps | 40.83 ms | <span class="perf-result perf-gain"><strong>38.08 ms</strong> <small>↓ 6.7%</small></span> |
+| C++ allocation calls | Long-loop graph retention, 20,000 steps | 420,007 | <span class="perf-result perf-gain"><strong>380,007</strong> <small>↓ 9.5%</small></span> |
+| Elapsed time | Two-layer ANN, 30,000 steps | 411.25 ms | <span class="perf-result perf-slight-gain"><strong>410.31 ms</strong> <small>↓ 0.2%</small></span> |
+| C++ allocation calls | Two-layer ANN, 30,000 steps | 1,650,036 | 1,650,036 |
+| Elapsed time | 32 × 32 matmul forward and backward, 20,000 steps | 145.25 ms | <span class="perf-result perf-slight-gain"><strong>145.21 ms</strong> <small>↓ &lt;0.1%</small></span> |
+| C++ allocation calls | 32 × 32 matmul forward and backward, 20,000 steps | 200,024 | 200,024 |
+| Elapsed time | Softmax forward and backward, 500 steps | 112.23 ms | <span class="perf-result perf-slight-gain"><strong>111.43 ms</strong> <small>↓ 0.7%</small></span> |
+| C++ allocation calls | Softmax forward and backward, 500 steps | 10,006 | 10,006 |
 
-The comparison uses commit `c9da119` as the baseline. Both builds used macOS arm64, Apple Clang 21 in C++20 mode, `-O3 -DNDEBUG`, and OpenBLAS 0.3.29 with one thread. Inputs are fixed, there is no per-step logging, and each workload warms up before measurement. Timings are medians of seven alternating runs. Allocation calls come from separate instrumented binaries and count C++ `operator new` calls.
+<details>
+<summary>Benchmark setup and context</summary>
+<p>The initial screen used fixed workloads for two-layer training, a mixed elementwise expression, matrix products with and without backward, broadcasting, broadcast reduction, a standalone reduction, Softmax, cubic power, and long-loop retention. The workloads have different shapes and iteration counts. In the mixed expression, separate instrumentation around each backward callback attributed about 138 ms and 200,000 allocation calls to division and about 89 ms and 80,000 calls to multiplication over 20,000 steps. These were the two largest callback times in that expression.</p>
+<p>The updated path accumulates same-shape multiplication and division numerator gradients into existing buffers. For the denominator of a division, it computes the broadcasted derivative in one buffer and scales it in place. The existing broadcast reduction adds contributions back to the operand shape.</p>
+<p>The comparison uses commit <code>c9da119</code> as the baseline. Both builds used macOS arm64, Apple Clang 21 in C++20 mode, <code>-O3 -DNDEBUG</code>, and OpenBLAS 0.3.29 with one thread. Inputs are fixed, there is no per-step logging, and each workload warms up before measurement. Timings are medians of seven alternating runs. Allocation calls come from separate instrumented binaries and count C++ <code>operator new</code> calls.</p>
+</details>
 
-| Workload | Baseline time | Updated time | Baseline allocations | Updated allocations |
-| --- | ---: | ---: | ---: | ---: |
-| Mixed arithmetic forward and backward, 20,000 steps | 526.19 ms | 439.45 ms | 980,036 | 780,036 |
-| Long-loop graph retention, 20,000 steps | 40.83 ms | 38.08 ms | 420,007 | 380,007 |
-| Two-layer ANN, 30,000 steps | 411.25 ms | 410.31 ms | 1,650,036 | 1,650,036 |
-| 32 × 32 matmul forward and backward, 20,000 steps | 145.25 ms | 145.21 ms | 200,024 | 200,024 |
-| Softmax forward and backward, 500 steps | 112.23 ms | 111.43 ms | 10,006 | 10,006 |
-
-The mixed expression ran about 16% faster and saved 200,000 allocation calls. Its timing ranges were 519.27–528.01 ms before and 438.14–452.38 ms after. The ANN, matmul, and Softmax timings were within run-to-run variation. All reported checksums matched. The mixed expression's median RSS was flat at about 2.84 MiB before and 2.80 MiB after, sampled at 1,000, 10,000, and 20,000 steps. These are resident memory samples.
+The mixed expression ran about 16% faster and saved 200,000 allocation calls. Its timing ranges were 519.27–528.01 ms before and 438.14–452.38 ms after. The ANN, matmul, and Softmax timings were within run-to-run variation. All reported checksums matched. The mixed expression's median RSS was flat at about 2.84 MiB before and **2.80 MiB** after, sampled at 1,000, 10,000, and 20,000 steps. These are resident memory samples.
 
 ### Reproduce the comparison
+
+**Testing commands**
 
 ```sh
 mkdir -p build/profile/arithmetic-base
@@ -254,20 +327,30 @@ Run both binaries with `training`, `retention`, `matmul-backward`, or `softmax` 
 
 ## Tensor initialization pass
 
-The baseline creates a tensor with `Tensor::rand()` and seeds a random engine for each call. The updated default path seeds one engine per thread. The in-place comparison allocates one tensor and fills it repeatedly with `init("uniform")`. All three paths draw from the same uniform distribution. The checksum counts generated values, since the default paths draw from nondeterministically seeded engines. Seeded reference tests verify the sample sequences separately.
+Tensor initialization reuses a thread-local random engine. The in-place variant also reuses the tensor allocation across fills.
 
-The comparison uses commit `1de2a8d` as the baseline. Builds ran on macOS arm64 with Apple Clang 21, C++20, `-O3 -DNDEBUG`, and OpenBLAS 0.3.29 with one thread. Each workload warms up. Times are medians of seven alternating runs per path, with no per-step logging. A separate build counted C++ `operator new` calls.
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Elapsed time | 20,000 tensors of shape `{16, 16}`, median time. Updated fresh allocation | 50.13 ms | <span class="perf-result perf-gain"><strong>28.82 ms</strong> <small>↓ 42.5%</small></span> |
+| Elapsed time | 20,000 tensors of shape `{16, 16}`, median time. Updated in-place fill | 50.13 ms | <span class="perf-result perf-gain"><strong>26.20 ms</strong> <small>↓ 47.7%</small></span> |
+| C++ allocation calls | C++ allocation calls for `{16, 16}`. Updated fresh allocation | 60,001 | 60,001 |
+| C++ allocation calls | C++ allocation calls for `{16, 16}`. Updated in-place fill | 60,001 | <span class="perf-result perf-gain"><strong>4</strong> <small>↓ &gt;99.9%</small></span> |
+| Elapsed time | 300 tensors of shape `{256, 256}`, median time. Updated fresh allocation | **101.82 ms** | <span class="perf-result perf-slight-loss">103.68 ms <small>↑ 1.8%</small></span> |
+| Elapsed time | 300 tensors of shape `{256, 256}`, median time. Updated in-place fill | **101.82 ms** | <span class="perf-result perf-slight-loss">104.56 ms <small>↑ 2.7%</small></span> |
+| C++ allocation calls | C++ allocation calls for `{256, 256}`. Updated fresh allocation | 901 | 901 |
+| C++ allocation calls | C++ allocation calls for `{256, 256}`. Updated in-place fill | 901 | <span class="perf-result perf-gain"><strong>4</strong> <small>↓ 99.6%</small></span> |
 
-| Workload | Previous fresh allocation | Updated fresh allocation | Updated in-place fill |
-| --- | ---: | ---: | ---: |
-| 20,000 tensors of shape `{16, 16}`, median time | 50.13 ms | 28.82 ms | 26.20 ms |
-| C++ allocation calls for `{16, 16}` | 60,001 | 60,001 | 4 |
-| 300 tensors of shape `{256, 256}`, median time | 101.82 ms | 103.68 ms | 104.56 ms |
-| C++ allocation calls for `{256, 256}` | 901 | 901 | 4 |
+<details>
+<summary>Benchmark setup and context</summary>
+<p>The baseline creates a tensor with <code>Tensor::rand()</code> and seeds a random engine for each call. The updated default path seeds one engine per thread. The in-place comparison allocates one tensor and fills it repeatedly with <code>init(&quot;uniform&quot;)</code>. All three paths draw from the same uniform distribution. The checksum counts generated values, since the default paths draw from nondeterministically seeded engines. Seeded reference tests verify the sample sequences separately.</p>
+<p>The comparison uses commit <code>1de2a8d</code> as the baseline. Builds ran on macOS arm64 with Apple Clang 21, C++20, <code>-O3 -DNDEBUG</code>, and OpenBLAS 0.3.29 with one thread. Each workload warms up. Times are medians of seven alternating runs per path, with no per-step logging. A separate build counted C++ <code>operator new</code> calls.</p>
+</details>
 
-The in-place counts include creating the tensor once. The smaller workload benefited from reusing the engine and storage. In the larger workload, both updated variants took slightly longer despite the in-place allocation savings. Median resident memory for the smaller workload stayed flat near 2.13 MiB for both fresh-allocation builds and 2.08 MiB for the in-place build at steps 1,000, 10,000, and 20,000.
+The in-place counts include creating the tensor once. The smaller workload benefited from reusing the engine and storage. In the larger workload, both updated variants took slightly longer despite the in-place allocation savings. Median resident memory for the smaller workload stayed flat near 2.13 MiB for both fresh-allocation builds and **2.08 MiB** for the in-place build at steps 1,000, 10,000, and 20,000.
 
 ### Reproduce the initialization comparison
+
+**Testing commands**
 
 ```sh
 mkdir -p build/profile/init-base
@@ -288,20 +371,26 @@ Use `initialize-large` for the larger tensors. Repeat with `-DRASH_BENCH_ALLOCAT
 
 ## Network forward modes
 
-The training comparison uses commit `f75620b` as the baseline. Both paths use grouped SGD, identical initial weights and inputs, and the same two-layer ANN for 30,000 steps. The second comparison runs the same module and fixed inputs for 30,000 prediction calls, first recording forward graphs and then using inference mode. It measures forward only.
+The training case compares manual tensor wiring with a Network containing Linear layers. The prediction case runs the same forward pass with graph recording enabled or disabled.
 
-The builds ran on macOS arm64 with Apple Clang 21, C++20, `-O3 -DNDEBUG`, and OpenBLAS 0.3.29 with one thread. Each workload warms up. Timings are medians from seven runs per path with alternating order. Allocation counts come from separate instrumented builds that count C++ `operator new` calls.
-
-| Workload | Mode | Median time | C++ allocation calls |
+| Metric | Details | Before | After |
 | --- | --- | ---: | ---: |
-| Training | Manual tensor wiring | 411.53 ms | 1,650,043 |
-| Training | Network with Linear layers | 416.56 ms | 1,650,068 |
-| Prediction | Forward with graph recording | 218.26 ms | 750,046 |
-| Prediction | Forward in inference mode | 106.34 ms | 540,046 |
+| Elapsed time | Training. Manual tensor wiring → Network with Linear layers | **411.53 ms** | <span class="perf-result perf-slight-loss">416.56 ms <small>↑ 1.2%</small></span> |
+| C++ allocation calls | Training. Manual tensor wiring → Network with Linear layers | **1,650,043** | <span class="perf-result perf-slight-loss">1,650,068 <small>↑ &lt;0.1%</small></span> |
+| Elapsed time | Prediction. Forward with graph recording → Forward in inference mode | 218.26 ms | <span class="perf-result perf-gain"><strong>106.34 ms</strong> <small>↓ 51.3%</small></span> |
+| C++ allocation calls | Prediction. Forward with graph recording → Forward in inference mode | 750,046 | <span class="perf-result perf-gain"><strong>540,046</strong> <small>↓ 28.0%</small></span> |
+
+<details>
+<summary>Benchmark setup and context</summary>
+<p>The training comparison uses commit <code>f75620b</code> as the baseline. Both paths use grouped SGD, identical initial weights and inputs, and the same two-layer ANN for 30,000 steps. The second comparison runs the same module and fixed inputs for 30,000 prediction calls, first recording forward graphs and then using inference mode. It measures forward only.</p>
+<p>The builds ran on macOS arm64 with Apple Clang 21, C++20, <code>-O3 -DNDEBUG</code>, and OpenBLAS 0.3.29 with one thread. Each workload warms up. Timings are medians from seven runs per path with alternating order. Allocation counts come from separate instrumented builds that count C++ <code>operator new</code> calls.</p>
+</details>
 
 Training loss checksums matched. The module build took about 1.2% longer at the median, with timing ranges of 402.92–414.73 ms for manual wiring and 414.23–420.72 ms for the module. For forward-only prediction, inference reduced median runtime by about 51% and saved 210,000 allocation calls with the same output checksum. Median resident memory stayed flat at the 1,000-, 10,000-, and 20,000-step samples for each path.
 
 ### Reproduce the network comparison
+
+**Testing commands**
 
 ```sh
 mkdir -p build/profile/network-base
@@ -321,31 +410,43 @@ Repeat with `-DRASH_BENCH_ALLOCATIONS` on both builds for allocation counts. The
 
 ## Compact executable builds
 
-A small program built with `rash/tensor.hpp` was 81,264 bytes, the same size as the version built with `rash/rash.hpp`. Both programs included RASH at compile time. The linker reduced executable sizes by removing unused code and symbols. The OpenBLAS shared library is external to these executable files.
+Compact linking strips unused code and symbols from the test executables. The OpenBLAS shared library is external to the measured files.
 
-The comparison rebuilt all ten tests from the same sources with compact linking disabled and enabled. Both runs used Apple Clang 21, C++17, Release settings, and OpenBLAS 0.3.29 on macOS arm64. All ten tests passed in both builds. Sizes are measured in bytes, and the last column shows the compact build's direct dynamic dependencies as inspected by `otool -L`.
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Executable size | `aBitMoreComplexFunction`. 18.3% smaller. OpenBLAS after build · no | 149,832 bytes | <span class="perf-result perf-gain"><strong>122,440 bytes</strong> <small>↓ 18.3%</small></span> |
+| Executable size | `aSimpleANNNetwork`. 19.4% smaller. OpenBLAS after build · yes | 173,392 bytes | <span class="perf-result perf-gain"><strong>139,728 bytes</strong> <small>↓ 19.4%</small></span> |
+| Executable size | `fairlyEasyMatmulOperationWithTensorMeta`. 6.9% smaller. OpenBLAS after build · yes | 39,192 bytes | <span class="perf-result perf-gain"><strong>36,488 bytes</strong> <small>↓ 6.9%</small></span> |
+| Executable size | `fairlySimpleOptimizationTaskUsingTensors`. 13.4% smaller. OpenBLAS after build · no | 103,064 bytes | <span class="perf-result perf-gain"><strong>89,256 bytes</strong> <small>↓ 13.4%</small></span> |
+| Executable size | `tensorRegression`. 18.9% smaller. OpenBLAS after build · yes | 235,136 bytes | <span class="perf-result perf-gain"><strong>190,624 bytes</strong> <small>↓ 18.9%</small></span> |
+| Executable size | `headerLink`. 13.8% smaller. OpenBLAS after build · no | 99,848 bytes | <span class="perf-result perf-gain"><strong>86,056 bytes</strong> <small>↓ 13.8%</small></span> |
+| Executable size | `tensorMetaTests`. 11.0% smaller. OpenBLAS after build · yes | 156,816 bytes | <span class="perf-result perf-gain"><strong>139,488 bytes</strong> <small>↓ 11.0%</small></span> |
+| Executable size | `tensorTests`. 23.4% smaller. OpenBLAS after build · yes | 403,320 bytes | <span class="perf-result perf-gain"><strong>309,000 bytes</strong> <small>↓ 23.4%</small></span> |
+| Executable size | `optimizerTests`. 24.4% smaller. OpenBLAS after build · no | 141,680 bytes | <span class="perf-result perf-gain"><strong>107,072 bytes</strong> <small>↓ 24.4%</small></span> |
+| Executable size | `networkTests`. 18.8% smaller. OpenBLAS after build · yes | 195,216 bytes | <span class="perf-result perf-gain"><strong>158,448 bytes</strong> <small>↓ 18.8%</small></span> |
+| Executable size | Total. 18.8% smaller | 1,697,496 bytes | <span class="perf-result perf-gain"><strong>1,378,600 bytes</strong> <small>↓ 18.8%</small></span> |
+| Executable size | Makefile ANN · GCC 14 C++20, compact linking | 156,072 bytes | <span class="perf-result perf-slight-gain"><strong>151,648 bytes</strong> <small>↓ 2.8%</small></span> |
+| Executable size | Apple Clang ANN · compact linking, MinSizeRel and IPO | — | 105,792 bytes |
+| Elapsed time | Makefile ANN · compact linking | **417.76 ms** | <span class="perf-result perf-slight-loss">419.91 ms <small>↑ 0.5%</small></span> |
+| Elapsed time | Makefile ANN · compact linking and -Os | **417.76 ms** | <span class="perf-result perf-loss">542.90 ms <small>↑ 30.0%</small></span> |
+| Resident memory | Makefile ANN · compact linking | **2.52 MiB** | <span class="perf-result perf-slight-loss">2.55 MiB <small>↑ 1.2%</small></span> |
+| Resident memory | Makefile ANN · compact linking and -Os | 2.52 MiB | <span class="perf-result perf-slight-gain"><strong>2.41 MiB</strong> <small>↓ 4.4%</small></span> |
 
-| Test executable | Before, bytes | After, bytes | Reduction | OpenBLAS dependency after |
-| --- | ---: | ---: | ---: | --- |
-| `aBitMoreComplexFunction` | 149,832 | 122,440 | 18.3% | No |
-| `aSimpleANNNetwork` | 173,392 | 139,728 | 19.4% | Yes |
-| `fairlyEasyMatmulOperationWithTensorMeta` | 39,192 | 36,488 | 6.9% | Yes |
-| `fairlySimpleOptimizationTaskUsingTensors` | 103,064 | 89,256 | 13.4% | No |
-| `tensorRegression` | 235,136 | 190,624 | 18.9% | Yes |
-| `headerLink` | 99,848 | 86,056 | 13.8% | No |
-| `tensorMetaTests` | 156,816 | 139,488 | 11.0% | Yes |
-| `tensorTests` | 403,320 | 309,000 | 23.4% | Yes |
-| `optimizerTests` | 141,680 | 107,072 | 24.4% | No |
-| `networkTests` | 195,216 | 158,448 | 18.8% | Yes |
-| **Total** | **1,697,496** | **1,378,600** | **18.8%** | |
+<details>
+<summary>Benchmark setup and context</summary>
+<p>A small program built with <code>rash/tensor.hpp</code> was 81,264 bytes, the same size as the version built with <code>rash/rash.hpp</code>. Both programs included RASH at compile time. The linker reduced executable sizes by removing unused code and symbols. The OpenBLAS shared library is external to these executable files.</p>
+<p>The comparison rebuilt all ten tests from the same sources with compact linking disabled and enabled. Both runs used Apple Clang 21, C++17, Release settings, and OpenBLAS 0.3.29 on macOS arm64. All ten tests passed in both builds. Sizes are measured in bytes, and the last column shows the compact build&#x27;s direct dynamic dependencies as inspected by <code>otool -L</code>.</p>
+</details>
 
 The compiler dependency files for all 11 test sources list RASH headers. Before compact linking, all ten executables listed OpenBLAS as a dynamic dependency. Four compact executables dropped that unused dependency.
 
-With Homebrew GCC 14 and C++20, the Makefile ANN measured 156,072 bytes with compact linking disabled and 151,648 bytes with compact linking. Apple Clang's ANN measured 105,792 bytes with compact linking, `MinSizeRel`, and `-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON`. Link-time optimization support depends on the toolchain.
+With Homebrew GCC 14 and C++20, the Makefile ANN measured 156,072 bytes with compact linking disabled and **151,648 bytes** with compact linking. Apple Clang's ANN measured 105,792 bytes with compact linking, `MinSizeRel`, and `-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON`. Link-time optimization support depends on the toolchain.
 
-The Makefile runtime comparison used Apple Clang in C++20 mode and the deterministic 30,000-step network training workload. Across seven alternating runs, median times were 417.76 ms with compact linking disabled, 419.91 ms with compact linking, and 542.90 ms with compact linking plus `-Os`. The linker-only timing difference was within run-to-run variation. All three variants produced the same loss checksum. Median resident memory stayed flat at the sampled steps, at about 2.52, 2.55, and 2.41 MiB, respectively.
+The Makefile runtime comparison used Apple Clang in C++20 mode and the deterministic 30,000-step network training workload. Across seven alternating runs, median times were **417.76 ms** with compact linking disabled, 419.91 ms with compact linking, and 542.90 ms with compact linking plus `-Os`. The linker-only timing difference was within run-to-run variation. All three variants produced the same loss checksum. Median resident memory stayed flat at the sampled steps, at about 2.52, 2.55, and **2.41 MiB**, respectively.
 
 ### Reproduce the build comparison
+
+**Testing commands**
 
 ```sh
 cmake -S . -B build/size-release -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=17 -DRASH_SMALL_BINARIES=OFF
@@ -374,19 +475,28 @@ make benchmarks/profile.cpp SMALL=1 CXXFLAGS="${CXXFLAGS:+$CXXFLAGS }-DRASH_BENC
 
 ## DataLoader memory profile
 
-The eager baseline materializes the dataset into one vector before processing it in batches. The streaming path fetches the same indexed data through `DataLoader` and releases each batch after processing. Its reader signals EOF when the generated samples run out. Both workloads generate 640,000 rows of 16 doubles and process 20,000 batches of 32 rows. The subclass generates rows on demand through `fetch_item(int index)`.
+The eager reader materializes the whole dataset. The two streaming readers fetch indexed samples and release each batch after it is processed.
 
-The builds used Apple Clang 21 in C++20 mode with `-O3 -DNDEBUG` on macOS arm64. Both workloads warm up before measurement. Timings are medians of seven alternating runs. Allocation counts come from a separate build that counts C++ `operator new` calls. Resident memory includes the allocator and process overhead.
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Median runtime | Eager dataset → Callable reader | 23.76 ms | <span class="perf-result perf-gain"><strong>17.46 ms</strong> <small>↓ 26.5%</small></span> |
+| Median runtime | Eager dataset → `fetch_item()` subclass | 23.76 ms | <span class="perf-result perf-gain"><strong>17.03 ms</strong> <small>↓ 28.3%</small></span> |
+| Median resident memory at batches 1,000, 10,000, and 20,000 | Eager dataset → Callable reader | 84.11 MiB at each sample | <span class="perf-result perf-gain"><strong>2.05 MiB at each sample</strong> <small>↓ 97.6%</small></span> |
+| Median resident memory at batches 1,000, 10,000, and 20,000 | Eager dataset → `fetch_item()` subclass | 84.11 MiB at each sample | <span class="perf-result perf-gain"><strong>2.06 MiB at each sample</strong> <small>↓ 97.6%</small></span> |
+| C++ allocation calls | Eager dataset → Callable reader | **1** | <span class="perf-result perf-loss">20,000 <small>↑ 1999900.0%</small></span> |
+| C++ allocation calls | Eager dataset → `fetch_item()` subclass | **1** | <span class="perf-result perf-loss">20,000 <small>↑ 1999900.0%</small></span> |
 
-| Metric | Eager dataset | Callable reader | `fetch_item()` subclass |
-| --- | ---: | ---: | ---: |
-| Median runtime | 23.76 ms | 17.46 ms | 17.03 ms |
-| Median resident memory at batches 1,000, 10,000, and 20,000 | 84.11 MiB at each sample | 2.05 MiB at each sample | 2.06 MiB at each sample |
-| C++ allocation calls | 1 | 20,000 | 20,000 |
+<details>
+<summary>Benchmark setup and context</summary>
+<p>The eager baseline materializes the dataset into one vector before processing it in batches. The streaming path fetches the same indexed data through <code>DataLoader</code> and releases each batch after processing. Its reader signals EOF when the generated samples run out. Both workloads generate 640,000 rows of 16 doubles and process 20,000 batches of 32 rows. The subclass generates rows on demand through <code>fetch_item(int index)</code>.</p>
+<p>The builds used Apple Clang 21 in C++20 mode with <code>-O3 -DNDEBUG</code> on macOS arm64. Both workloads warm up before measurement. Timings are medians of seven alternating runs. Allocation counts come from a separate build that counts C++ <code>operator new</code> calls. Resident memory includes the allocator and process overhead.</p>
+</details>
 
 All three paths produced the same checksum. The two streaming timings overlapped across runs. The eager path allocates one vector for all rows. Each DataLoader batch allocates a vector sized for at most 32 rows and releases it before the next iteration. The benchmark measures a generated source. File access and decoding can contribute to runtime in other workloads.
 
 ### Reproduce the loading comparison
+
+**Testing commands**
 
 ```sh
 mkdir -p build/profile
@@ -401,14 +511,21 @@ For the callable comparison, replace the subclass construction in `streamedDatas
 
 ## On-disk text batching
 
-This `rash-opz` pass compares a plain C++ eager file reader with the new `TextReader` through `DataLoader`. Both read the same 640,000 LF-terminated lines of 128 bytes. The streaming case releases each batch of 32 lines after consuming it. Both counted 640,000 lines and 81,920,000 payload bytes.
+The eager reader keeps all lines in a vector. TextReader and DataLoader keep one batch of 32 lines at a time.
 
-| Path | Wall time, median | Peak RSS, median |
-| --- | ---: | ---: |
-| Eager `std::getline` into a vector | 82.15 ms | 138.47 MiB |
-| `TextReader` in batches of 32 | 62.18 ms | 1.48 MiB |
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Wall time | Eager `std::getline` into a vector → `TextReader` in batches of 32 | 82.15 ms | <span class="perf-result perf-gain"><strong>62.18 ms</strong> <small>↓ 24.3%</small></span> |
+| Peak RSS | Eager `std::getline` into a vector → `TextReader` in batches of 32 | 138.47 MiB | <span class="perf-result perf-gain"><strong>1.48 MiB</strong> <small>↓ 98.9%</small></span> |
+
+<details>
+<summary>Benchmark setup and context</summary>
+<p>This <code>rash-opz</code> pass compares a plain C++ eager file reader with the new <code>TextReader</code> through <code>DataLoader</code>. Both read the same 640,000 LF-terminated lines of 128 bytes. The streaming case releases each batch of 32 lines after consuming it. Both counted 640,000 lines and 81,920,000 payload bytes.</p>
+</details>
 
 Five alternating runs per path after warmup, on macOS arm64 with Apple Clang 21, C++20, and `-O3 -DNDEBUG`. This file-only build uses the standard library. The baseline uses the existing C++ eager pattern because RASH previously supplied no file reader. The recorded peak is for the child process on this text workload. CSV has a similar record-at-a-time contract. Image and audio memory depend on the decoded sizes of the files in each batch.
+
+**Testing commands**
 
 ```sh
 mkdir -p build
@@ -423,12 +540,17 @@ The local run read per-process peak RSS from `os.wait4()` because the sandbox bl
 
 ### WAV decode scratch space
 
-The WAV reader decodes samples in a fixed 16 KiB buffer. A matched alternative replaced only that buffer with `std::vector<unsigned char> buffer(dataSize)`, reading the whole encoded payload before conversion. On macOS arm64 with GCC 14.2, C++20, and `-O3 -DNDEBUG`, five paired runs gave these medians.
+The WAV reader converts samples through a fixed 16 KiB scratch buffer. The comparison reads the entire encoded payload into scratch before conversion.
 
-| Scratch allocation | Wall time | Peak RSS |
-| --- | ---: | ---: |
-| Entire encoded payload | 53.79 ms | 35.33 MiB |
-| Fixed 16 KiB buffer | 51.22 ms | 24.30 MiB |
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Wall time | Entire encoded payload → Fixed 16 KiB buffer | 53.79 ms | <span class="perf-result perf-slight-gain"><strong>51.22 ms</strong> <small>↓ 4.8%</small></span> |
+| Peak RSS | Entire encoded payload → Fixed 16 KiB buffer | 35.33 MiB | <span class="perf-result perf-gain"><strong>24.30 MiB</strong> <small>↓ 31.2%</small></span> |
+
+<details>
+<summary>Benchmark setup and context</summary>
+<p>The WAV reader decodes samples in a fixed 16 KiB buffer. A matched alternative replaced only that buffer with <code>std::vector&lt;unsigned char&gt; buffer(dataSize)</code>, reading the whole encoded payload before conversion. On macOS arm64 with GCC 14.2, C++20, and <code>-O3 -DNDEBUG</code>, five paired runs gave these medians.</p>
+</details>
 
 To reproduce the workload, generate a stereo 48 kHz, 16-bit PCM WAV with 1,440,000 identical frames `(-1024, 2048)`. Call `readWav()` eight times in a fresh process per run, add the second decoded sample to the checksum each time, and destroy the returned clip before the next call. Both paths produced `0.625`. Use `getrusage(RUSAGE_SELF)` for peak RSS on macOS. The timing ranges overlapped, and the memory result applies to a whole-clip decode of this fixture. The returned sample vector still holds the decoded clip.
 
@@ -436,16 +558,23 @@ For CSV, the straightforward quoted-field parser and a span-scanning alternative
 
 ## MP3 and M4A decode buffers
 
-The optional FFmpeg reader converts each decoded frame directly into the result vector. The comparison build converts into a temporary vector for each frame and appends that vector. This is a comparison between implementations of the new API.
+The FFmpeg reader writes converted samples directly into the result vector, removing the temporary allocation and append for each decoded frame.
 
-| Frame conversion | Wall time, median | Peak RSS, median |
-| --- | ---: | ---: |
-| Temporary vector and append | 125.37 ms | 69.08 MiB |
-| Direct to the result vector | 122.39 ms | 69.09 MiB |
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Wall time | Temporary vector and append → Direct to the result vector | 125.37 ms | <span class="perf-result perf-slight-gain"><strong>122.39 ms</strong> <small>↓ 2.4%</small></span> |
+| Peak RSS | Temporary vector and append → Direct to the result vector | **69.08 MiB** | <span class="perf-result perf-slight-loss">69.09 MiB <small>↑ &lt;0.1%</small></span> |
+
+<details>
+<summary>Benchmark setup and context</summary>
+<p>The optional FFmpeg reader converts each decoded frame directly into the result vector. The comparison build converts into a temporary vector for each frame and appends that vector. This is a comparison between implementations of the new API.</p>
+</details>
 
 Seven alternating runs per path after warmup, with Apple Clang 21, C++20, `-O3 -DNDEBUG`, and FFmpeg 7.1.1 on macOS arm64. Both decoded 23,052,288 samples and produced the same checksum of approximately 0.604183. Timing ranges overlapped and peak RSS was effectively unchanged. Direct conversion removes one temporary allocation and copy per decoded frame. The returned clip still owns all decoded samples.
 
 To reproduce, generate a 30-second stereo AAC clip and decode it eight times in a fresh process for each run. Read `samples[1001]` into a checksum and release the clip before the next call. Measure the loop with `std::chrono::steady_clock` and the process peak with `getrusage(RUSAGE_SELF)` on macOS.
+
+**Testing commands**
 
 ```sh
 ffmpeg -nostdin -v error -f lavfi \
@@ -455,13 +584,19 @@ ffmpeg -nostdin -v error -f lavfi \
 
 ## Stacking TensorMeta samples
 
-The tensor loader appends one sample at a time into the output vector. The manual baseline collects a full batch of `TensorMeta` samples first, then copies their values into a reserved output vector. An experimental tensor loader grew its output vector on demand without a reserve hint. All three produced checksum 131008.
+Direct stacking appends one sample at a time. A bounded reserve hint reduces output buffer growth, while the manual baseline keeps the entire batch of source samples during the copy.
 
-| Path | Wall time, median | Peak RSS, median |
-| --- | ---: | ---: |
-| Collect samples and stack manually | 34.01 ms | 25.44 MiB |
-| Direct stacking with normal vector growth | 54.56 ms | 25.78 MiB |
-| Direct stacking with a bounded reserve hint | 31.42 ms | 14.13 MiB |
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Wall time | Collect samples and stack manually → Direct stacking with normal vector growth | **34.01 ms** | <span class="perf-result perf-loss">54.56 ms <small>↑ 60.4%</small></span> |
+| Wall time | Collect samples and stack manually → Direct stacking with a bounded reserve hint | 34.01 ms | <span class="perf-result perf-gain"><strong>31.42 ms</strong> <small>↓ 7.6%</small></span> |
+| Peak RSS | Collect samples and stack manually → Direct stacking with normal vector growth | **25.44 MiB** | <span class="perf-result perf-slight-loss">25.78 MiB <small>↑ 1.3%</small></span> |
+| Peak RSS | Collect samples and stack manually → Direct stacking with a bounded reserve hint | 25.44 MiB | <span class="perf-result perf-gain"><strong>14.13 MiB</strong> <small>↓ 44.5%</small></span> |
+
+<details>
+<summary>Benchmark setup and context</summary>
+<p>The tensor loader appends one sample at a time into the output vector. The manual baseline collects a full batch of <code>TensorMeta</code> samples first, then copies their values into a reserved output vector. An experimental tensor loader grew its output vector on demand without a reserve hint. All three produced checksum 131008.</p>
+</details>
 
 Seven runs per path after warmup, rotating the order, with Apple Clang 21 and C++20 `-O3 -DNDEBUG` on macOS arm64. The direct loader keeps at most one sample payload alongside its growing output. It waits until the second sample before reserving and caps speculative reservation at 16 MiB. The cap only affects the initial reservation. A larger decoded batch can still require additional space.
 
@@ -469,12 +604,19 @@ To reproduce, return 2,048 generated `TensorMeta` samples of shape `{128, 128, 3
 
 ## Channel-first image reads
 
-Both paths below produce the same channel-first image. The baseline reads interleaved pixels with the previous reader and copies them into a separate planar vector. The new PPM path writes into the output planes directly from a 16 KiB read buffer. The PNG adapter still reads the interleaved output supplied by stb_image before writing the channel planes.
+PPM decoding writes directly into channel planes using a 16 KiB buffer. The PNG adapter still receives interleaved pixels from stb_image before writing the planes.
 
-| Input | Baseline wall time | Channel-first wall time | Baseline peak RSS | Channel-first peak RSS |
-| --- | ---: | ---: | ---: | ---: |
-| Binary PPM | 54.93 ms | 54.58 ms | 19.45 MiB | 10.44 MiB |
-| PNG via stb_image | 48.46 ms | 48.23 ms | 19.67 MiB | 19.67 MiB |
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Wall time | Binary PPM | 54.93 ms | <span class="perf-result perf-slight-gain"><strong>54.58 ms</strong> <small>↓ 0.6%</small></span> |
+| Peak RSS | Binary PPM | 19.45 MiB | <span class="perf-result perf-gain"><strong>10.44 MiB</strong> <small>↓ 46.3%</small></span> |
+| Wall time | PNG via stb_image | 48.46 ms | <span class="perf-result perf-slight-gain"><strong>48.23 ms</strong> <small>↓ 0.5%</small></span> |
+| Peak RSS | PNG via stb_image | 19.67 MiB | 19.67 MiB |
+
+<details>
+<summary>Benchmark setup and context</summary>
+<p>Both paths below produce the same channel-first image. The baseline reads interleaved pixels with the previous reader and copies them into a separate planar vector. The new PPM path writes into the output planes directly from a 16 KiB read buffer. The PNG adapter still reads the interleaved output supplied by stb_image before writing the channel planes.</p>
+</details>
 
 Medians of seven alternating runs per path after warmup, on macOS arm64 with Apple Clang 21, C++20, and `-O3 -DNDEBUG`. Each process read and released the same 2048 × 1536 RGB image twelve times. Both paths produced checksum 4896 per format. Timing ranges overlapped for both formats.
 
@@ -482,73 +624,122 @@ To reproduce, generate a binary PPM with RGB values `(x % 256, (x / 8) % 256, (4
 
 ## Tensor slicing
 
-Both forward paths reuse the source tensor and allocate one result per slice. The crop copies contiguous runs. The reverse slice reads each strided row into the output before updating its outer indices. The baseline uses dedicated nested loops and reserves the output vector. The first generic implementation instead advanced the full index state for each selected element in strided slices.
+Crops copy contiguous runs. Reverse strided slices traverse each row directly, avoiding the per-element index bookkeeping used by the first generic slice.
 
-| Workload | Dedicated loop | First generic implementation | Final slice | Peak RSS, dedicated / final |
-| --- | ---: | ---: | ---: | ---: |
-| Crop rows 32–159 and columns 32–223 | 14.70 ms | 8.04 ms | 8.52 ms | 10.31 / 10.36 MiB |
-| Read every second column in reverse | 15.59 ms | 120.63 ms | 16.75 ms | 10.31 / 10.36 MiB |
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Elapsed time | Crop rows 32–159 and columns 32–223. Dedicated → first generic | 14.70 ms | <span class="perf-result perf-gain"><strong>8.04 ms</strong> <small>↓ 45.3%</small></span> |
+| Elapsed time | Crop rows 32–159 and columns 32–223. Dedicated → final | 14.70 ms | <span class="perf-result perf-gain"><strong>8.52 ms</strong> <small>↓ 42.0%</small></span> |
+| Peak RSS | Crop rows 32–159 and columns 32–223. Dedicated → final | **10.31 MiB** | <span class="perf-result perf-slight-loss">10.36 MiB <small>↑ 0.5%</small></span> |
+| Elapsed time | Read every second column in reverse. Dedicated → first generic | **15.59 ms** | <span class="perf-result perf-loss">120.63 ms <small>↑ 673.8%</small></span> |
+| Elapsed time | Read every second column in reverse. Dedicated → final | **15.59 ms** | <span class="perf-result perf-loss">16.75 ms <small>↑ 7.4%</small></span> |
+| Peak RSS | Read every second column in reverse. Dedicated → final | **10.31 MiB** | <span class="perf-result perf-slight-loss">10.36 MiB <small>↑ 0.5%</small></span> |
+
+<details>
+<summary>Benchmark setup and context</summary>
+<p>Both forward paths reuse the source tensor and allocate one result per slice. The crop copies contiguous runs. The reverse slice reads each strided row into the output before updating its outer indices. The baseline uses dedicated nested loops and reserves the output vector. The first generic implementation instead advanced the full index state for each selected element in strided slices.</p>
+</details>
 
 Medians of five rotated runs per path after warmup on macOS arm64 with Apple Clang 21, C++20, and `-O3 -DNDEBUG`. To reproduce, fill a `{16, 192, 256}` tensor with successive doubles starting at 1. Run each operation 100 times and add result elements `(iteration * 557) % outputSize` and `outputSize - 1` to a checksum. Use `x.slice({{}, {32, 160}, {32, 224}})` and `x.slice(-1, std::nullopt, std::nullopt, -2)` for the two cases. Measure elapsed time around the loop with `std::chrono::steady_clock` and peak RSS with `getrusage(RUSAGE_SELF)` on macOS. Checksums matched for every path. The profile covers `TensorMeta` forward slicing. `Tensor::permute()` reuses the existing metadata permutation kernel.
 
 ## Consolidated media headers
 
-A file-only executable that calls `readWav()` and `readImage()` was built against the previous and consolidated headers with both optional codecs disabled. Each executable reported 24,000 samples for the same stereo PCM fixture and 9,437,184 pixels for the same RGB PPM fixture.
+Audio and image headers were consolidated without changing decoder algorithms. The comparison measures compile time and stripped executable size.
 
-| Build | Median compile and link time | Stripped executable |
-| --- | ---: | ---: |
-| Previous headers | 529.29 ms | 38,848 bytes |
-| Consolidated headers | 529.59 ms | 38,848 bytes |
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Compile and link time | Previous headers → Consolidated headers | **529.29 ms** | <span class="perf-result perf-slight-loss">529.59 ms <small>↑ 0.1%</small></span> |
+| Stripped executable size | Previous headers → Consolidated headers | 38,848 bytes | 38,848 bytes |
+
+<details>
+<summary>Benchmark setup and context</summary>
+<p>A file-only executable that calls <code>readWav()</code> and <code>readImage()</code> was built against the previous and consolidated headers with both optional codecs disabled. Each executable reported 24,000 samples for the same stereo PCM fixture and 9,437,184 pixels for the same RGB PPM fixture.</p>
+</details>
 
 Five alternating runs per version after warmup on macOS arm64 with Apple Clang 21, C++20, `-O3 -DNDEBUG`, and `-Wl,-dead_strip,-x`. To reproduce, include `rash/data/audio.hpp` and `rash/data/image.hpp` in one translation unit and call either reader based on a command-line argument. Compile once per run with the appropriate checkout on the include path. Both executables listed only libc++ and libSystem as dynamic dependencies. The timing ranges overlapped. This pass measured build time and binary size because the decoder code was moved without algorithm changes.
 
 ## Dataset transform costs
 
-The nearest-neighbor resize fast path copies samples directly. The first implementation used the same interpolation arithmetic as bilinear resize, with both interpolation weights zero. Text normalization folds whitespace in one pass. Its comparison path splits the input into token strings and joins them with spaces.
+Nearest resize copies a single sample per output pixel, and text normalization folds whitespace in one pass. The audio probe tests computing the normalization factor once per window.
 
-| Workload | Comparison wall time | Final wall time | Comparison / final peak RSS |
-| --- | ---: | ---: | ---: |
-| Resize 240 RGB images from 640 × 480 to 224 × 224 with nearest-neighbor sampling | 48.26 ms | 13.32 ms | 2.45 / 2.45 MiB |
-| Normalize a whitespace-heavy line 3,500 times | 96.39 ms | 67.57 ms | 2.64 / 2.28 MiB |
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Wall time | Resize 240 RGB images from 640 × 480 to 224 × 224 with nearest-neighbor sampling | 48.26 ms | <span class="perf-result perf-gain"><strong>13.32 ms</strong> <small>↓ 72.4%</small></span> |
+| Peak RSS | Resize 240 RGB images from 640 × 480 to 224 × 224 with nearest-neighbor sampling | 2.45 MiB | 2.45 MiB |
+| Wall time | Normalize a whitespace-heavy line 3,500 times | 96.39 ms | <span class="perf-result perf-gain"><strong>67.57 ms</strong> <small>↓ 29.9%</small></span> |
+| Peak RSS | Normalize a whitespace-heavy line 3,500 times | 2.64 MiB | <span class="perf-result perf-gain"><strong>2.28 MiB</strong> <small>↓ 13.6%</small></span> |
+| Elapsed time | Audio downsampling · per-weight division → precomputed window factor | 23.74 ms | <span class="perf-result perf-slight-gain"><strong>23.03 ms</strong> <small>↓ 3.0%</small></span> |
+| Peak RSS | Audio downsampling · same decoded clips | **6.22 MiB** | <span class="perf-result perf-slight-loss">6.23 MiB <small>↑ 0.2%</small></span> |
+
+<details>
+<summary>Benchmark setup and context</summary>
+<p>The nearest-neighbor resize fast path copies samples directly. The first implementation used the same interpolation arithmetic as bilinear resize, with both interpolation weights zero. Text normalization folds whitespace in one pass. Its comparison path splits the input into token strings and joins them with spaces.</p>
+</details>
 
 Medians of five alternating runs per path after warmup, on macOS arm64 with Apple Clang 21, C++20, and `-O3 -DNDEBUG`. For the resize workload, fill a CHW image with bytes `(17 * index) % 256`. At iteration `i`, sum output pixel `(373 * i) % outputSize`. Both paths produced checksum 31006. For the text workload, build the line from 550 copies of `"   alpha\t beta\n gamma   "`, and at iteration `i` add the output length and byte `(17 * i) % outputSize`. Both paths produced checksum 33043600. Measure the loop with `std::chrono::steady_clock` and peak RSS with `getrusage(RUSAGE_SELF)` on macOS.
 
-For audio downsampling, computing each window's normalization factor once took a median 23.03 ms versus 23.74 ms for dividing every source weight by the window width. Peak RSS was 6.23 MiB versus 6.22 MiB and the timing ranges overlapped. The same build setup resampled five seconds of 48 kHz stereo to 16 kHz 64 times per run. Set source sample `j` to `j % 17` and sum output sample `(37 * iteration) % outputSize` after each conversion. Both paths produced approximately 516.666667.
+For audio downsampling, computing each window's normalization factor once took a median **23.03 ms** versus 23.74 ms for dividing every source weight by the window width. Peak RSS was 6.23 MiB versus **6.22 MiB** and the timing ranges overlapped. The same build setup resampled five seconds of 48 kHz stereo to 16 kHz 64 times per run. Set source sample `j` to `j % 17` and sum output sample `(37 * iteration) % outputSize` after each conversion. Both paths produced approximately 516.666667.
 
 ## Navbar ribbon asset
 
-The first encoded preview used two 96 × 96 WebP files at 20 frames per second. The earlier navbar used a shared 64 × 64 WebP at 16 frames per second. At the rendered 24 px size the animation remains visible through all three crossings. The dark theme recolors the shared file in CSS. Reduced motion uses the static logo.
+The navbar moved from separate 96 px animations to a shared 64 px asset, then to palette-specific interior overlays. The README uses composited WebP marks.
 
-| WebP asset bytes | 96 px preview | 64 px shared asset |
-| --- | ---: | ---: |
-| Light theme | 340,478 | 160,422 |
-| Dark theme | 319,280 | 160,422 |
-| Total on disk | 659,758 | 160,422 |
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| WebP asset size | Light theme | 340,478 bytes | <span class="perf-result perf-gain"><strong>160,422 bytes</strong> <small>↓ 52.9%</small></span> |
+| WebP asset size | Dark theme | 319,280 bytes | <span class="perf-result perf-gain"><strong>160,422 bytes</strong> <small>↓ 49.8%</small></span> |
+| WebP asset size | Total on disk | 659,758 bytes | <span class="perf-result perf-gain"><strong>160,422 bytes</strong> <small>↓ 75.7%</small></span> |
+| WebP asset size | Navbar · shared 64 px WebP → Glacier interior overlay | 160,422 bytes | <span class="perf-result perf-gain"><strong>123,390 bytes</strong> <small>↓ 23.1%</small></span> |
+| WebP asset size | Navbar · shared 64 px WebP → Graphite interior overlay | 160,422 bytes | <span class="perf-result perf-gain"><strong>98,956 bytes</strong> <small>↓ 38.3%</small></span> |
+| WebP asset size | README Glacier · first 144 px encode → 112 px encode | 485,958 bytes | <span class="perf-result perf-gain"><strong>315,022 bytes</strong> <small>↓ 35.2%</small></span> |
+| WebP asset size | README Graphite · first 144 px encode → 112 px encode | 436,768 bytes | <span class="perf-result perf-gain"><strong>288,182 bytes</strong> <small>↓ 34.0%</small></span> |
+| WebP asset size | Glacier navbar · overlay → continuous loop | **123,390 bytes** | <span class="perf-result perf-slight-loss">128,122 bytes <small>↑ 3.8%</small></span> |
+| WebP asset size | Graphite navbar · overlay → continuous loop | **98,956 bytes** | <span class="perf-result perf-slight-loss">103,292 bytes <small>↑ 4.4%</small></span> |
+| WebP asset size | Glacier README · 112 px encode → continuous loop | 315,022 bytes | <span class="perf-result perf-slight-gain"><strong>313,414 bytes</strong> <small>↓ 0.5%</small></span> |
+| WebP asset size | Graphite README · 112 px encode → continuous loop | 288,182 bytes | <span class="perf-result perf-slight-gain"><strong>286,044 bytes</strong> <small>↓ 0.7%</small></span> |
+
+<details>
+<summary>Benchmark setup and context</summary>
+<p>The first encoded preview used two 96 × 96 WebP files at 20 frames per second. The earlier navbar used a shared 64 × 64 WebP at 16 frames per second. At the rendered 24 px size the animation remains visible through all three crossings. The dark theme recolors the shared file in CSS. Reduced motion uses the static logo.</p>
+</details>
 
 Measured on macOS with `wc -c` on files produced by the animation generator. The baseline used two palettes, 60 simulation steps, and WebP quality 82. The shared asset uses one palette, 48 steps, and quality 78. These measurements cover encoded size. Regenerate the current asset with `python3 branding/build_ribbon.py`.
 
-The follow-up uses the original publishing PNGs and animated interior overlays at 72 × 72 pixels. The Glacier overlay is 123,390 bytes and Graphite is 98,956 bytes. The navbar requests the current palette only. The per-theme payload is smaller than the shared full-mark WebP. Together the two overlays take 222,346 bytes on disk. Regenerate them with the same command above.
+The follow-up uses the original publishing PNGs and animated interior overlays at 72 × 72 pixels. The Glacier overlay is **123,390 bytes** and Graphite is **98,956 bytes**. The navbar requests the current palette only. The per-theme payload is smaller than the shared full-mark WebP. Together the two overlays take 222,346 bytes on disk. Regenerate them with the same command above.
 
-The README composites each PNG with its matching overlay into one transparent WebP. Reducing the first 144 px encode at quality 82 to 112 px at quality 76 reduced Glacier from 485,958 to 315,022 bytes and Graphite from 436,768 to 288,182 bytes. Both encodes use the same 49 frames and single circuit. Chrome verified palette selection and the reduced-motion PNG fallback at the README's 96 px display size. The navbar overlays regenerate byte for byte.
+The README composites each PNG with its matching overlay into one transparent WebP. Reducing the first 144 px encode at quality 82 to 112 px at quality 76 reduced Glacier from 485,958 to **315,022 bytes** and Graphite from 436,768 to **288,182 bytes**. Both encodes use the same 49 frames and single circuit. Chrome verified palette selection and the reduced-motion PNG fallback at the README's 96 px display size. The navbar overlays regenerate byte for byte.
 
 Continuous playback uses 48 distinct frames over three seconds. The WebPs set the repeat count to unlimited and omit the duplicate endpoint. The looping navbar overlays are 128,122 bytes for Glacier and 103,292 bytes for Graphite. The looping README marks are 313,414 and 286,044 bytes, respectively.
 
+**Testing command**
+
+```sh
+python3 branding/build_ribbon.py
+```
+
 ## API overhead profile
 
-The current-code baseline is commit `a39ef73`. This profile used macOS arm64, Apple Clang 21, C++20, and `-O3 -DNDEBUG`. Tensor runs used OpenBLAS 0.3.29 with one thread. Times are medians of seven separate runs per path. Comparisons alternate baseline and candidate order. The candidates are isolated probes, and the production headers used by this checkout still use the baseline paths.
+Isolated probes skip unused CSV and text allocations, remove shape-prefix copies from batched matmul, and simplify broadcast-row bookkeeping. The table compares each probe with the current path.
 
-| Workload | Current | Probe | What the probe omitted |
-| --- | ---: | ---: | --- |
-| CSV, every 64th data record | 197.17 ms | 82.84 ms | Constructing field strings and row vectors for skipped records |
-| CSV, one column from every record | 197.65 ms | 90.01 ms | Constructing strings for eleven unrequested columns |
-| Text, every 64th line | 17.29 ms | 13.48 ms | Reallocating a string for each skipped line |
-| Batched matmul, eight 2 × 2 products per call | 258.82 ms | 237.88 ms | Copying two batch-shape prefixes before broadcasting |
-| Batched matmul, eight 32 × 32 products per call | 14.74 ms | 14.42 ms | The same shape copies, with overlapping timing ranges |
-| Tiny ANN training, 30,000 steps | 347.82 ms | 342.99 ms | Carry bookkeeping for rank-two broadcast rows, with overlapping timing ranges |
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Elapsed time | CSV, every 64th data record. Constructing field strings and row vectors for skipped records | 197.17 ms | <span class="perf-result perf-gain"><strong>82.84 ms</strong> <small>↓ 58.0%</small></span> |
+| Elapsed time | CSV, one column from every record. Constructing strings for eleven unrequested columns | 197.65 ms | <span class="perf-result perf-gain"><strong>90.01 ms</strong> <small>↓ 54.5%</small></span> |
+| Elapsed time | Text, every 64th line. Reallocating a string for each skipped line | 17.29 ms | <span class="perf-result perf-gain"><strong>13.48 ms</strong> <small>↓ 22.0%</small></span> |
+| Elapsed time | Batched matmul, eight 2 × 2 products per call. Copying two batch-shape prefixes before broadcasting | 258.82 ms | <span class="perf-result perf-gain"><strong>237.88 ms</strong> <small>↓ 8.1%</small></span> |
+| Elapsed time | Batched matmul, eight 32 × 32 products per call. The same shape copies, with overlapping timing ranges | 14.74 ms | <span class="perf-result perf-slight-gain"><strong>14.42 ms</strong> <small>↓ 2.2%</small></span> |
+| Elapsed time | Tiny ANN training, 30,000 steps. Carry bookkeeping for rank-two broadcast rows, with overlapping timing ranges | 347.82 ms | <span class="perf-result perf-slight-gain"><strong>342.99 ms</strong> <small>↓ 1.4%</small></span> |
+| Elapsed time | Skipped text reads · per-line scratch → stream ignore | **17.42 ms** | <span class="perf-result perf-loss">105.00 ms <small>↑ 502.8%</small></span> |
+| Elapsed time | Rank-two broadcast · isolated bias add | 29.93 ms | <span class="perf-result perf-gain"><strong>27.63 ms</strong> <small>↓ 7.7%</small></span> |
 
-The CSV probes still scan skipped bytes and validate separators, quotes, and multiline records. The projection probe materializes only column 11. Its result is a candidate for an opt-in API. Sequential CSV reads that returned all fields were within run-to-run variation when only the skip path changed. Replacing skipped text reads with `std::istream::ignore` took 105.00 ms in a separate comparison against 17.42 ms for the current reader. Reusing a scratch string with `std::getline` performed better in the tested workload. Median reader process peak RSS remained between 1.33 and 1.46 MiB across the probes. These measurements establish a time benefit for the selected fixtures.
+<details>
+<summary>Benchmark setup and context</summary>
+<p>The current-code baseline is commit <code>a39ef73</code>. This profile used macOS arm64, Apple Clang 21, C++20, and <code>-O3 -DNDEBUG</code>. Tensor runs used OpenBLAS 0.3.29 with one thread. Times are medians of seven separate runs per path. Comparisons alternate baseline and candidate order. The candidates are isolated probes, and the production headers used by this checkout still use the baseline paths.</p>
+</details>
 
-The training baseline took 354.20 ms and made 1,650,036 calls to C++ `operator new` in the separate allocation build. Phase instrumentation measured 183.73 ms forward, 160.03 ms backward, and 1.08 ms updating parameters. Training RSS stayed at 2.53 MiB at 1,000, 10,000, and 20,000 steps. The discarded-branch benchmark stayed at 2.25 MiB at the same checkpoints. A four-second macOS sample of the extended ANN run showed ReLU forward, memory initialization, BLAS kernels, and broadcast gradient accumulation among the largest groups of top-of-stack samples. The rank-two broadcast probe improved the isolated bias-add case from 29.93 to 27.63 ms. The full training ranges overlapped.
+The CSV probes still scan skipped bytes and validate separators, quotes, and multiline records. The projection probe materializes only column 11. Its result is a candidate for an opt-in API. Sequential CSV reads that returned all fields were within run-to-run variation when only the skip path changed. Replacing skipped text reads with `std::istream::ignore` took 105.00 ms in a separate comparison against **17.42 ms** for the current reader. Reusing a scratch string with `std::getline` performed better in the tested workload. Median reader process peak RSS remained between 1.33 and 1.46 MiB across the probes. These measurements establish a time benefit for the selected fixtures.
+
+The training baseline took 354.20 ms and made 1,650,036 calls to C++ `operator new` in the separate allocation build. Phase instrumentation measured 183.73 ms forward, 160.03 ms backward, and 1.08 ms updating parameters. Training RSS stayed at 2.53 MiB at 1,000, 10,000, and 20,000 steps. The discarded-branch benchmark stayed at 2.25 MiB at the same checkpoints. A four-second macOS sample of the extended ANN run showed ReLU forward, memory initialization, BLAS kernels, and broadcast gradient accumulation among the largest groups of top-of-stack samples. The rank-two broadcast probe improved the isolated bias-add case from 29.93 to **27.63 ms**. The full training ranges overlapped.
 
 ### Reproduce the workloads
 
@@ -560,35 +751,58 @@ The matmul shapes are `[1, 4, width, width]` and `[2, 1, width, width]`, filled 
 
 ## Redundant shape-check pass
 
-The equal-shape branch of `TensorMeta::addBroadcastGradient` used to call `operator+=`, which compared the same shapes again. Both entry points now share the element-wise addition loop after one successful shape comparison. The broadcast path still validates the incoming gradient shape.
+Equal-shape gradient addition shares the elementwise addition loop after a single successful shape comparison. Broadcasted gradients still require shape validation.
 
-| Workload | Current before change | Shared loop | Baseline and changed ranges |
-| --- | ---: | ---: | --- |
-| Three million equal-shape additions | 18.123 ms | 13.532 ms | 17.991–18.763 / 13.473–13.990 ms |
-| ANN, 30,000 training steps | 355.551 ms | 350.382 ms | 349.628–364.523 / 347.488–356.611 ms |
-| Mixed arithmetic, 20,000 backward passes | 397.236 ms | 381.363 ms | 381.633–408.979 / 377.568–392.813 ms |
-| Matmul backward, 20,000 passes | 125.070 ms | 125.033 ms | 123.347–129.001 / 123.174–125.619 ms |
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Elapsed time | Three million equal-shape additions | 18.123 ms | <span class="perf-result perf-gain"><strong>13.532 ms</strong> <small>↓ 25.3%</small></span> |
+| Observed timing range | Three million equal-shape additions | 17.991–18.763 ms | 13.473–13.990 ms |
+| Elapsed time | ANN, 30,000 training steps | 355.551 ms | <span class="perf-result perf-slight-gain"><strong>350.382 ms</strong> <small>↓ 1.5%</small></span> |
+| Observed timing range | ANN, 30,000 training steps | 349.628–364.523 ms | 347.488–356.611 ms |
+| Elapsed time | Mixed arithmetic, 20,000 backward passes | 397.236 ms | <span class="perf-result perf-slight-gain"><strong>381.363 ms</strong> <small>↓ 4.0%</small></span> |
+| Observed timing range | Mixed arithmetic, 20,000 backward passes | 381.633–408.979 ms | 377.568–392.813 ms |
+| Elapsed time | Matmul backward, 20,000 passes | 125.070 ms | <span class="perf-result perf-slight-gain"><strong>125.033 ms</strong> <small>↓ &lt;0.1%</small></span> |
+| Observed timing range | Matmul backward, 20,000 passes | 123.347–129.001 ms | 123.174–125.619 ms |
+| Elapsed time | Three million tensor constructions · existing overflow check → widened product probe | 161.33 ms | <span class="perf-result perf-slight-gain"><strong>160.34 ms</strong> <small>↓ 0.6%</small></span> |
+
+<details>
+<summary>Benchmark setup and context</summary>
+<p>The equal-shape branch of <code>TensorMeta::addBroadcastGradient</code> used to call <code>operator+=</code>, which compared the same shapes again. Both entry points now share the element-wise addition loop after one successful shape comparison. The broadcast path still validates the incoming gradient shape.</p>
+</details>
 
 Medians of eight rotated runs per build using the `a39ef73` baseline, Apple Clang 21 on macOS arm64, C++20, `-O3 -DNDEBUG`, and OpenBLAS 0.3.29 with one thread. Checksums matched. The focused workload creates two `[2, 2, 2, 1]` metadata tensors, fills the incoming gradient with 0.25, and calls `gradient.addBroadcastGradient(incoming)` ten thousand times before timing three million calls. Observe the gradient storage in the loop and accumulate `gradient.rawData[i % 8]` into a checksum. Run `training`, `arithmetic`, and `matmul-backward` with `benchmarks/profile.cpp` for the other cases. Only the focused workload showed a clean timing separation. Median training RSS at 20,000 steps was 2.56 MiB before and after. The separate allocation builds each made 1,650,036 calls to C++ `operator new` during training. The tensor and tensor metadata suites and the tensor regression suite passed in both C++17 and C++20. The regression suite also passed with AddressSanitizer and UndefinedBehaviorSanitizer.
 
-A separate probe replaced the division used to check shape overflow with a widened product and range check. It took 160.34 ms versus 161.33 ms for three million small tensor constructions, with overlapping ranges. The original overflow logic is retained. Matrix debug assertions already compile out in the measured release build.
+A separate probe replaced the division used to check shape overflow with a widened product and range check. It took **160.34 ms** versus 161.33 ms for three million small tensor constructions, with overlapping ranges. The original overflow logic is retained. Matrix debug assertions already compile out in the measured release build.
 
 ## CSV and text reader pass
 
-The shipped CSV reader shares syntax validation across full rows, projected rows, and skipped rows. It copies contiguous field contents in chunks and uses the last full row's width as a capped capacity hint. The text reader reuses one scratch string within an indexed scan.
+The CSV reader validates full, projected, and skipped records with one parser and copies contiguous field contents in chunks. Indexed text reads reuse one scratch string.
 
-| Workload on 120,000-record fixture | Baseline | Updated | Median peak RSS, before / after |
-| --- | ---: | ---: | ---: |
-| CSV, return every 64th record | 196.68 ms | 43.35 ms | 1.41 / 1.41 MiB |
-| CSV, return every full record | 197.34 ms | 94.77 ms | 1.41 / 1.41 MiB |
-| CSV, return one column from every record | 198.19 ms | 49.85 ms | 1.42 / 1.34 MiB |
-| CSV, return every full record with one-character fields | 27.18 ms | 17.56 ms | 1.39 / 1.34 MiB |
-| Text, return every 64th line | 17.39 ms | 13.73 ms | 1.47 / 1.48 MiB |
-| Text, return every line | 17.86 ms | 18.04 ms | 1.47 / 1.48 MiB |
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Elapsed time | CSV, return every 64th record | 196.68 ms | <span class="perf-result perf-gain"><strong>43.35 ms</strong> <small>↓ 78.0%</small></span> |
+| Peak RSS | CSV, return every 64th record | 1.41 MiB | 1.41 MiB |
+| Elapsed time | CSV, return every full record | 197.34 ms | <span class="perf-result perf-gain"><strong>94.77 ms</strong> <small>↓ 52.0%</small></span> |
+| Peak RSS | CSV, return every full record | 1.41 MiB | 1.41 MiB |
+| Elapsed time | CSV, return one column from every record | 198.19 ms | <span class="perf-result perf-gain"><strong>49.85 ms</strong> <small>↓ 74.8%</small></span> |
+| Peak RSS | CSV, return one column from every record | 1.42 MiB | <span class="perf-result perf-gain"><strong>1.34 MiB</strong> <small>↓ 5.6%</small></span> |
+| Elapsed time | CSV, return every full record with one-character fields | 27.18 ms | <span class="perf-result perf-gain"><strong>17.56 ms</strong> <small>↓ 35.4%</small></span> |
+| Peak RSS | CSV, return every full record with one-character fields | 1.39 MiB | <span class="perf-result perf-slight-gain"><strong>1.34 MiB</strong> <small>↓ 3.6%</small></span> |
+| Elapsed time | Text, return every 64th line | 17.39 ms | <span class="perf-result perf-gain"><strong>13.73 ms</strong> <small>↓ 21.0%</small></span> |
+| Peak RSS | Text, return every 64th line | **1.47 MiB** | <span class="perf-result perf-slight-loss">1.48 MiB <small>↑ 0.7%</small></span> |
+| Elapsed time | Text, return every line | **17.86 ms** | <span class="perf-result perf-slight-loss">18.04 ms <small>↑ 1.0%</small></span> |
+| Peak RSS | Text, return every line | **1.47 MiB** | <span class="perf-result perf-slight-loss">1.48 MiB <small>↑ 0.7%</small></span> |
+
+<details>
+<summary>Benchmark setup and context</summary>
+<p>The shipped CSV reader shares syntax validation across full rows, projected rows, and skipped rows. It copies contiguous field contents in chunks and uses the last full row&#x27;s width as a capped capacity hint. The text reader reuses one scratch string within an indexed scan.</p>
+</details>
 
 Apple Clang 21 on macOS arm64, C++20, and `-O3 -DNDEBUG`. Times and process peak RSS are medians of seven runs per workload and build after warming the file cache, with baseline and updated runs alternated. Returned-data checksums matched. The sequential text timing ranges overlapped. For the single-column comparison, the baseline builds a full row and consumes only the last field.
 
 Use the fixtures in the [API overhead profile](#reproduce-the-workloads), plus a short-field fixture made from 120,000 copies of `1,2,3,4,5,6,7,8,9,0,1,2\n`. The checked-in benchmark can compile against the original headers and the updated ones.
+
+**Testing commands**
 
 ```sh
 mkdir -p build/reader-profile/base
@@ -606,19 +820,44 @@ Use `csv-all` or `csv-sparse` for full-row CSV tests and `text-all` or `text-spa
 
 ## Neural network layer profile
 
-These baselines use Apple Clang 21 on macOS arm64, C++20, `-O3 -DNDEBUG`, and OpenBLAS 0.3.29 with one thread. Times and process peak RSS are medians of five runs per workload after ten warmup steps. Training includes gradient clearing and backward. Evaluation uses the same input with recording disabled.
+The initial layer measurements cover direct convolution, BatchNorm, Dropout, and causal attention. A follow-up bypasses head-layout copies for one-head attention.
 
-| Layer and input | Steps | Training ms / peak MiB | Evaluation ms / peak MiB |
-| --- | ---: | ---: | ---: |
-| Conv2d, `[2, 3, 24, 24]`, eight 3 × 3 filters | 375 | 194.64 / 2.48 | 52.35 / 2.27 |
-| BatchNorm, `[8, 16, 16, 16]` | 400 | 50.32 / 3.52 | 3.63 / 2.66 |
-| Dropout, `[8, 16, 16, 16]`, probability 0.25 | 400 | 151.79 / 3.47 | 1.63 / 2.66 |
-| Causal attention, `[2, 32, 32]`, four heads | 600 | 90.95 / 3.53 | 46.21 / 2.69 |
-| Causal attention, `[2, 32, 32]`, one head | 600 | 62.09 / 3.03 | 24.95 / 2.53 |
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Elapsed time | Conv2d, `[2, 3, 24, 24]`, eight 3 × 3 filters. Training, 375 steps | — | 194.64 ms |
+| Peak RSS | Conv2d, `[2, 3, 24, 24]`, eight 3 × 3 filters. Training, 375 steps | — | 2.48 MiB |
+| Elapsed time | Conv2d, `[2, 3, 24, 24]`, eight 3 × 3 filters. Inference, 375 steps | — | 52.35 ms |
+| Peak RSS | Conv2d, `[2, 3, 24, 24]`, eight 3 × 3 filters. Inference, 375 steps | — | 2.27 MiB |
+| Elapsed time | BatchNorm, `[8, 16, 16, 16]`. Training, 400 steps | — | 50.32 ms |
+| Peak RSS | BatchNorm, `[8, 16, 16, 16]`. Training, 400 steps | — | 3.52 MiB |
+| Elapsed time | BatchNorm, `[8, 16, 16, 16]`. Inference, 400 steps | — | 3.63 ms |
+| Peak RSS | BatchNorm, `[8, 16, 16, 16]`. Inference, 400 steps | — | 2.66 MiB |
+| Elapsed time | Dropout, `[8, 16, 16, 16]`, probability 0.25. Training, 400 steps | — | 151.79 ms |
+| Peak RSS | Dropout, `[8, 16, 16, 16]`, probability 0.25. Training, 400 steps | — | 3.47 MiB |
+| Elapsed time | Dropout, `[8, 16, 16, 16]`, probability 0.25. Inference, 400 steps | — | 1.63 ms |
+| Peak RSS | Dropout, `[8, 16, 16, 16]`, probability 0.25. Inference, 400 steps | — | 2.66 MiB |
+| Elapsed time | Causal attention, `[2, 32, 32]`, four heads. Training, 600 steps | — | 90.95 ms |
+| Peak RSS | Causal attention, `[2, 32, 32]`, four heads. Training, 600 steps | — | 3.53 MiB |
+| Elapsed time | Causal attention, `[2, 32, 32]`, four heads. Inference, 600 steps | — | 46.21 ms |
+| Peak RSS | Causal attention, `[2, 32, 32]`, four heads. Inference, 600 steps | — | 2.69 MiB |
+| Elapsed time | Causal attention, `[2, 32, 32]`, one head. Training, 600 steps | — | 62.09 ms |
+| Peak RSS | Causal attention, `[2, 32, 32]`, one head. Training, 600 steps | — | 3.03 MiB |
+| Elapsed time | Causal attention, `[2, 32, 32]`, one head. Inference, 600 steps | — | 24.95 ms |
+| Peak RSS | Causal attention, `[2, 32, 32]`, one head. Inference, 600 steps | — | 2.53 MiB |
+| Elapsed time | One-head attention · bypass head copies in training | 65.51 ms | <span class="perf-result perf-gain"><strong>62.09 ms</strong> <small>↓ 5.2%</small></span> |
+| Elapsed time | One-head attention · bypass head copies in inference | 26.58 ms | <span class="perf-result perf-gain"><strong>24.95 ms</strong> <small>↓ 6.1%</small></span> |
+| Peak RSS | One-head attention · bypass head copies in training | 3.23 MiB | <span class="perf-result perf-gain"><strong>3.03 MiB</strong> <small>↓ 6.2%</small></span> |
+
+<details>
+<summary>Benchmark setup and context</summary>
+<p>These baselines use Apple Clang 21 on macOS arm64, C++20, <code>-O3 -DNDEBUG</code>, and OpenBLAS 0.3.29 with one thread. Times and process peak RSS are medians of five runs per workload after ten warmup steps. Training includes gradient clearing and backward. Evaluation uses the same input with recording disabled.</p>
+</details>
 
 Conv2d uses a direct kernel and keeps no unfolded image buffer. BatchNorm saves the mean and inverse standard deviation for each channel. Dropout saves one mask byte per element when backward needs it. Attention materializes a query-by-key score matrix for each head, so its memory use grows with both token counts.
 
-The first attention implementation split and merged the head layout even with one head. Bypassing those copies reduced single-head training from 65.51 to 62.09 ms and evaluation from 26.58 to 24.95 ms. Single-head training peak RSS moved from 3.23 to 3.03 MiB. Four-head runs used the same layout in both builds and timing ranges overlapped. The attention checksums matched.
+The first attention implementation split and merged the head layout even with one head. Bypassing those copies reduced single-head training from 65.51 to **62.09 ms** and evaluation from 26.58 to **24.95 ms**. Single-head training peak RSS moved from 3.23 to **3.03 MiB**. Four-head runs used the same layout in both builds and timing ranges overlapped. The attention checksums matched.
+
+**Testing commands**
 
 ```sh
 mkdir -p build/profile
@@ -632,66 +871,135 @@ Use `conv2d`, `batchnorm`, `dropout`, or `attention` as the first argument for t
 
 ### Layer header layout
 
-Moving the four layer implementations into family directories produced byte-identical `__TEXT,__text` sections in the before and after `layerProfile.cpp` executables. The builds used Apple Clang 21, C++20, `-O3 -DNDEBUG -Wl,-x`, and OpenBLAS 0.3.29. Five alternating single-thread training runs per build had matching checksums and overlapping timing ranges in every workload. Median times in milliseconds before and after were 213.51 / 222.00 for Conv2d, 59.03 / 58.98 for BatchNorm, 176.47 / 177.37 for Dropout, and 117.23 / 119.35 for four-head attention. Median peak RSS was identical for the first three workloads and 3.50 / 3.55 MiB for attention.
+Layer definitions moved into family headers, then redundant forwarding headers were removed. A later move put activation and optimizer headers into their own families.
 
-The subsequent `rash::nn` namespace cleanup removed the four flat forwarding headers. Using the same build flags and training workloads, median times before and after were 287.63 / 313.59 ms for Conv2d, 103.79 / 103.70 ms for BatchNorm, 271.00 / 271.91 ms for Dropout, and 162.90 / 162.91 ms for four-head attention. All five-run timing ranges overlapped and the checksums matched. Both stripped benchmarks occupied 139,840 bytes. Median peak RSS stayed the same for the first three layers and moved from 3.52 to 3.63 MiB for attention.
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Elapsed time | Family headers. Conv2d, training | **213.51 ms** | <span class="perf-result perf-slight-loss">222.00 ms <small>↑ 4.0%</small></span> |
+| Elapsed time | Family headers. BatchNorm, training | 59.03 ms | <span class="perf-result perf-slight-gain"><strong>58.98 ms</strong> <small>↓ 0.1%</small></span> |
+| Elapsed time | Family headers. Dropout, training | **176.47 ms** | <span class="perf-result perf-slight-loss">177.37 ms <small>↑ 0.5%</small></span> |
+| Elapsed time | Family headers. Four-head attention, training | **117.23 ms** | <span class="perf-result perf-slight-loss">119.35 ms <small>↑ 1.8%</small></span> |
+| Peak RSS | Family headers. Four-head attention | **3.50 MiB** | <span class="perf-result perf-slight-loss">3.55 MiB <small>↑ 1.4%</small></span> |
+| Elapsed time | Namespace cleanup. Conv2d, training | **287.63 ms** | <span class="perf-result perf-slight-loss">313.59 ms <small>↑ 9.0%</small></span> |
+| Elapsed time | Namespace cleanup. BatchNorm, training | 103.79 ms | <span class="perf-result perf-slight-gain"><strong>103.70 ms</strong> <small>↓ 0.1%</small></span> |
+| Elapsed time | Namespace cleanup. Dropout, training | **271.00 ms** | <span class="perf-result perf-slight-loss">271.91 ms <small>↑ 0.3%</small></span> |
+| Elapsed time | Namespace cleanup. Four-head attention, training | **162.90 ms** | <span class="perf-result perf-slight-loss">162.91 ms <small>↑ &lt;0.1%</small></span> |
+| Peak RSS | Namespace cleanup. Four-head attention | **3.52 MiB** | <span class="perf-result perf-slight-loss">3.63 MiB <small>↑ 3.1%</small></span> |
+| Stripped executable size | Namespace cleanup | 139,840 bytes | 139,840 bytes |
+| Elapsed time | Activation and optimizer folders. Weighted Softmax | 170.54 ms | <span class="perf-result perf-slight-gain"><strong>167.92 ms</strong> <small>↓ 1.5%</small></span> |
+| Elapsed time | Activation and optimizer folders. Two-layer SGD training | 636.22 ms | <span class="perf-result perf-slight-gain"><strong>622.01 ms</strong> <small>↓ 2.2%</small></span> |
+| Resident memory | Activation and optimizer folders. Training at 20,000 steps | 2.55 MiB | <span class="perf-result perf-slight-gain"><strong>2.52 MiB</strong> <small>↓ 1.2%</small></span> |
+| Stripped executable size | Activation and optimizer folders | 189,440 bytes | 189,440 bytes |
 
-Moving the activation and optimizer headers into family folders produced byte-identical machine-code sections in the `profile.cpp` benchmark built with `-DRASH_BENCH_NETWORK`. Both stripped binaries occupied 189,440 bytes. Five alternating single-thread runs had matching checksums and overlapping timing ranges. The weighted Softmax benchmark moved from 170.54 to 167.92 ms, and two-layer training with SGD moved from 636.22 to 622.01 ms. Median training RSS at 20,000 steps was 2.55 MiB before and 2.52 MiB after. Builds used Apple Clang 21 on macOS arm64, C++20, `-O3 -DNDEBUG -Wl,-x`, and OpenBLAS 0.3.29.
-
+Apple Clang 21 on macOS arm64, C++20, `-O3 -DNDEBUG -Wl,-x`, and OpenBLAS 0.3.29 with one thread. Each comparison used five alternating runs. Timing ranges overlapped and checksums matched. Family-header and activation/optimizer moves preserved identical machine-code sections. For both layer-header passes, peak RSS matched for Conv2d, BatchNorm, and Dropout.
 
 ### Spatial pooling
 
-The initial pooling implementation clipped column bounds for every output position. The final implementation computes those bounds once per forward or average-pooling backward pass and reuses them across planes. The temporary bounds take one pair of integers per output column. Max-pooling backward needs one saved input index per output value, while average pooling retains only the dimensions and window settings. Neither layer materializes a tensor of input windows.
+Max and average pooling reuse clipped column bounds across planes. Max backward keeps the winning input index, while average pooling retains the window geometry.
 
-Each workload processes `[8, 16, 32, 32]` with a 3 × 3 kernel, stride 2, and padding 1 for 400 iterations after ten warmup steps. The table reports medians of nine alternating runs on macOS arm64 with Apple Clang 21, C++20, `-O3 -DNDEBUG`, and OpenBLAS 0.3.29 with one thread. Training includes gradient clearing and backward.
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Elapsed time | MaxPool2d training | 141.40 ms | <span class="perf-result perf-slight-gain"><strong>131.46 ms</strong> <small>↓ 7.0%</small></span> |
+| Peak RSS | MaxPool2d training | **5.83 MiB** | <span class="perf-result perf-slight-loss">5.86 MiB <small>↑ 0.5%</small></span> |
+| Elapsed time | MaxPool2d inference | 113.26 ms | <span class="perf-result perf-gain"><strong>104.08 ms</strong> <small>↓ 8.1%</small></span> |
+| Peak RSS | MaxPool2d inference | **3.42 MiB** | <span class="perf-result perf-slight-loss">3.44 MiB <small>↑ 0.6%</small></span> |
+| Elapsed time | AvgPool2d training | 174.05 ms | <span class="perf-result perf-gain"><strong>164.12 ms</strong> <small>↓ 5.7%</small></span> |
+| Peak RSS | AvgPool2d training | **5.70 MiB** | <span class="perf-result perf-slight-loss">5.77 MiB <small>↑ 1.2%</small></span> |
+| Elapsed time | AvgPool2d inference | 76.56 ms | <span class="perf-result perf-gain"><strong>68.66 ms</strong> <small>↓ 10.3%</small></span> |
+| Peak RSS | AvgPool2d inference | **3.42 MiB** | <span class="perf-result perf-slight-loss">3.44 MiB <small>↑ 0.6%</small></span> |
 
-| Workload | Prototype time | Final time | Prototype peak RSS | Final peak RSS |
-| --- | ---: | ---: | ---: | ---: |
-| MaxPool2d training | 141.40 ms | 131.46 ms | 5.83 MiB | 5.86 MiB |
-| MaxPool2d inference | 113.26 ms | 104.08 ms | 3.42 MiB | 3.44 MiB |
-| AvgPool2d training | 174.05 ms | 164.12 ms | 5.70 MiB | 5.77 MiB |
-| AvgPool2d inference | 76.56 ms | 68.66 ms | 3.42 MiB | 3.44 MiB |
+<details>
+<summary>Benchmark setup and context</summary>
+<p>The initial pooling implementation clipped column bounds for every output position. The final implementation computes those bounds once per forward or average-pooling backward pass and reuses them across planes. The temporary bounds take one pair of integers per output column. Max-pooling backward needs one saved input index per output value, while average pooling retains only the dimensions and window settings. Neither layer materializes a tensor of input windows.</p>
+<p>Each workload processes <code>[8, 16, 32, 32]</code> with a 3 × 3 kernel, stride 2, and padding 1 for 400 iterations after ten warmup steps. The table reports medians of nine alternating runs on macOS arm64 with Apple Clang 21, C++20, <code>-O3 -DNDEBUG</code>, and OpenBLAS 0.3.29 with one thread. Training includes gradient clearing and backward.</p>
+</details>
 
 The forward checksums matched. Max-pooling training times overlapped during a slower run. The other three timing ranges were separate. The peak RSS figures are for the full process.
 
 Use `maxpool2d` or `avgpool2d` with `train` or `eval` in the layer profile command above. To build the prototype, copy the `rash` headers to a separate include root. In `Layout::eachWindow`, remove the column-bounds vector and early return, loop over `int x` from zero to `columns.output`, and pass `columns.window(x)` as the last argument to `visit`. Compile with the same flags and point `-I` to the copied include root.
 
+**Testing commands** · [Build the benchmark](#build-the-layer-benchmark)
+
+```sh
+OPENBLAS_NUM_THREADS=1 build/profile/layers maxpool2d train
+OPENBLAS_NUM_THREADS=1 build/profile/layers avgpool2d eval
+```
+
 ### Adaptive pooling, normalization, and embedding
 
-The initial normalization kernel looked up affine parameter indices for each value. The final GroupNorm forward kernel loads scale and bias once per contiguous spatial channel. LayerNorm keeps the per-feature path. Both save one mean and inverse standard deviation per normalized block for backward. Adaptive pooling computes bin bounds directly and saves only input and output geometry. Embedding saves one integer per token for backward and skips that allocation during inference. Flatten and Unflatten use the existing differentiable reshape, with no extra tensor payload pass.
+Adaptive pooling recomputes bin geometry. GroupNorm reuses affine values across a spatial channel, and Embedding allocates saved token indices only for backward.
 
-The initial and final builds use Apple Clang 21 on macOS arm64, C++20, `-O3 -DNDEBUG`, and single-threaded OpenBLAS 0.3.29. The table reports medians of seven alternating runs after ten warmup iterations. Training includes clearing gradients and running backward.
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Elapsed time | AdaptiveAvgPool2d, `[8, 16, 31, 29]` to `11 × 13`. Train, 240 steps | 65.60 ms | <span class="perf-result perf-slight-gain"><strong>65.34 ms</strong> <small>↓ 0.4%</small></span> |
+| Peak RSS | AdaptiveAvgPool2d, `[8, 16, 31, 29]` to `11 × 13`. Train, 240 steps | 5.19 MiB | <span class="perf-result perf-slight-gain"><strong>5.17 MiB</strong> <small>↓ 0.4%</small></span> |
+| Elapsed time | AdaptiveAvgPool2d, same input. Inference, 240 steps | **28.18 ms** | <span class="perf-result perf-slight-loss">28.37 ms <small>↑ 0.7%</small></span> |
+| Peak RSS | AdaptiveAvgPool2d, same input. Inference, 240 steps | 3.22 MiB | 3.22 MiB |
+| Elapsed time | LayerNorm, `[8, 64, 128]` over 128 features. Train, 240 steps | 92.10 ms | <span class="perf-result perf-gain"><strong>86.73 ms</strong> <small>↓ 5.8%</small></span> |
+| Peak RSS | LayerNorm, `[8, 64, 128]` over 128 features. Train, 240 steps | 4.86 MiB | <span class="perf-result perf-slight-gain"><strong>4.84 MiB</strong> <small>↓ 0.4%</small></span> |
+| Elapsed time | LayerNorm, same input. Inference, 240 steps | 46.05 ms | <span class="perf-result perf-gain"><strong>41.43 ms</strong> <small>↓ 10.0%</small></span> |
+| Peak RSS | LayerNorm, same input. Inference, 240 steps | 3.19 MiB | 3.19 MiB |
+| Elapsed time | GroupNorm, `[4, 32, 24, 24]` with eight groups. Train, 240 steps | 150.38 ms | <span class="perf-result perf-gain"><strong>132.02 ms</strong> <small>↓ 12.2%</small></span> |
+| Peak RSS | GroupNorm, `[4, 32, 24, 24]` with eight groups. Train, 240 steps | 5.11 MiB | 5.11 MiB |
+| Elapsed time | GroupNorm, same input. Inference, 240 steps | 58.74 ms | <span class="perf-result perf-gain"><strong>39.86 ms</strong> <small>↓ 32.1%</small></span> |
+| Peak RSS | GroupNorm, same input. Inference, 240 steps | 3.31 MiB | 3.31 MiB |
+| Elapsed time | Embedding, `[32, 128]` IDs and a `[512, 16]` table. Train, 500 steps | 21.27 ms | <span class="perf-result perf-slight-gain"><strong>21.07 ms</strong> <small>↓ 0.9%</small></span> |
+| Peak RSS | Embedding, `[32, 128]` IDs and a `[512, 16]` table. Train, 500 steps | 3.47 MiB | 3.47 MiB |
+| Elapsed time | Embedding, same input. Inference, 500 steps | 7.92 ms | <span class="perf-result perf-slight-gain"><strong>7.86 ms</strong> <small>↓ 0.8%</small></span> |
+| Peak RSS | Embedding, same input. Inference, 500 steps | 2.80 MiB | 2.80 MiB |
 
-| Layer and input | Mode | Steps | Initial ms | Final ms | Initial peak MiB | Final peak MiB |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| AdaptiveAvgPool2d, `[8, 16, 31, 29]` to `11 × 13` | Train | 240 | 65.60 | 65.34 | 5.19 | 5.17 |
-| AdaptiveAvgPool2d, same input | Inference | 240 | 28.18 | 28.37 | 3.22 | 3.22 |
-| LayerNorm, `[8, 64, 128]` over 128 features | Train | 240 | 92.10 | 86.73 | 4.86 | 4.84 |
-| LayerNorm, same input | Inference | 240 | 46.05 | 41.43 | 3.19 | 3.19 |
-| GroupNorm, `[4, 32, 24, 24]` with eight groups | Train | 240 | 150.38 | 132.02 | 5.11 | 5.11 |
-| GroupNorm, same input | Inference | 240 | 58.74 | 39.86 | 3.31 | 3.31 |
-| Embedding, `[32, 128]` IDs and a `[512, 16]` table | Train | 500 | 21.27 | 21.07 | 3.47 | 3.47 |
-| Embedding, same input | Inference | 500 | 7.92 | 7.86 | 2.80 | 2.80 |
+<details>
+<summary>Benchmark setup and context</summary>
+<p>The initial normalization kernel looked up affine parameter indices for each value. The final GroupNorm forward kernel loads scale and bias once per contiguous spatial channel. LayerNorm keeps the per-feature path. Both save one mean and inverse standard deviation per normalized block for backward. Adaptive pooling computes bin bounds directly and saves only input and output geometry. Embedding saves one integer per token for backward and skips that allocation during inference. Flatten and Unflatten use the existing differentiable reshape, with no extra tensor payload pass.</p>
+<p>The initial and final builds use Apple Clang 21 on macOS arm64, C++20, <code>-O3 -DNDEBUG</code>, and single-threaded OpenBLAS 0.3.29. The table reports medians of seven alternating runs after ten warmup iterations. Training includes clearing gradients and running backward.</p>
+</details>
 
 Forward checksums matched across all runs. Timing ranges overlapped for adaptive pooling and embedding. A trial that precomputed adaptive column bounds also had overlapping timings, so the direct version was kept. Separate specialized normalization loops slowed LayerNorm training in trial runs. The final optimization only groups parameter loads in forward, leaving the shared backward loop in place. The observed LayerNorm timings are local measurements of that shared build.
 
 Use `adaptive-avgpool2d`, `layernorm`, `groupnorm`, or `embedding` with `train` or `eval` in the layer-profile command above. To recreate the initial build, copy the RASH include tree to another include root. Use the per-value normalization loop for all spatial spans. In Embedding, allocate and fill one saved row per token in both modes. Compile the same benchmark with the copied include root, then alternate both executables under the same conditions.
 
+**Testing commands** · [Build the benchmark](#build-the-layer-benchmark)
+
+```sh
+OPENBLAS_NUM_THREADS=1 build/profile/layers adaptive-avgpool2d train
+OPENBLAS_NUM_THREADS=1 build/profile/layers layernorm train
+OPENBLAS_NUM_THREADS=1 build/profile/layers groupnorm eval
+OPENBLAS_NUM_THREADS=1 build/profile/layers embedding eval
+```
+
 ### One-dimensional convolution and recurrent layers
 
-Conv1d shares the direct convolution kernel with Conv2d. Both traverse contiguous filter segments and use the same backward accumulation. Conv1d stores three-dimensional weights and consumes rank-three signals directly. The Conv2d comparison uses the checkout before extracting the common kernel. The Conv1d comparison uses its initial implementation.
+Conv1d and Conv2d share the direct kernel. The recurrent change batches input projections across up to 16 timesteps and reuses the workspace.
 
-For the recurrent comparison, the initial implementation ran one matrix-vector multiplication per input timestep. The final implementation uses one input matrix multiplication for up to 16 consecutive timesteps and reuses that workspace for the next block. The hidden projection stays sequential. Rnn and Lstm reuse their input-projection gradient for the hidden projection because both receive the same gate gradient. Gru keeps separate gradients because its reset gate acts on the hidden projection. Workspace depends on the hidden size and gate count. The gates and Lstm cells saved for backward still grow with batch size and sequence length. Inference keeps no backward tape.
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Elapsed time | Conv1d · training | **159.26 ms** | <span class="perf-result perf-slight-loss">160.34 ms <small>↑ 0.7%</small></span> |
+| Peak RSS | Conv1d · training | 2.58 MiB | 2.58 MiB |
+| Elapsed time | Conv1d · inference | 46.42 ms | <span class="perf-result perf-slight-gain"><strong>45.87 ms</strong> <small>↓ 1.2%</small></span> |
+| Peak RSS | Conv1d · inference | 2.30 MiB | <span class="perf-result perf-slight-gain"><strong>2.28 MiB</strong> <small>↓ 0.9%</small></span> |
+| Elapsed time | Conv2d · training | **202.55 ms** | <span class="perf-result perf-slight-loss">203.13 ms <small>↑ 0.3%</small></span> |
+| Peak RSS | Conv2d · training | **2.48 MiB** | <span class="perf-result perf-slight-loss">2.52 MiB <small>↑ 1.6%</small></span> |
+| Elapsed time | Conv2d · inference | **55.12 ms** | <span class="perf-result perf-slight-loss">55.19 ms <small>↑ 0.1%</small></span> |
+| Peak RSS | Conv2d · inference | 2.28 MiB | 2.28 MiB |
+| Elapsed time | Rnn · training | 34.03 ms | <span class="perf-result perf-gain"><strong>31.07 ms</strong> <small>↓ 8.7%</small></span> |
+| Peak RSS | Rnn · training | **2.64 MiB** | <span class="perf-result perf-slight-loss">2.72 MiB <small>↑ 3.0%</small></span> |
+| Elapsed time | Rnn · inference | 15.19 ms | <span class="perf-result perf-gain"><strong>11.91 ms</strong> <small>↓ 21.6%</small></span> |
+| Peak RSS | Rnn · inference | **2.36 MiB** | <span class="perf-result perf-slight-loss">2.44 MiB <small>↑ 3.4%</small></span> |
+| Elapsed time | Lstm · training | 131.64 ms | <span class="perf-result perf-slight-gain"><strong>129.22 ms</strong> <small>↓ 1.8%</small></span> |
+| Peak RSS | Lstm · training | **3.11 MiB** | <span class="perf-result perf-slight-loss">3.22 MiB <small>↑ 3.5%</small></span> |
+| Elapsed time | Lstm · inference | 59.96 ms | <span class="perf-result perf-gain"><strong>52.06 ms</strong> <small>↓ 13.2%</small></span> |
+| Peak RSS | Lstm · inference | **2.44 MiB** | <span class="perf-result perf-slight-loss">2.55 MiB <small>↑ 4.5%</small></span> |
+| Elapsed time | Gru · training | 91.24 ms | <span class="perf-result perf-slight-gain"><strong>87.76 ms</strong> <small>↓ 3.8%</small></span> |
+| Peak RSS | Gru · training | **3.05 MiB** | <span class="perf-result perf-slight-loss">3.11 MiB <small>↑ 2.0%</small></span> |
+| Elapsed time | Gru · inference | 41.93 ms | <span class="perf-result perf-gain"><strong>35.51 ms</strong> <small>↓ 15.3%</small></span> |
+| Peak RSS | Gru · inference | **2.42 MiB** | <span class="perf-result perf-loss">2.55 MiB <small>↑ 5.4%</small></span> |
 
-Times and process peak RSS are medians of seven alternating runs on macOS arm64 with Apple Clang 21, C++20, `-O3 -DNDEBUG`, and OpenBLAS 0.3.29 with one thread. Each run warms up for ten iterations. The recurrent workload is `[8, 32, 24]` with 32 hidden features for 120 iterations. Conv1d uses `[8, 8, 128]` and 16 filters of width 5 for 240 iterations. Conv2d uses the existing 375-iteration workload above.
-
-| Workload | Initial train ms | Final train ms | Initial inference ms | Final inference ms | Train peak MiB initial / final | Inference peak MiB initial / final |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Conv1d | 159.26 | 160.34 | 46.42 | 45.87 | 2.58 / 2.58 | 2.30 / 2.28 |
-| Conv2d | 202.55 | 203.13 | 55.12 | 55.19 | 2.48 / 2.52 | 2.28 / 2.28 |
-| Rnn | 34.03 | 31.07 | 15.19 | 11.91 | 2.64 / 2.72 | 2.36 / 2.44 |
-| Lstm | 131.64 | 129.22 | 59.96 | 52.06 | 3.11 / 3.22 | 2.44 / 2.55 |
-| Gru | 91.24 | 87.76 | 41.93 | 35.51 | 3.05 / 3.11 | 2.42 / 2.55 |
+<details>
+<summary>Benchmark setup and context</summary>
+<p>Conv1d shares the direct convolution kernel with Conv2d. Both traverse contiguous filter segments and use the same backward accumulation. Conv1d stores three-dimensional weights and consumes rank-three signals directly. The Conv2d comparison uses the checkout before extracting the common kernel. The Conv1d comparison uses its initial implementation.</p>
+<p>For the recurrent comparison, the initial implementation ran one matrix-vector multiplication per input timestep. The final implementation uses one input matrix multiplication for up to 16 consecutive timesteps and reuses that workspace for the next block. The hidden projection stays sequential. Rnn and Lstm reuse their input-projection gradient for the hidden projection because both receive the same gate gradient. Gru keeps separate gradients because its reset gate acts on the hidden projection. Workspace depends on the hidden size and gate count. The gates and Lstm cells saved for backward still grow with batch size and sequence length. Inference keeps no backward tape.</p>
+<p>Times and process peak RSS are medians of seven alternating runs on macOS arm64 with Apple Clang 21, C++20, <code>-O3 -DNDEBUG</code>, and OpenBLAS 0.3.29 with one thread. Each run warms up for ten iterations. The recurrent workload is <code>[8, 32, 24]</code> with 32 hidden features for 120 iterations. Conv1d uses <code>[8, 8, 128]</code> and 16 filters of width 5 for 240 iterations. Conv2d uses the existing 375-iteration workload above.</p>
+</details>
 
 Forward checksums matched. Timings overlapped for both convolutions and Lstm training. The recurrent inference ranges were separate. The peak RSS increase includes the whole process, with at most 16 KiB of input-projection scratch for these recurrent shapes.
 
@@ -699,72 +1007,312 @@ A separate Lstm probe used the same shape and cleared input and parameter gradie
 
 Use `conv1d`, `conv2d`, `rnn`, `lstm`, or `gru` with `train` or `eval` in the layer-profile command above. To recreate the recurrent baseline, replace the input tile in a copy of the recurrent header with a single projection vector and call `project` on each input timestep. Give each projection its own gradient vector and copy the shared gate gradient in Rnn and Lstm. Use the same benchmark source and compiler flags with the copied include root.
 
+**Testing commands** · [Build the benchmark](#build-the-layer-benchmark)
+
+```sh
+OPENBLAS_NUM_THREADS=1 build/profile/layers conv1d train
+OPENBLAS_NUM_THREADS=1 build/profile/layers conv2d eval
+OPENBLAS_NUM_THREADS=1 build/profile/layers rnn train
+OPENBLAS_NUM_THREADS=1 build/profile/layers lstm eval
+OPENBLAS_NUM_THREADS=1 build/profile/layers gru train
+```
+
 ### Spatial resize and reshape layers
 
-`Resize2d` computes one coordinate table per spatial axis and reuses it across the batch and channels. Backward rebuilds those tables from the saved geometry and scatters gradients using the same sampling weights. A nearest-neighbor kernel reads one input pixel per output and skips interpolation checks. When height and width already match, resize uses the existing differentiable reshape path and avoids coordinate generation. `Reshape` also uses that path for both fixed and inferred shapes.
+Nearest resize reads one value per output and bypasses interpolation work. A same-size resize uses differentiable reshape, as do the fixed and inferred Reshape layers.
 
-These measurements use Apple Clang 21 on macOS arm64, C++20, `-O3 -DNDEBUG`, and single-threaded OpenBLAS 0.3.29. Times and process peak RSS are medians of seven alternating runs. Every workload uses an input of `[4, 8, 24, 32]`, warms up for ten steps, and runs 300 iterations. The nearest and bilinear workloads resize to `37 × 45`. Training includes gradient clearing and backward.
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Elapsed time | Resize2d nearest · training | 29.67 ms | <span class="perf-result perf-slight-gain"><strong>21.99 ms</strong> <small>↓ 25.9%</small></span> |
+| Peak RSS | Resize2d nearest · training | 3.69 MiB | <span class="perf-result perf-slight-gain"><strong>3.67 MiB</strong> <small>↓ 0.5%</small></span> |
+| Elapsed time | Resize2d nearest · inference | 11.80 ms | <span class="perf-result perf-gain"><strong>6.13 ms</strong> <small>↓ 48.1%</small></span> |
+| Peak RSS | Resize2d nearest · inference | **2.83 MiB** | <span class="perf-result perf-slight-loss">2.84 MiB <small>↑ 0.4%</small></span> |
+| Elapsed time | Resize2d bilinear · training | **53.91 ms** | <span class="perf-result perf-slight-loss">54.03 ms <small>↑ 0.2%</small></span> |
+| Peak RSS | Resize2d bilinear · training | 3.67 MiB | 3.67 MiB |
+| Elapsed time | Resize2d bilinear · inference | **19.43 ms** | <span class="perf-result perf-slight-loss">19.46 ms <small>↑ 0.2%</small></span> |
+| Peak RSS | Resize2d bilinear · inference | **2.83 MiB** | <span class="perf-result perf-slight-loss">2.84 MiB <small>↑ 0.4%</small></span> |
+| Elapsed time | Resize2d same size · training | 13.63 ms | <span class="perf-result perf-gain"><strong>4.07 ms</strong> <small>↓ 70.1%</small></span> |
+| Peak RSS | Resize2d same size · training | 3.22 MiB | <span class="perf-result perf-gain"><strong>2.97 MiB</strong> <small>↓ 7.8%</small></span> |
+| Elapsed time | Resize2d same size · inference | 5.54 ms | <span class="perf-result perf-gain"><strong>0.97 ms</strong> <small>↓ 82.5%</small></span> |
+| Peak RSS | Resize2d same size · inference | 2.59 MiB | <span class="perf-result perf-slight-gain"><strong>2.58 MiB</strong> <small>↓ 0.4%</small></span> |
+| Elapsed time | Reshape · training | **4.04 ms** | <span class="perf-result perf-slight-loss">4.06 ms <small>↑ 0.5%</small></span> |
+| Peak RSS | Reshape · training | **2.95 MiB** | <span class="perf-result perf-slight-loss">2.98 MiB <small>↑ 1.0%</small></span> |
+| Elapsed time | Reshape · inference | 1.07 ms | <span class="perf-result perf-slight-gain"><strong>1.06 ms</strong> <small>↓ 0.9%</small></span> |
+| Peak RSS | Reshape · inference | **2.56 MiB** | <span class="perf-result perf-slight-loss">2.59 MiB <small>↑ 1.2%</small></span> |
 
-| Workload | Initial train ms | Final train ms | Initial inference ms | Final inference ms | Train peak MiB initial / final | Inference peak MiB initial / final |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Resize2d nearest | 29.67 | 21.99 | 11.80 | 6.13 | 3.69 / 3.67 | 2.83 / 2.84 |
-| Resize2d bilinear | 53.91 | 54.03 | 19.43 | 19.46 | 3.67 / 3.67 | 2.83 / 2.84 |
-| Resize2d same size | 13.63 | 4.07 | 5.54 | 0.97 | 3.22 / 2.97 | 2.59 / 2.58 |
-| Reshape | 4.04 | 4.06 | 1.07 | 1.06 | 2.95 / 2.98 | 2.56 / 2.59 |
+<details>
+<summary>Benchmark setup and context</summary>
+<p><code>Resize2d</code> computes one coordinate table per spatial axis and reuses it across the batch and channels. Backward rebuilds those tables from the saved geometry and scatters gradients using the same sampling weights. A nearest-neighbor kernel reads one input pixel per output and skips interpolation checks. When height and width already match, resize uses the existing differentiable reshape path and avoids coordinate generation. <code>Reshape</code> also uses that path for both fixed and inferred shapes.</p>
+<p>These measurements use Apple Clang 21 on macOS arm64, C++20, <code>-O3 -DNDEBUG</code>, and single-threaded OpenBLAS 0.3.29. Times and process peak RSS are medians of seven alternating runs. Every workload uses an input of <code>[4, 8, 24, 32]</code>, warms up for ten steps, and runs 300 iterations. The nearest and bilinear workloads resize to <code>37 × 45</code>. Training includes gradient clearing and backward.</p>
+</details>
 
 Forward checksums matched. Bilinear and reshape timings overlapped, as did the nearest training ranges. The nearest inference and same-size resize ranges were separate.
 
 Use `resize-nearest`, `resize-bilinear`, `resize-identity`, or `reshape` with `train` or `eval` in the layer-profile command above. To recreate the initial resize build, use the bilinear sample and scatter logic for both modes and remove the same-size shortcut. Nearest coordinates give zero interpolation fractions, so this produces the same outputs and gradients. Compile the same benchmark source against the initial and final headers.
 
+**Testing commands** · [Build the benchmark](#build-the-layer-benchmark)
+
+```sh
+OPENBLAS_NUM_THREADS=1 build/profile/layers resize-nearest train
+OPENBLAS_NUM_THREADS=1 build/profile/layers resize-bilinear eval
+OPENBLAS_NUM_THREADS=1 build/profile/layers resize-identity eval
+OPENBLAS_NUM_THREADS=1 build/profile/layers reshape train
+```
+
+## Training and inference optimization pass
+
+The baseline was `d221bde`. Each row compares the preceding implementation with a build that adds only the named optimization. Folding uses the same build for both inference runs, with the folded weights prepared before timing. Each comparison used seven alternating runs and ten warmup steps. Numbers are medians of elapsed time and process peak RSS. Training times include gradient reset, forward, and backward. Inputs were identical across each pair, and forward checksums matched within a relative or absolute tolerance of 1e-9.
+
+Builds used Apple Clang 21 on macOS arm64, C++20, `-O3 -DNDEBUG`, and OpenBLAS 0.3.29 with one BLAS thread. Read each pair as before / after.
+
+### Fused Linear
+
+One GEMM covers the leading dimensions. Bias is added in the same output buffer, and one backward callback produces the input, weight, and bias gradients.
+
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Elapsed time | `linear-small` · training | 69.45 ms | <span class="perf-result perf-gain"><strong>59.52 ms</strong> <small>↓ 14.3%</small></span> |
+| Peak RSS | `linear-small` · training | 2.42 MiB | 2.42 MiB |
+| Elapsed time | `linear-small` · inference | 17.37 ms | <span class="perf-result perf-gain"><strong>12.06 ms</strong> <small>↓ 30.6%</small></span> |
+| Peak RSS | `linear-small` · inference | 2.27 MiB | <span class="perf-result perf-slight-gain"><strong>2.22 MiB</strong> <small>↓ 2.2%</small></span> |
+| Elapsed time | `linear-batch` · training | 246.51 ms | <span class="perf-result perf-gain"><strong>161.45 ms</strong> <small>↓ 34.5%</small></span> |
+| Peak RSS | `linear-batch` · training | 3.69 MiB | <span class="perf-result perf-gain"><strong>2.95 MiB</strong> <small>↓ 20.1%</small></span> |
+| Elapsed time | `linear-batch` · inference | 75.77 ms | <span class="perf-result perf-gain"><strong>55.73 ms</strong> <small>↓ 26.4%</small></span> |
+| Peak RSS | `linear-batch` · inference | 2.67 MiB | <span class="perf-result perf-slight-gain"><strong>2.58 MiB</strong> <small>↓ 3.4%</small></span> |
+
+**Testing commands** · [Build the benchmark](#build-the-layer-benchmark)
+
+```sh
+OPENBLAS_NUM_THREADS=1 build/profile/layers linear-small train
+OPENBLAS_NUM_THREADS=1 build/profile/layers linear-batch train
+OPENBLAS_NUM_THREADS=1 build/profile/layers linear-batch eval
+```
+
+### Tiled convolution
+
+The tiled path packs up to 64 output positions and applies all filters to that tile with BLAS. Each of its two scratch matrices is bounded at 512 KiB. Narrow convolutions use the direct kernel.
+
+![Direct convolution rereads each overlapping window for each filter. Tiled convolution packs up to 64 windows and applies every output filter with one matrix multiplication.](diagrams/performance-convolution-tiles.svg)
+
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Elapsed time | `conv1d` · training | 159.92 ms | <span class="perf-result perf-gain"><strong>33.37 ms</strong> <small>↓ 79.1%</small></span> |
+| Peak RSS | `conv1d` · training | **2.61 MiB** | <span class="perf-result perf-loss">2.83 MiB <small>↑ 8.4%</small></span> |
+| Elapsed time | `conv1d` · inference | 46.76 ms | <span class="perf-result perf-gain"><strong>9.91 ms</strong> <small>↓ 78.8%</small></span> |
+| Peak RSS | `conv1d` · inference | **2.33 MiB** | <span class="perf-result perf-loss">2.48 MiB <small>↑ 6.4%</small></span> |
+| Elapsed time | `conv2d` · training | 198.52 ms | <span class="perf-result perf-gain"><strong>72.42 ms</strong> <small>↓ 63.5%</small></span> |
+| Peak RSS | `conv2d` · training | **2.53 MiB** | <span class="perf-result perf-loss">2.70 MiB <small>↑ 6.7%</small></span> |
+| Elapsed time | `conv2d` · inference | 57.99 ms | <span class="perf-result perf-gain"><strong>23.87 ms</strong> <small>↓ 58.8%</small></span> |
+| Peak RSS | `conv2d` · inference | **2.28 MiB** | <span class="perf-result perf-loss">2.42 MiB <small>↑ 6.1%</small></span> |
+| Elapsed time | `conv-tile` · training | 1000.85 ms | <span class="perf-result perf-gain"><strong>124.68 ms</strong> <small>↓ 87.5%</small></span> |
+| Peak RSS | `conv-tile` · training | **3.33 MiB** | <span class="perf-result perf-loss">3.64 MiB <small>↑ 9.3%</small></span> |
+| Elapsed time | `conv-tile` · inference | 355.53 ms | <span class="perf-result perf-gain"><strong>42.06 ms</strong> <small>↓ 88.2%</small></span> |
+| Peak RSS | `conv-tile` · inference | **2.62 MiB** | <span class="perf-result perf-loss">2.88 MiB <small>↑ 9.9%</small></span> |
+
+Backward adds overlapping input contributions. The direct path preserves the padding behavior for non-finite filters.
+
+**Testing commands** · [Build the benchmark](#build-the-layer-benchmark)
+
+```sh
+OPENBLAS_NUM_THREADS=1 build/profile/layers conv1d train
+OPENBLAS_NUM_THREADS=1 build/profile/layers conv2d train
+OPENBLAS_NUM_THREADS=1 build/profile/layers conv-tile train
+OPENBLAS_NUM_THREADS=1 build/profile/layers conv-tile eval
+```
+
+### Attention buffers
+
+BLAS reads the key with a transpose flag and applies the score scale. Causal softmax skips masked keys and overwrites the score buffer with probabilities. Backward reuses one score plane across heads and samples.
+
+![Before attention used separate score-sized results for scoring, scaling, masking, and softmax. After, the score buffer is overwritten with probabilities, and a BLAS transpose flag removes the key copy.](diagrams/performance-attention-buffers.svg)
+
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Elapsed time | `attention-one` · training | 68.24 ms | <span class="perf-result perf-gain"><strong>58.10 ms</strong> <small>↓ 14.9%</small></span> |
+| Peak RSS | `attention-one` · training | 2.88 MiB | <span class="perf-result perf-gain"><strong>2.73 MiB</strong> <small>↓ 5.2%</small></span> |
+| Elapsed time | `attention-one` · inference | 23.23 ms | <span class="perf-result perf-gain"><strong>16.93 ms</strong> <small>↓ 27.1%</small></span> |
+| Peak RSS | `attention-one` · inference | 2.56 MiB | <span class="perf-result perf-slight-gain"><strong>2.47 MiB</strong> <small>↓ 3.5%</small></span> |
+| Elapsed time | `attention` · training | 100.43 ms | <span class="perf-result perf-gain"><strong>81.08 ms</strong> <small>↓ 19.3%</small></span> |
+| Peak RSS | `attention` · training | 3.41 MiB | <span class="perf-result perf-gain"><strong>3.05 MiB</strong> <small>↓ 10.6%</small></span> |
+| Elapsed time | `attention` · inference | 44.42 ms | <span class="perf-result perf-gain"><strong>30.29 ms</strong> <small>↓ 31.8%</small></span> |
+| Peak RSS | `attention` · inference | 2.73 MiB | <span class="perf-result perf-slight-gain"><strong>2.61 MiB</strong> <small>↓ 4.4%</small></span> |
+| Elapsed time | `attention-causal-long` · training | 197.12 ms | <span class="perf-result perf-gain"><strong>159.07 ms</strong> <small>↓ 19.3%</small></span> |
+| Peak RSS | `attention-causal-long` · training | 9.69 MiB | <span class="perf-result perf-gain"><strong>6.78 MiB</strong> <small>↓ 30.0%</small></span> |
+| Elapsed time | `attention-causal-long` · inference | 111.18 ms | <span class="perf-result perf-gain"><strong>88.34 ms</strong> <small>↓ 20.5%</small></span> |
+| Peak RSS | `attention-causal-long` · inference | 4.27 MiB | <span class="perf-result perf-gain"><strong>3.56 MiB</strong> <small>↓ 16.6%</small></span> |
+
+The forward probability buffer still scales with the product of query and key lengths.
+
+**Testing commands** · [Build the benchmark](#build-the-layer-benchmark)
+
+```sh
+OPENBLAS_NUM_THREADS=1 build/profile/layers attention-one train
+OPENBLAS_NUM_THREADS=1 build/profile/layers attention train
+OPENBLAS_NUM_THREADS=1 build/profile/layers attention-causal-long train
+OPENBLAS_NUM_THREADS=1 build/profile/layers attention-causal-long eval
+```
+
+### Recurrent batching
+
+Hidden-state projection batches up to eight samples at a timestep. Rnn and Gru group weight-gradient reductions in blocks of 16 timesteps. Lstm keeps direct weight updates after the tiled variant regressed in the training probe.
+
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Elapsed time | `rnn` · training | 30.17 ms | <span class="perf-result perf-gain"><strong>20.35 ms</strong> <small>↓ 32.5%</small></span> |
+| Peak RSS | `rnn` · training | **2.77 MiB** | <span class="perf-result perf-slight-loss">2.83 MiB <small>↑ 2.2%</small></span> |
+| Elapsed time | `rnn` · inference | 11.46 ms | <span class="perf-result perf-gain"><strong>7.58 ms</strong> <small>↓ 33.9%</small></span> |
+| Peak RSS | `rnn` · inference | **2.45 MiB** | <span class="perf-result perf-slight-loss">2.50 MiB <small>↑ 2.0%</small></span> |
+| Elapsed time | `lstm` · training | **116.99 ms** | <span class="perf-result perf-slight-loss">118.21 ms <small>↑ 1.0%</small></span> |
+| Peak RSS | `lstm` · training | **3.25 MiB** | <span class="perf-result perf-slight-loss">3.38 MiB <small>↑ 4.0%</small></span> |
+| Elapsed time | `lstm` · inference | 51.05 ms | <span class="perf-result perf-gain"><strong>40.61 ms</strong> <small>↓ 20.5%</small></span> |
+| Peak RSS | `lstm` · inference | **2.55 MiB** | <span class="perf-result perf-loss">2.69 MiB <small>↑ 5.5%</small></span> |
+| Elapsed time | `gru` · training | 86.45 ms | <span class="perf-result perf-gain"><strong>62.38 ms</strong> <small>↓ 27.8%</small></span> |
+| Peak RSS | `gru` · training | **3.12 MiB** | <span class="perf-result perf-slight-loss">3.22 MiB <small>↑ 3.2%</small></span> |
+| Elapsed time | `gru` · inference | 34.65 ms | <span class="perf-result perf-gain"><strong>27.16 ms</strong> <small>↓ 21.6%</small></span> |
+| Peak RSS | `gru` · inference | **2.55 MiB** | <span class="perf-result perf-slight-loss">2.62 MiB <small>↑ 2.7%</small></span> |
+| Elapsed time | `lstm-single` · training | **65.01 ms** | <span class="perf-result perf-slight-loss">68.42 ms <small>↑ 5.2%</small></span> |
+| Peak RSS | `lstm-single` · training | **2.75 MiB** | <span class="perf-result perf-slight-loss">2.77 MiB <small>↑ 0.7%</small></span> |
+| Elapsed time | `lstm-single` · inference | **26.62 ms** | <span class="perf-result perf-slight-loss">26.86 ms <small>↑ 0.9%</small></span> |
+| Peak RSS | `lstm-single` · inference | **2.44 MiB** | <span class="perf-result perf-slight-loss">2.45 MiB <small>↑ 0.4%</small></span> |
+
+Lstm training ranges overlapped for both batch sizes. The batch-one candidate had a higher median.
+
+**Testing commands** · [Build the benchmark](#build-the-layer-benchmark)
+
+```sh
+OPENBLAS_NUM_THREADS=1 build/profile/layers rnn train
+OPENBLAS_NUM_THREADS=1 build/profile/layers lstm train
+OPENBLAS_NUM_THREADS=1 build/profile/layers gru train
+OPENBLAS_NUM_THREADS=1 build/profile/layers lstm-single train
+```
+
+### Lazy gradient reset
+
+Reset marks existing gradient storage logically zero. The first matching contribution overwrites the buffer. Later contributions add to it, and reads immediately after reset still return zeros.
+
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Elapsed time | `gradient-reset` · training | 325.21 ms | <span class="perf-result perf-gain"><strong>303.59 ms</strong> <small>↓ 6.6%</small></span> |
+| Peak RSS | `gradient-reset` · training | 7.33 MiB | <span class="perf-result perf-slight-gain"><strong>7.31 MiB</strong> <small>↓ 0.3%</small></span> |
+| Elapsed time | `gradient-reset` · inference | 81.26 ms | <span class="perf-result perf-slight-gain"><strong>81.11 ms</strong> <small>↓ 0.2%</small></span> |
+| Peak RSS | `gradient-reset` · inference | 4.17 MiB | 4.17 MiB |
+| Elapsed time | `linear-small` · training | 59.52 ms | <span class="perf-result perf-gain"><strong>55.57 ms</strong> <small>↓ 6.6%</small></span> |
+| Peak RSS | `linear-small` · training | 2.41 MiB | 2.41 MiB |
+| Elapsed time | `linear-small` · inference | 11.92 ms | <span class="perf-result perf-slight-gain"><strong>11.61 ms</strong> <small>↓ 2.6%</small></span> |
+| Peak RSS | `linear-small` · inference | 2.23 MiB | 2.23 MiB |
+| Elapsed time | `linear-batch` · training | 159.77 ms | <span class="perf-result perf-slight-gain"><strong>157.16 ms</strong> <small>↓ 1.6%</small></span> |
+| Peak RSS | `linear-batch` · training | 2.95 MiB | <span class="perf-result perf-slight-gain"><strong>2.94 MiB</strong> <small>↓ 0.3%</small></span> |
+| Elapsed time | `linear-batch` · inference | 55.52 ms | <span class="perf-result perf-slight-gain"><strong>55.18 ms</strong> <small>↓ 0.6%</small></span> |
+| Peak RSS | `linear-batch` · inference | 2.59 MiB | 2.59 MiB |
+
+**Testing commands** · [Build the benchmark](#build-the-layer-benchmark)
+
+```sh
+OPENBLAS_NUM_THREADS=1 build/profile/layers gradient-reset train
+OPENBLAS_NUM_THREADS=1 build/profile/layers linear-small train
+OPENBLAS_NUM_THREADS=1 build/profile/layers linear-batch train
+```
+
+### Folded BatchNorm
+
+Folding combines the stored running statistics and learned affine values with the preceding Conv or Linear. The benchmark times the prepared inference snapshot and the separate-layer forward pass.
+
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Elapsed time | `batchnorm-after-linear` · inference | 61.39 ms | <span class="perf-result perf-gain"><strong>55.98 ms</strong> <small>↓ 8.8%</small></span> |
+| Peak RSS | `batchnorm-after-linear` · inference | **2.69 MiB** | <span class="perf-result perf-slight-loss">2.72 MiB <small>↑ 1.1%</small></span> |
+| Elapsed time | `batchnorm-after-conv` · inference | 90.14 ms | <span class="perf-result perf-slight-gain"><strong>87.56 ms</strong> <small>↓ 2.9%</small></span> |
+| Peak RSS | `batchnorm-after-conv` · inference | 3.08 MiB | <span class="perf-result perf-gain"><strong>2.84 MiB</strong> <small>↓ 7.8%</small></span> |
+
+**Testing commands** · [Build the benchmark](#build-the-layer-benchmark)
+
+```sh
+OPENBLAS_NUM_THREADS=1 build/profile/layers batchnorm-after-linear eval
+OPENBLAS_NUM_THREADS=1 build/profile/layers fold-linear eval
+OPENBLAS_NUM_THREADS=1 build/profile/layers batchnorm-after-conv eval
+OPENBLAS_NUM_THREADS=1 build/profile/layers fold-conv eval
+```
+
+### Build the layer benchmark
+
+Build the benchmark once from the repository root. Use the same source, compiler flags, and workload for the adjacent include snapshots. Folding uses the final build for both measurements. Earlier snapshots build the other modes after the folding header and folding-only entries are removed.
+
+**Testing commands**
+
+```sh
+mkdir -p build/profile
+layer_cxx=${CXX:-c++}
+"$layer_cxx" -std=c++20 -O3 -DNDEBUG -I. benchmarks/layerProfile.cpp \
+  $(pkg-config --cflags-only-I --libs openblas) -o build/profile/layers
+```
+
 ## Shared image and training operations
 
-An image-classifier benchmark switched to RASH's area averaging, differentiable reshape, cross-entropy, flip, and Softmax helpers. Both builds used 32 × 32 RGB inputs and ran 27 training epochs including validation. Their checkpoints, summaries, and prediction files matched byte for byte.
+The image classifier replaces local resize, reshape, loss, flip, and Softmax code with shared RASH operations. Saved model and prediction files matched byte for byte.
 
-| Workload | Local helpers | Shared helpers |
-| --- | ---: | ---: |
-| Cached training and validation epoch | 0.2646 s | 0.2650 s |
-| Replay 150 predictions including PNG decoding | 0.6198 s | 0.6317 s |
-| Replay peak RSS | 7.156 MiB | 7.188 MiB |
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Cached training and validation epoch | Local helpers → shared RASH helpers | **0.2646 s** | <span class="perf-result perf-slight-loss">0.2650 s <small>↑ 0.2%</small></span> |
+| Replay 150 predictions including PNG decoding | Local helpers → shared RASH helpers | **0.6198 s** | <span class="perf-result perf-slight-loss">0.6317 s <small>↑ 1.9%</small></span> |
+| Replay peak RSS | Local helpers → shared RASH helpers | **7.156 MiB** | <span class="perf-result perf-slight-loss">7.188 MiB <small>↑ 0.4%</small></span> |
+| Source lines | Local helpers → shared RASH helpers | 414 | <span class="perf-result perf-gain"><strong>341</strong> <small>↓ 17.6%</small></span> |
+
+<details>
+<summary>Benchmark setup and context</summary>
+<p>An image-classifier benchmark switched to RASH&#x27;s area averaging, differentiable reshape, cross-entropy, flip, and Softmax helpers. Both builds used 32 × 32 RGB inputs and ran 27 training epochs including validation. Their checkpoints, summaries, and prediction files matched byte for byte.</p>
+</details>
 
 The builds used Apple Clang 21, C++20, `-O3 -DNDEBUG`, and single-thread OpenBLAS 0.3.29 on macOS arm64. The training values are medians of epochs 2 through 27 of one matched retraining run per build. Replay values are medians of seven alternating runs per build. Replay timing ranges were 0.6175–0.7372 s and 0.6264–0.6408 s. The ranges overlap. The experiment shrank from 414 to 341 lines. The integer-block area path uses the same block averages as the previous experiment.
 
-
 ## Streaming classification metrics
 
-An image-classifier benchmark replaced local metric counters with a shared classification accumulator. The prior and updated experiments trained with seed 2027 on the same 700 training, 150 validation, and 150 test images. Both finished 27 epochs and selected epoch 19. The saved checkpoint, summary, and prediction CSV matched byte for byte.
+The image classifier replaced its local metric counters with a shared classification accumulator.
 
-Median warm-cache epoch time was 0.2669 s before and 0.2668 s after, measured over epochs 2–27 in one matched training run per build. Across seven alternating replays of 150 predictions, including PNG decoding, the medians were 0.6369 s and 0.6321 s with ranges 0.6344–0.6497 s and 0.6301–0.6442 s. Median peak RSS was 7.172 and 7.203 MiB. Both builds used Apple Clang 21, C++20, `-O3 -DNDEBUG`, and single-thread OpenBLAS on macOS arm64. The replay timing ranges overlap.
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Elapsed time | Warm-cache training and validation epoch | 0.2669 s | <span class="perf-result perf-slight-gain"><strong>0.2668 s</strong> <small>↓ &lt;0.1%</small></span> |
+| Elapsed time | Replay 150 predictions including PNG decoding | 0.6369 s | <span class="perf-result perf-slight-gain"><strong>0.6321 s</strong> <small>↓ 0.8%</small></span> |
+| Observed timing range | Replay 150 predictions | 0.6344–0.6497 s | 0.6301–0.6442 s |
+| Peak RSS | Prediction replay | **7.172 MiB** | <span class="perf-result perf-slight-loss">7.203 MiB <small>↑ 0.4%</small></span> |
 
+Both builds used seed 2027, the same 700/150/150 split, and 27 epochs, and selected epoch 19. Checkpoints, summaries, and prediction CSVs matched byte for byte. Epoch medians cover epochs 2–27 of one training run per build. Replay medians cover seven alternating runs. Apple Clang 21 on macOS arm64, C++20, `-O3 -DNDEBUG`, and single-thread OpenBLAS.
 
 ## Model checkpoint I/O
 
-An image classifier switched from a text checkpoint to `rash::nn::saveModel` and `loadModel`. Both formats restored identical parameter values and produced the same prediction rows byte for byte.
+RASH binary checkpoints replaced local text serialization. Both formats restored identical parameters and produced the same predictions.
 
-| Checkpoint operation | Experiment text | RASH binary |
-| --- | ---: | ---: |
-| Save | 8.301 ms | 0.477 ms |
-| Load | 6.130 ms | 0.054 ms |
-| Median process peak RSS | 2.938 MiB | 3.047 MiB |
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Save | Text checkpoint → RASH binary | 8.301 ms | <span class="perf-result perf-gain"><strong>0.477 ms</strong> <small>↓ 94.3%</small></span> |
+| Load | Text checkpoint → RASH binary | 6.130 ms | <span class="perf-result perf-gain"><strong>0.054 ms</strong> <small>↓ 99.1%</small></span> |
+| Median process peak RSS | Text checkpoint → RASH binary | **2.938 MiB** | <span class="perf-result perf-slight-loss">3.047 MiB <small>↑ 3.7%</small></span> |
 
 Measured on macOS arm64 with Apple Clang 21, C++20, `-O3 -DNDEBUG`, and single-thread OpenBLAS. Seven alternating processes per build each warmed the file once, then timed 20 saves and 20 loads. The table uses the median of the per-process means. The binary save includes creating a temporary sibling file and renaming it over the destination. The loads include parsing and applying the checkpoint to an existing classifier. PNG decoding and inference are outside these timings.
 
 ## Standalone metric functions
 
-The pre-refactor `ClassificationMetrics` class updated a separate correct-count field for each sample. The free functions derive the correct count from the confusion matrix when requested. Score batches update the cells directly, without allocating a vector of predicted classes. Mean loss can accumulate independently.
+Free functions update classification counts directly in the confusion matrix. The accuracy query derives its correct count from that matrix, and mean loss can accumulate separately.
 
-With 1.5 million batches of 16 samples and two scores per sample, the median time to update classification counts and mean loss was 48.14 ms before and 44.83 ms after. Five alternating runs per build used Apple Clang 21, C++20, and `-O3 -DNDEBUG`. The fixed labels alternate between classes, each score row uses the row index modulo 3 and 4, and the first score varies by batch index modulo 3. Each batch reports a mean loss of 0.25. Both builds reported accuracy 0.6875 and mean loss 0.25.
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Median cached training and validation epoch | Local metric class → standalone metric functions | 0.2669 s | <span class="perf-result perf-slight-gain"><strong>0.2649 s</strong> <small>↓ 0.7%</small></span> |
+| Median replay of 150 predictions, including PNG decoding | Local metric class → standalone metric functions | **0.6040 s** | <span class="perf-result perf-slight-loss">0.6084 s <small>↑ 0.7%</small></span> |
+| Median replay peak RSS | Local metric class → standalone metric functions | **7.17 MiB** | <span class="perf-result perf-slight-loss">7.23 MiB <small>↑ 0.8%</small></span> |
+| Elapsed time | 1.5 million batches · update counts and mean loss | 48.14 ms | <span class="perf-result perf-gain"><strong>44.83 ms</strong> <small>↓ 6.9%</small></span> |
+| Peak RSS | Single matched image-classifier training run | **11.55 MiB** | <span class="perf-result perf-slight-loss">13.47 MiB <small>↑ 16.6%</small></span> |
 
-An image-classifier benchmark used the same dataset and seed with a single OpenBLAS 0.3.29 thread on macOS arm64. Both builds selected epoch 19 and reproduced the saved model, summary, and 150 test predictions byte for byte.
+<details>
+<summary>Benchmark setup and context</summary>
+<p>The pre-refactor <code>ClassificationMetrics</code> class updated a separate correct-count field for each sample. The free functions derive the correct count from the confusion matrix when requested. Score batches update the cells directly, without allocating a vector of predicted classes. Mean loss can accumulate independently.</p>
+<p>With 1.5 million batches of 16 samples and two scores per sample, the median time to update classification counts and mean loss was 48.14 ms before and **44.83 ms** after. Five alternating runs per build used Apple Clang 21, C++20, and <code>-O3 -DNDEBUG</code>. The fixed labels alternate between classes, each score row uses the row index modulo 3 and 4, and the first score varies by batch index modulo 3. Each batch reports a mean loss of 0.25. Both builds reported accuracy 0.6875 and mean loss 0.25.</p>
+<p>An image-classifier benchmark used the same dataset and seed with a single OpenBLAS 0.3.29 thread on macOS arm64. Both builds selected epoch 19 and reproduced the saved model, summary, and 150 test predictions byte for byte.</p>
+</details>
 
-| Workload | Before | After |
-| --- | ---: | ---: |
-| Median cached training and validation epoch | 0.2669 s | 0.2649 s |
-| Median replay of 150 predictions, including PNG decoding | 0.6040 s | 0.6084 s |
-| Median replay peak RSS | 7.17 MiB | 7.23 MiB |
-
-Warm epoch medians cover epochs 2 through 27. The seven alternating replay runs per build ranged from 0.6026–0.6441 s before and 0.6026–0.8143 s after. Peak RSS for the single matched training run was 11.55 MiB before and 13.47 MiB after. Training RSS needs repeated measurements to establish the size of any change.
+Warm epoch medians cover epochs 2 through 27. The seven alternating replay runs per build ranged from 0.6026–0.6441 s before and 0.6026–0.8143 s after. Peak RSS for the single matched training run was **11.55 MiB** before and 13.47 MiB after. Training RSS needs repeated measurements to establish the size of any change.
 
 Build each version of the experiment with the same C++20 compiler, `-O3 -DNDEBUG`, and the PNG adapter enabled. Reproduce the comparison from the repository root using each executable in turn and a fresh run directory for each training invocation.
+
+**Testing commands**
 
 ```sh
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 "$binary" train "$dataset" "$fresh_run" 40
@@ -775,16 +1323,25 @@ cmp "$replay_csv" "$saved/test_predictions.csv"
 
 ## Training loss functions
 
-The fused mean squared error computes the mean and its prediction derivative in one pass. The composed baseline builds subtraction, power, and normalization tensors, then sums the normalized squares for reporting. The fused version saves one derivative tensor for backward. Binary cross-entropy with logits and mean absolute error use the same pointwise traversal. The multiclass cross-entropy kernel moved to `rash::nn::criterion` with the same arithmetic.
+Fused MSE computes the mean and prediction derivative in one traversal. Multiclass cross-entropy moved under the criterion API with the same arithmetic.
 
-| Workload | Median time before → after | Median peak RSS before → after |
-| --- | ---: | ---: |
-| Mean squared error | 44.14 → 33.75 ms | 2.56 → 2.39 MiB |
-| Multiclass cross-entropy | 131.02 → 131.35 ms | 2.38 → 2.39 MiB |
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Elapsed time | Mean squared error | 44.14 ms | <span class="perf-result perf-slight-gain"><strong>33.75 ms</strong> <small>↓ 23.5%</small></span> |
+| Peak RSS | Mean squared error | 2.56 MiB | <span class="perf-result perf-gain"><strong>2.39 MiB</strong> <small>↓ 6.6%</small></span> |
+| Elapsed time | Multiclass cross-entropy | **131.02 ms** | <span class="perf-result perf-slight-loss">131.35 ms <small>↑ 0.3%</small></span> |
+| Peak RSS | Multiclass cross-entropy | **2.38 MiB** | <span class="perf-result perf-slight-loss">2.39 MiB <small>↑ 0.4%</small></span> |
+
+<details>
+<summary>Benchmark setup and context</summary>
+<p>The fused mean squared error computes the mean and its prediction derivative in one pass. The composed baseline builds subtraction, power, and normalization tensors, then sums the normalized squares for reporting. The fused version saves one derivative tensor for backward. Binary cross-entropy with logits and mean absolute error use the same pointwise traversal. The multiclass cross-entropy kernel moved to <code>rash::nn::criterion</code> with the same arithmetic.</p>
+</details>
 
 Nine alternating runs used 5,000 forward and backward steps after 20 warmup steps on `[128, 32]` tensors. Both builds used Apple Clang 21 on macOS arm64, C++20, `-O3 -DNDEBUG`, and single-thread OpenBLAS 0.3.29. Loss totals and the checked gradient matched. MSE timings ranged from 43.69–53.66 ms before and 33.58–47.62 ms after. Cross-entropy timings ranged from 129.68–139.84 ms before and 130.07–144.38 ms after.
 
 The baseline is the working tree immediately before `rash::nn::criterion` was introduced. Set `baseline_root` to a copy of that tree and build from the current repository root.
+
+**Testing commands**
 
 ```sh
 mkdir -p build/profile
@@ -800,21 +1357,33 @@ Pass `cross` to benchmark multiclass cross-entropy.
 
 ### Loss backward
 
-The earlier criterion callback created a scaled derivative tensor before accumulating it into the prediction. The shared callback now scales and adds directly into an existing gradient, or transfers the saved derivative buffer when the prediction has no gradient buffer yet. For the `[128, 32]` workload, this removes one 32 KiB temporary payload from each loss callback.
+The old callback allocated a scaled derivative. The shared callback accumulates directly into an existing gradient or transfers the saved derivative buffer for the first contribution.
 
-![The callback checks for an existing prediction gradient buffer. It transfers the saved derivative buffer on the first materialization or scales and adds directly into the existing buffer. Backward through the model waits for all contributions.](diagrams/criterion-loss-buffer.svg)
+![Before loss backward created a scaled derivative copy. After it reads the saved derivative and either transfers its buffer or adds directly to the existing prediction gradient.](diagrams/performance-loss-buffers.svg)
 
-| Workload | Median time before → after | Median peak RSS before → after |
-| --- | ---: | ---: |
-| MSE backward | 23.72 → 6.80 ms | 2.41 → 2.34 MiB |
-| Weighted MSE backward | 25.47 → 8.78 ms | 2.45 → 2.39 MiB |
-| Weighted cross-entropy backward | 22.28 → 7.78 ms | 2.45 → 2.41 MiB |
-| MSE forward and backward | 68.39 → 51.04 ms | 2.41 → 2.36 MiB |
-| Cross-entropy forward and backward | 261.78 → 246.31 ms | 2.41 → 2.39 MiB |
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Elapsed time | MSE backward | 23.72 ms | <span class="perf-result perf-gain"><strong>6.80 ms</strong> <small>↓ 71.3%</small></span> |
+| Peak RSS | MSE backward | 2.41 MiB | <span class="perf-result perf-slight-gain"><strong>2.34 MiB</strong> <small>↓ 2.9%</small></span> |
+| Elapsed time | Weighted MSE backward | 25.47 ms | <span class="perf-result perf-gain"><strong>8.78 ms</strong> <small>↓ 65.5%</small></span> |
+| Peak RSS | Weighted MSE backward | 2.45 MiB | <span class="perf-result perf-slight-gain"><strong>2.39 MiB</strong> <small>↓ 2.4%</small></span> |
+| Elapsed time | Weighted cross-entropy backward | 22.28 ms | <span class="perf-result perf-gain"><strong>7.78 ms</strong> <small>↓ 65.1%</small></span> |
+| Peak RSS | Weighted cross-entropy backward | 2.45 MiB | <span class="perf-result perf-slight-gain"><strong>2.41 MiB</strong> <small>↓ 1.6%</small></span> |
+| Elapsed time | MSE forward and backward | 68.39 ms | <span class="perf-result perf-gain"><strong>51.04 ms</strong> <small>↓ 25.4%</small></span> |
+| Peak RSS | MSE forward and backward | 2.41 MiB | <span class="perf-result perf-slight-gain"><strong>2.36 MiB</strong> <small>↓ 2.1%</small></span> |
+| Elapsed time | Cross-entropy forward and backward | 261.78 ms | <span class="perf-result perf-gain"><strong>246.31 ms</strong> <small>↓ 5.9%</small></span> |
+| Peak RSS | Cross-entropy forward and backward | 2.41 MiB | <span class="perf-result perf-slight-gain"><strong>2.39 MiB</strong> <small>↓ 0.8%</small></span> |
+
+<details>
+<summary>Benchmark setup and context</summary>
+<p>The earlier criterion callback created a scaled derivative tensor before accumulating it into the prediction. The shared callback now scales and adds directly into an existing gradient, or transfers the saved derivative buffer when the prediction has no gradient buffer yet. For the <code>[128, 32]</code> workload, this removes one 32 KiB temporary payload from each loss callback.</p>
+</details>
 
 The baseline was the working tree immediately before the shared backward callback. Both builds used the compiler and flags above. Seven alternating runs per build used 10,000 steps after 20 warmups, with an existing prediction gradient buffer reused after each reset. Weighted modes backpropagated through a scalar loss weight of 0.5. Backward-only times exclude building the objective and resetting gradients. Peak RSS is for the whole process. Loss totals and the checked gradient matched in every run.
 
 Use the benchmark build commands above with `baseline_root` pointing to the pre-backward working tree and omit `-DCRITERION_BASELINE` so both executables use the criterion API. The optional third argument selects which phase to time.
+
+**Testing commands**
 
 ```sh
 OPENBLAS_NUM_THREADS=1 build/profile/criterion-before mse 10000 chained
@@ -825,16 +1394,20 @@ Use `backward` for the unweighted loss backward only, or `step` for the full loo
 
 ## Image-classifier script simplification
 
-The measured simplification uses dataset-provided split CSVs and keeps area resize and a resized-image cache. Training follows the supplied sample order, picks the checkpoint by validation accuracy, and writes test predictions.
+The experiment reads the dataset split CSVs, keeps area resize and a resized-image cache, and chooses the checkpoint by validation accuracy. The training policies differed between the two revisions.
 
-| Workload | Median time before → after | Median peak RSS before → after |
-| --- | ---: | ---: |
-| Replay 150 saved predictions | 0.621 → 0.612 s | 7.23 → 7.22 MiB |
-| Train and evaluate for three epochs | 5.702 → 5.398 s | 12.78 → 12.50 MiB |
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Elapsed time | Replay 150 saved predictions | 0.621 s | <span class="perf-result perf-slight-gain"><strong>0.612 s</strong> <small>↓ 1.4%</small></span> |
+| Peak RSS | Replay 150 saved predictions | 7.23 MiB | <span class="perf-result perf-slight-gain"><strong>7.22 MiB</strong> <small>↓ 0.1%</small></span> |
+| Elapsed time | Train and evaluate for three epochs | 5.702 s | <span class="perf-result perf-slight-gain"><strong>5.398 s</strong> <small>↓ 5.3%</small></span> |
+| Peak RSS | Train and evaluate for three epochs | 12.78 MiB | <span class="perf-result perf-slight-gain"><strong>12.50 MiB</strong> <small>↓ 2.2%</small></span> |
 
 The timings use the two script revisions from that simplification pass. Both builds used Apple Clang 21, C++20, `-O3 -DNDEBUG`, and one OpenBLAS 0.3.29 thread on macOS arm64. Five alternating prediction runs per build used the same checkpoint and produced byte-identical CSVs. The ranges overlapped. Three alternating training runs per build included checkpoint writing, reload, and test evaluation. Trainer times also overlapped, and the training policies differed. The tutorial's fresh checkpoint reproduced the predictions from its own training run.
 
 Build both versions with the Makefile command in the experiment README and pass `CXXFLAGS="-O3 -DNDEBUG"`. Set `binary` to the executable under measurement and `dataset` to the supplied root. Use an empty run directory for each training measurement.
+
+**Testing commands**
 
 ```sh
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 "$binary" train "$dataset" "$fresh_run" 3
@@ -844,19 +1417,37 @@ OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 "$binary" predict "$dataset" \
 
 ## Building a PNG training example
 
-The teaching script turns on its PNG support, and the positional Makefile finds `vendor/stb/stb_image.h` beside the source. Both `make experiments/cats-dogs/train.cpp` and `make compile experiments/cats-dogs/train.cpp` build only the tutorial. A bare `make` still builds the ANN example.
+The teaching source enables PNG support and the Makefile finds its local `vendor/stb/stb_image.h`. The positional build and the `compile` alias both select the tutorial. A bare `make` still builds the ANN example.
 
-Three alternating GCC 14 C++20 builds on macOS arm64 compared the previous explicit PNG flags with the new source-local setup. Median build time was 5.35 s before and 5.62 s after, with overlapping ranges of 5.08–6.96 s and 5.59–6.31 s. Median peak build RSS was 472 MiB before and 437 MiB after, also with overlapping ranges. Both executables in that build comparison occupied 276,600 bytes. The C++17 and C++20 tutorial builds reproduced the 150 saved predictions from the existing checkpoint.
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Median build time | Explicit PNG flags → source-local setup | **5.35 s** | <span class="perf-result perf-slight-loss">5.62 s <small>↑ 5.0%</small></span> |
+| Observed build-time range | Three alternating builds | 5.08–6.96 s | 5.59–6.31 s |
+| Peak build RSS | Ranges overlapped | 472 MiB | <span class="perf-result perf-slight-gain"><strong>437 MiB</strong> <small>↓ 7.4%</small></span> |
+| Executable size | Matched build | 276,600 bytes | 276,600 bytes |
 
-From the repository root, reproduce the new build with `make experiments/cats-dogs/train.cpp`. The older version needed `CPPFLAGS="-DRASH_ENABLE_STB_IMAGE -isystem experiments/cats-dogs/vendor/stb"` for the same source target.
+GCC 14 C++20 on macOS arm64. C++17 and C++20 tutorial builds reproduced 150 saved predictions from the existing checkpoint.
+
+**Testing commands**
+
+```sh
+make experiments/cats-dogs/train.cpp CPPFLAGS="-DRASH_ENABLE_STB_IMAGE -isystem experiments/cats-dogs/vendor/stb"
+make experiments/cats-dogs/train.cpp
+```
 
 ## Direct tensor input
 
-Single-input network callbacks receive a reference to the batch tensor. The direct call avoids constructing a one-element list and copying its tensor handle. The list callback still supports multi-input layers and earlier subclasses.
+A single-input callback now receives the batch tensor by reference. The list callback remains available for multi-input layers and existing subclasses.
 
-Five alternating image-classifier runs with a fixed checkpoint reproduced all 150 prediction rows byte for byte. Median replay time moved from 0.616 to 0.611 s, with overlapping ranges of 0.607–0.763 s and 0.604–0.619 s. Median peak RSS moved from 7.20 to 7.23 MiB. The replay includes PNG decoding and model inference. Both builds used Apple Clang 21, C++20, `-O3 -DNDEBUG`, and a single OpenBLAS 0.3.29 thread on macOS arm64.
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Median replay time | List callback → direct tensor callback | 0.616 s | <span class="perf-result perf-slight-gain"><strong>0.611 s</strong> <small>↓ 0.8%</small></span> |
+| Observed replay range | 150 predictions, including PNG decoding | 0.607–0.763 s | 0.604–0.619 s |
+| Median peak RSS | Prediction replay | **7.20 MiB** | <span class="perf-result perf-slight-loss">7.23 MiB <small>↑ 0.4%</small></span> |
 
-Build the pre-change and direct-input sources with the same flags, then run each executable against the same checkpoint and test manifest.
+Five alternating runs with the same checkpoint reproduced all 150 prediction rows byte for byte. Apple Clang 21, C++20, `-O3 -DNDEBUG`, and single-thread OpenBLAS 0.3.29 on macOS arm64. Use the same compiler settings and test manifest for each executable.
+
+**Testing commands**
 
 ```sh
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 "$binary" predict "$dataset" \
@@ -865,46 +1456,88 @@ OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 "$binary" predict "$dataset" \
 
 ## Tensor and TensorMeta samples
 
-The tensor batch loader wraps the stacked values once per batch. For `TensorMeta` samples it can move the first sample's storage into the batch buffer. For `Tensor` samples it reads their values and copies them into the owning batch, leaving the source handles and graphs intact.
+Metadata samples can move the first payload into the batch buffer. Tensor samples copy their values into the owning batch.
 
-| Source and loader | Median collation time | Median peak RSS |
-| --- | ---: | ---: |
-| TensorMeta before the shared loader | 31.20 ms | 14.91 MiB |
-| TensorMeta with the shared loader | 31.15 ms | 14.91 MiB |
-| Tensor with the shared loader | 32.05 ms | 14.92 MiB |
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Collation time | TensorMeta before the shared loader → TensorMeta with the shared loader | 31.20 ms | <span class="perf-result perf-slight-gain"><strong>31.15 ms</strong> <small>↓ 0.2%</small></span> |
+| Collation time | TensorMeta before the shared loader → Tensor with the shared loader | **31.20 ms** | <span class="perf-result perf-slight-loss">32.05 ms <small>↑ 2.7%</small></span> |
+| Peak RSS | TensorMeta before the shared loader → TensorMeta with the shared loader | 14.91 MiB | 14.91 MiB |
+| Peak RSS | TensorMeta before the shared loader → Tensor with the shared loader | **14.91 MiB** | <span class="perf-result perf-slight-loss">14.92 MiB <small>↑ 0.1%</small></span> |
+
+<details>
+<summary>Benchmark setup and context</summary>
+<p>The tensor batch loader wraps the stacked values once per batch. For <code>TensorMeta</code> samples it can move the first sample&#x27;s storage into the batch buffer. For <code>Tensor</code> samples it reads their values and copies them into the owning batch, leaving the source handles and graphs intact.</p>
+</details>
 
 Nine alternating runs used Apple Clang 21, C++20, and `-O3 -DNDEBUG` on macOS arm64. Each run generated 2,048 samples of shape `[128, 128, 3]` in batches of 32 and summed the first and last values of each batch, following the [tensor batch benchmark](#stacking-tensormeta-samples). For the Tensor case, the fetch callback wrapped the same generated values in a Tensor before returning them. The checksum was 131,008 throughout. Metadata timings overlapped. The Tensor timing includes creating those individual Tensor samples.
 
 ### Direct batch return and EOF
 
-`TensorDataLoader::next()` now returns the batch `Tensor` directly. An exhausted loader returns shape `{0}`. Read `batch.size(0)` to check EOF without copying the shape vector.
+`TensorDataLoader::next()` returns a tensor directly. On exhaustion its shape is `{0}`, so the loop checks `batch.size(0)` for EOF.
 
-With the same 2,048 metadata samples and flags as the preceding benchmark, nine alternating runs measured a median of 30.61 ms with an optional return and 30.73 ms with a direct tensor return. Median peak RSS was 14.91 MiB in both builds. The timings overlapped and the checksum was 131,008. To reproduce, stop the earlier loop on an empty optional and the updated loop when `batch.size(0) == 0`.
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Median collation time | Optional return → direct tensor return | **30.61 ms** | <span class="perf-result perf-slight-loss">30.73 ms <small>↑ 0.4%</small></span> |
+| Peak RSS | 2,048 metadata samples | 14.91 MiB | 14.91 MiB |
+
+Nine alternating runs used the same flags and fixtures as the preceding benchmark. Timing ranges overlapped and the checksum was 131,008. To reproduce, stop the earlier loop on an empty optional and the updated one when `batch.size(0) == 0`.
 
 ## Persistent network modes
 
-`train()` and `infer()` update the model and its registered descendants at the mode switch. A forward call reads the stored mode and uses the same graph recording guard as an explicit call.
+`train()` and `infer()` propagate the selected mode to registered descendants, so forward calls can read it from the model.
 
-Five alternating runs used a fixed checkpoint to evaluate 150 test images. The explicit-mode and persistent-mode trainers wrote byte-identical predictions. Median elapsed time was 0.629 s in both builds, with overlapping ranges of 0.622–0.802 s and 0.620–0.631 s. Median peak RSS was 7.25 and 7.20 MiB, respectively. Both builds used Apple Clang 21, C++20, `-O3 -DNDEBUG`, and single-thread OpenBLAS 0.3.29 on macOS arm64.
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Median replay time | Explicit mode → persistent mode | 0.629 s | 0.629 s |
+| Observed replay range | 150 test images | 0.622–0.802 s | 0.620–0.631 s |
+| Median peak RSS | Prediction replay | 7.25 MiB | <span class="perf-result perf-slight-gain"><strong>7.20 MiB</strong> <small>↓ 0.7%</small></span> |
 
-To reproduce, build the versions before and after the mode change with the same settings and run `predict ROOT MANIFEST CHECKPOINT OUTPUT_CSV` with the same inputs.
+Five alternating runs with a fixed checkpoint produced byte-identical predictions. Apple Clang 21, C++20, `-O3 -DNDEBUG`, and single-thread OpenBLAS 0.3.29 on macOS arm64.
+
+**Testing commands**
+
+```sh
+"$binary" predict ROOT MANIFEST CHECKPOINT OUTPUT_CSV
+```
+
+Build both versions with the same flags and run each executable against the same files.
 
 ## Tensor layout and batch shape pass
 
-Batched matmul now broadcasts the existing shape prefixes directly. Permutations that preserve row-major order copy the flat payload without walking coordinates. Reshape backward adds the flat derivative into an existing input gradient when the layouts allow it. The first contribution still creates an owning gradient with the input shape.
+Batched matmul reads the existing shape prefixes, storage-order permutations copy flat values, and reshape backward adds directly to a compatible gradient buffer.
 
-| Workload | Median time before → after | Allocation calls before → after | Median peak RSS before → after |
-| --- | ---: | ---: | ---: |
-| 400,000 batched calls, eight 2 × 2 products per call | 264.12 → 245.51 ms | 3,600,004 → 2,800,004 | 2.31 → 2.30 MiB |
-| 2,000 batched calls, eight 32 × 32 products per call | 29.83 → 29.87 ms | 18,004 → 14,004 | 2.44 → 2.42 MiB |
-| 600 storage-order-preserving permutations | 164.20 → 9.99 ms | 3,603 → 2,403 | 4.20 → 4.20 MiB |
-| 600 spatial axis swaps | 182.07 → 182.01 ms | 3,603 → 3,603 | 4.20 → 4.20 MiB |
-| 1,500 reshape forward and backward steps | 67.83 → 53.44 ms | 12,011 → 9,011 | 4.73 → 4.23 MiB |
-| 30,000 ANN training steps | 359.35 → 361.34 ms | 1,650,036 → 1,650,036 | 2.56 → 2.58 MiB |
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Elapsed time | 400,000 batched calls, eight 2 × 2 products per call | 264.12 ms | <span class="perf-result perf-gain"><strong>245.51 ms</strong> <small>↓ 7.0%</small></span> |
+| C++ allocation calls | 400,000 batched calls, eight 2 × 2 products per call | 3,600,004 | <span class="perf-result perf-gain"><strong>2,800,004</strong> <small>↓ 22.2%</small></span> |
+| Peak RSS | 400,000 batched calls, eight 2 × 2 products per call | 2.31 MiB | <span class="perf-result perf-slight-gain"><strong>2.30 MiB</strong> <small>↓ 0.4%</small></span> |
+| Elapsed time | 2,000 batched calls, eight 32 × 32 products per call | **29.83 ms** | <span class="perf-result perf-slight-loss">29.87 ms <small>↑ 0.1%</small></span> |
+| C++ allocation calls | 2,000 batched calls, eight 32 × 32 products per call | 18,004 | <span class="perf-result perf-gain"><strong>14,004</strong> <small>↓ 22.2%</small></span> |
+| Peak RSS | 2,000 batched calls, eight 32 × 32 products per call | 2.44 MiB | <span class="perf-result perf-slight-gain"><strong>2.42 MiB</strong> <small>↓ 0.8%</small></span> |
+| Elapsed time | 600 storage-order-preserving permutations | 164.20 ms | <span class="perf-result perf-gain"><strong>9.99 ms</strong> <small>↓ 93.9%</small></span> |
+| C++ allocation calls | 600 storage-order-preserving permutations | 3,603 | <span class="perf-result perf-gain"><strong>2,403</strong> <small>↓ 33.3%</small></span> |
+| Peak RSS | 600 storage-order-preserving permutations | 4.20 MiB | 4.20 MiB |
+| Elapsed time | 600 spatial axis swaps | 182.07 ms | <span class="perf-result perf-slight-gain"><strong>182.01 ms</strong> <small>↓ &lt;0.1%</small></span> |
+| C++ allocation calls | 600 spatial axis swaps | 3,603 | 3,603 |
+| Peak RSS | 600 spatial axis swaps | 4.20 MiB | 4.20 MiB |
+| Elapsed time | 1,500 reshape forward and backward steps | 67.83 ms | <span class="perf-result perf-gain"><strong>53.44 ms</strong> <small>↓ 21.2%</small></span> |
+| C++ allocation calls | 1,500 reshape forward and backward steps | 12,011 | <span class="perf-result perf-gain"><strong>9,011</strong> <small>↓ 25.0%</small></span> |
+| Peak RSS | 1,500 reshape forward and backward steps | 4.73 MiB | <span class="perf-result perf-gain"><strong>4.23 MiB</strong> <small>↓ 10.6%</small></span> |
+| Elapsed time | 30,000 ANN training steps | **359.35 ms** | <span class="perf-result perf-slight-loss">361.34 ms <small>↑ 0.6%</small></span> |
+| C++ allocation calls | 30,000 ANN training steps | 1,650,036 | 1,650,036 |
+| Peak RSS | 30,000 ANN training steps | **2.56 MiB** | <span class="perf-result perf-slight-loss">2.58 MiB <small>↑ 0.8%</small></span> |
+
+<details>
+<summary>Benchmark setup and context</summary>
+<p>Batched matmul now broadcasts the existing shape prefixes directly. Permutations that preserve row-major order copy the flat payload without walking coordinates. Reshape backward adds the flat derivative into an existing input gradient when the layouts allow it. The first contribution still creates an owning gradient with the input shape.</p>
+</details>
 
 Seven alternating runs per build used Apple Clang 21, C++20, `-O3 -DNDEBUG`, and one OpenBLAS 0.3.29 thread on macOS arm64. Checksums matched throughout. Allocation counts came from a separate instrumented build. Large batched matmul, spatial axis swaps, and ANN training timings overlapped between the builds. The 2 × 2 matmul ranges were 261.39–272.10 ms before and 243.57–257.94 ms after. The reshape workload reuses an allocated gradient after zeroing it each iteration. Its removed temporary held 512 KiB of doubles for the benchmark shape.
 
 Build `benchmarks/profile.cpp` against the headers immediately before this pass and the updated headers using the same flags. Pass `-DRASH_BENCH_ALLOCATIONS` to a separate build to count allocations.
+
+**Testing commands**
 
 ```sh
 OPENBLAS_NUM_THREADS=1 build/profile/before batched-matmul-small
@@ -913,25 +1546,27 @@ OPENBLAS_NUM_THREADS=1 build/profile/after batched-matmul-small
 
 The other workload names are `batched-matmul-large`, `permute-singleton`, `permute-spatial`, `reshape-backward`, and `training`.
 
-An image-classifier replay produced byte-identical predictions for all 150 images. With the same checkpoint and seven alternating runs, replay medians were 0.635 s before and 0.637 s after, and peak RSS medians were 7.20 and 7.25 MiB. The replay includes PNG decoding and model inference.
+An image-classifier replay produced byte-identical predictions for all 150 images. With the same checkpoint and seven alternating runs, replay medians were **0.635 s** before and 0.637 s after, and peak RSS medians were **7.20** and 7.25 MiB. The replay includes PNG decoding and model inference.
 
 ## Two-convolution cat/dog classifier
 
-The tutorial uses two stride-2 convolutions with ReLU and a linear head on the flattened `[16, 8, 8]` features.
+The tutorial classifier uses two stride-2 convolutions with ReLU and a linear head. These are measurements of one configuration.
 
-| Metric | Result |
-| --- | ---: |
-| Trainable parameters | 3,442 |
-| Best validation accuracy | 125/150 (83.33%) |
-| Median fit time | 11.56 s |
-| Median total time including checkpoint reload and test inference | 12.45 s |
-| Median peak process RSS | 11.41 MiB |
-| Test accuracy after reload | 127/150 (84.67%) |
-| Checkpoint size | 27,788 bytes |
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Trainable parameters | Two-convolution classifier | — | 3,442 |
+| Best validation accuracy | Two-convolution classifier | — | 125/150 (83.33%) |
+| Median fit time | Two-convolution classifier | — | 11.56 s |
+| Median total time including checkpoint reload and test inference | Two-convolution classifier | — | 12.45 s |
+| Median peak process RSS | Two-convolution classifier | — | 11.41 MiB |
+| Test accuracy after reload | Two-convolution classifier | — | 127/150 (84.67%) |
+| Checkpoint size | Two-convolution classifier | — | 27,788 bytes |
 
 Three runs used 40 epochs, batch size 32, seed 2027, and Adam at 0.0015 on the same 700/150/150 train/validation/test images in CSV order. The builds used Apple Clang 21, C++20, `-O3 -DNDEBUG`, and one OpenBLAS 0.3.29 thread on macOS arm64. Fit time includes image decoding, training, validation, and checkpoint writes. The saved run is in `experiments/cats-dogs/runs/tutorial-two-conv/`.
 
 To reproduce the total time from the repository root, choose a fresh run directory and run:
+
+**Testing commands**
 
 ```sh
 experiment=experiments/cats-dogs

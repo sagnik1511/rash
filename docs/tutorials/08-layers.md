@@ -329,6 +329,35 @@ For classification, return logits from the final `Linear` layer and train with `
 Call `rash::metrics::accuracy(predictions, labels)` when you already have all the predicted class indices. To evaluate one batch at a time, create a `rash::metrics::ConfusionMatrix` with the number of classes. Feed each batch's flat logits and labels to `updateConfusionMatrixFromScores`, then call `accuracy(matrix)` or `macroF1(matrix)` after the last batch. To report loss, pass each batch's mean and sample count to `addBatchLoss` and read it with `meanLoss`. A smaller final batch contributes only its actual number of samples. See the [metrics API](../api.md#classification-metrics).
 
 
+### Run a folded Conv and BatchNorm
+
+After a Conv and BatchNorm pair is trained, fold it once before running inference. The folded layer uses the running mean and variance already stored by BatchNorm. This example sets the original filter and BatchNorm parameters explicitly so its output is reproducible.
+
+```cpp
+#include <iostream>
+#include "rash/nn.hpp"
+
+int main() {
+    rash::nn::Conv2d conv(1, 1, 1);
+    rash::nn::BatchNorm norm(1, 0.25);
+    conv.weight().updateData(rash::TensorMeta({2.0}, {1, 1, 1, 1}));
+    norm.weight().updateData(rash::TensorMeta({3.0}, {1}));
+    norm.bias().updateData(rash::TensorMeta({1.0}, {1}));
+
+    auto folded = rash::nn::foldBatchNorm(conv, norm);
+    const rash::Tensor image({1, 2}, {1, 1, 1, 2}, false, "image");
+    const auto values = (*folded)(image).fetchData();
+    for (double pixel : values.rawData) std::cout << pixel << '\n';
+}
+```
+
+```text
+6.36656
+11.7331
+```
+
+Rebuild the folded layer after loading a different checkpoint. See the [folding API](../api.md#fold-batchnorm-for-inference) for supported input layouts.
+
 ### Save a trained model
 
 Use `rash::nn::saveModel(imageBlock, "image-block.rash")` after training. To evaluate later, construct another `ImageBlock` and call `rash::nn::loadModel(restored, "image-block.rash")` before setting `restored.infer()` and calling `restored(image)`. This restores the convolution parameters and BatchNorm's running statistics together. Follow the [checkpoint and batch evaluation lesson](10-checkpoints-and-metrics.md) for a complete program.

@@ -65,6 +65,6 @@ Each loss callback scales its derivative by the gradient it receives from the ob
 ### Gradient contract
 
 - `backward()` seeds every element of the root with 1. For a tensor-valued root, the resulting gradients are the derivatives of the sum of its elements.
-- Gradients accumulate across calls on fresh graphs using the same parameters. Call `zeroGrad()` before a training step when you want only that step's contribution. Before materialization, `fetchGrad()` returns a zero-filled snapshot.
+- Gradients accumulate across calls on fresh graphs using the same parameters. Call `zeroGrad()` before a training step when you want only that step's contribution. After a reset, `fetchGrad()` returns a zero-filled snapshot until backward contributes a gradient. When that contribution matches the existing buffer layout, it can overwrite the storage. Later contributions add to it.
 - Perform parameter updates after backward. Some derivatives read the forward input or output through a shared handle, so mutating those tensors between forward and backward can change the derivative.
 - Backward follows operations on `Tensor`. Working on a `TensorMeta` snapshot, such as calling `loss.fetchData().sum()` for logging, leaves that calculation outside the graph.

@@ -12,6 +12,11 @@ class Conv2d final : public convolution_detail::Convolution<false> {
 
     Conv2d(int inChannels, int outChannels, Extent kernel, Extent stride = {1, 1}, Extent padding = {0, 0})
         : Convolution(inChannels, outChannels, kernel, stride, padding) {}
+   private:
+    friend struct normalization_detail::BatchNormFold;
+
+    Conv2d(const Conv2d& source, TensorMeta weight, TensorMeta bias)
+        : Convolution(source, std::move(weight), std::move(bias)) {}
 };
 
 }  // namespace rash::nn

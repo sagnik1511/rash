@@ -160,15 +160,6 @@ class Recurrent : public Network {
         return value >= 0.0 ? 1.0 / (1.0 + scale) : scale / (1.0 + scale);
     }
 
-    static void project(int width, int projected, const double* weights, const double* values,
-                        const double* bias, double* output) {
-        std::copy_n(bias, projected, output);
-        if (values) {
-            cblas_dgemv(CblasRowMajor, CblasTrans, width, projected, 1., weights,
-                        projected, values, 1, 1., output, 1);
-        }
-    }
-
     static void advance(const Layout& layout, const double* x, const double* h, const double* previous,
                         double* cell, double* output, double* saved) {
         const auto width = static_cast<std::size_t>(layout.hidden);
@@ -207,47 +198,88 @@ class Recurrent : public Network {
     void runSteps(const TensorMeta& data, const Tensor* hidden, const Tensor* cell,
                   const Layout& layout, Tape& tape, TensorMeta& output, bool track) const {
         constexpr int inputTileRows = 16;
+        constexpr int batchTileRows = 8;
         const auto tileHeight = std::min(inputTileRows, layout.steps);
-        std::vector<double> x(static_cast<std::size_t>(tileHeight) * layout.projected), h(layout.projected);
+        const int batchHeight = std::min(batchTileRows, layout.batches);
+        const auto xTileSize = static_cast<std::size_t>(tileHeight) * layout.projected;
+        std::vector<double> x(static_cast<std::size_t>(batchHeight) * xTileSize);
+        std::vector<double> h(static_cast<std::size_t>(batchHeight) * layout.projected);
+        std::vector<double> previousStates(static_cast<std::size_t>(batchHeight) * layout.hidden);
+        std::vector<double> cells(Kind == Cell::lstm ? previousStates.size() : 0);
         const auto* inputWeights = inputWeight_.impl->data_.rawData.data();
         const auto* inputBias = inputBias_.impl->data_.rawData.data();
-        std::vector<double> cellState(Kind == Cell::lstm ? layout.hidden : 0);
-        for (int batch = 0; batch < layout.batches; ++batch) {
-            const auto stateOffset = layout.stateOffset(batch);
-            const double* previous = hidden ? hidden->impl->data_.rawData.data() + stateOffset : nullptr;
+        const auto* hiddenWeights = hiddenWeight_.impl->data_.rawData.data();
+        const auto* hiddenBias = hiddenBias_.impl->data_.rawData.data();
+
+        for (int first = 0; first < layout.batches;) {
+            const int count = std::min(batchHeight, layout.batches - first);
             if constexpr (Kind == Cell::lstm) {
-                if (cell) std::copy_n(cell->impl->data_.rawData.data() + stateOffset, layout.hidden, cellState.data());
-                else std::fill(cellState.begin(), cellState.end(), 0.0);
+                const auto stateCount = static_cast<std::size_t>(count) * layout.hidden;
+                if (cell) std::copy_n(cell->impl->data_.rawData.data() + layout.stateOffset(first), stateCount, cells.data());
+                else std::fill_n(cells.data(), stateCount, 0.0);
             }
             for (int step = 0; step < layout.steps; ++step) {
-                const auto row = layout.row(batch, step);
                 const int tileRow = step % inputTileRows;
                 if (tileRow == 0) {
-                    const int count = std::min(inputTileRows, layout.steps - step);
-                    for (int i = 0; i < count; ++i) {
-                        std::copy_n(inputBias, layout.projected, x.data() + static_cast<std::size_t>(i) * layout.projected);
+                    const int steps = std::min(inputTileRows, layout.steps - step);
+                    for (int item = 0; item < count; ++item) {
+                        auto* projection = x.data() + item * xTileSize;
+                        for (int j = 0; j < steps; ++j) {
+                            std::copy_n(inputBias, layout.projected, projection + static_cast<std::size_t>(j) * layout.projected);
+                        }
+                        cblas_dgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, steps, layout.projected,
+                                    layout.input, 1.0, data.rawData.data() + layout.row(first + item, step) * layout.input,
+                                    layout.input, inputWeights, layout.projected, 1.0, projection, layout.projected);
                     }
-                    cblas_dgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, count, layout.projected,
-                                layout.input, 1.0, data.rawData.data() + row * layout.input, layout.input,
-                                inputWeights, layout.projected, 1.0, x.data(), layout.projected);
                 }
-                project(layout.hidden, layout.projected, hiddenWeight_.impl->data_.rawData.data(),
-                        previous, hiddenBias_.impl->data_.rawData.data(), h.data());
-                auto* value = output.rawData.data() + layout.outputOffset(batch, step);
-                auto* saved = track && savedGates ? tape.gates.data() + row * layout.hidden * savedGates : nullptr;
-                const auto* projectedInput = x.data() + static_cast<std::size_t>(tileRow) * layout.projected;
-                advance(layout, projectedInput, h.data(), previous, cellState.data(), value, saved);
-                if constexpr (Kind == Cell::lstm) {
-                    if (track) std::copy_n(cellState.data(), layout.hidden, tape.cells.data() + row * layout.hidden);
+
+                const bool hasPrevious = step > 0 || hidden;
+                const auto previousAt = [&](int item) -> const double* {
+                    if (step > 0) return output.rawData.data() + layout.outputOffset(first + item, step - 1);
+                    return hidden ? hidden->impl->data_.rawData.data() + layout.stateOffset(first + item) : nullptr;
+                };
+                if (count == 1) {
+                    std::copy_n(hiddenBias, layout.projected, h.data());
+                    if (const auto* previous = previousAt(0)) {
+                        cblas_dgemv(CblasRowMajor, CblasTrans, layout.hidden, layout.projected, 1.0,
+                                    hiddenWeights, layout.projected, previous, 1, 1.0, h.data(), 1);
+                    }
+                } else {
+                    for (int item = 0; item < count; ++item) {
+                        std::copy_n(hiddenBias, layout.projected, h.data() + static_cast<std::size_t>(item) * layout.projected);
+                        if (const auto* previous = previousAt(item)) {
+                            std::copy_n(previous, layout.hidden, previousStates.data() + static_cast<std::size_t>(item) * layout.hidden);
+                        }
+                    }
+                    if (hasPrevious) {
+                        cblas_dgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, count, layout.projected, layout.hidden,
+                                    1.0, previousStates.data(), layout.hidden, hiddenWeights, layout.projected,
+                                    1.0, h.data(), layout.projected);
+                    }
                 }
-                previous = value;
+
+                for (int item = 0; item < count; ++item) {
+                    const int batch = first + item;
+                    const auto state = static_cast<std::size_t>(item) * layout.hidden;
+                    const auto row = layout.row(batch, step);
+                    auto* saved = track && savedGates ? tape.gates.data() + row * layout.hidden * savedGates : nullptr;
+                    auto* cellState = Kind == Cell::lstm ? cells.data() + state : nullptr;
+                    const auto* previous = count == 1 ? previousAt(item)
+                        : (hasPrevious ? previousStates.data() + state : nullptr);
+                    advance(layout, x.data() + item * xTileSize + static_cast<std::size_t>(tileRow) * layout.projected,
+                            h.data() + static_cast<std::size_t>(item) * layout.projected,
+                            previous, cellState,
+                            output.rawData.data() + layout.outputOffset(batch, step), saved);
+                    if constexpr (Kind == Cell::lstm) {
+                        if (track) std::copy_n(cellState, layout.hidden, tape.cells.data() + row * layout.hidden);
+                        if (step == layout.steps - 1 && layout.outputSteps != layout.steps) {
+                            std::copy_n(cellState, layout.hidden,
+                                        output.rawData.data() + layout.outputOffset(batch, layout.steps));
+                        }
+                    }
+                }
             }
-            if constexpr (Kind == Cell::lstm) {
-                if (layout.outputSteps != layout.steps) {
-                    std::copy_n(cellState.data(), layout.hidden,
-                                output.rawData.data() + layout.outputOffset(batch, layout.steps));
-                }
-            }
+            first += count;
         }
     }
 
@@ -316,9 +348,12 @@ class Recurrent : public Network {
         }
         if (layout.batches != 0) {
             std::vector<double> dh(layout.hidden), dc(Kind == Cell::lstm ? layout.hidden : 0);
-            std::vector<double> dxProj(layout.projected);
-            std::vector<double> gruHiddenProjection(Kind == Cell::gru ? layout.projected : 0);
-            auto* dhProj = Kind == Cell::gru ? gruHiddenProjection.data() : dxProj.data();
+            const bool directWeights = layout.batches == 1 || Kind == Cell::lstm;
+            const int tileRows = directWeights ? 1 : std::min(16, layout.steps);
+            const auto tileSize = static_cast<std::size_t>(tileRows) * layout.projected;
+            std::vector<double> inputProjection(tileSize);
+            std::vector<double> hiddenProjection(Kind == Cell::gru ? tileSize : 0);
+            auto* hiddenTile = Kind == Cell::gru ? hiddenProjection.data() : inputProjection.data();
             const auto gradientData = [&](std::size_t i) {
                 return parents[i]->requiresGrad ? gradients[i].rawData.data() : nullptr;
             };
@@ -344,16 +379,35 @@ class Recurrent : public Network {
                     const auto* previousCell = step > 0 && cell ? cell - layout.hidden
                                                               : (initialCell ? initialCell + stateOffset : nullptr);
                     const auto* saved = savedGates ? tape.gates.data() + row * layout.hidden * savedGates : nullptr;
+                    const auto projectionOffset = static_cast<std::size_t>(step % tileRows) * layout.projected;
+                    auto* dxProj = inputProjection.data() + projectionOffset;
+                    auto* dhProj = hiddenTile + projectionOffset;
                     cellGradients(layout, incoming.rawData.data() + offset, values.data() + offset, previous,
-                                  cell, previousCell, saved, dh.data(), dc.data(), dxProj.data(), dhProj);
+                                  cell, previousCell, saved, dh.data(), dc.data(), dxProj, dhProj);
                     auto* dx = parents[0]->requiresGrad ? gradients[0].rawData.data() + row * layout.input : nullptr;
                     projectBackward(layout.input, layout.projected, parents[1]->data_.rawData.data(),
-                                    inputs.data() + row * layout.input, dxProj.data(), dx,
-                                    gradientData(1), gradientData(3), 0.0);
+                                    directWeights ? inputs.data() + row * layout.input : nullptr, dxProj, dx,
+                                    directWeights ? gradientData(1) : nullptr, gradientData(3), 0.0);
                     projectBackward(layout.hidden, layout.projected, parents[2]->data_.rawData.data(),
                                     previous, dhProj, step > 0 || (parents.size() > 5 && parents[5]->requiresGrad)
                                                                 ? dh.data() : nullptr,
-                                    gradientData(2), gradientData(4), 1.0);
+                                    directWeights || step == 0 ? gradientData(2) : nullptr, gradientData(4), 1.0);
+
+                    if (!directWeights && projectionOffset == 0) {
+                        const int count = std::min(tileRows, layout.steps - step);
+                        if (auto* dw = gradientData(1)) {
+                            cblas_dgemm(CblasRowMajor, CblasTrans, CblasNoTrans, layout.input, layout.projected, count,
+                                        1.0, inputs.data() + row * layout.input, layout.input,
+                                        inputProjection.data(), layout.projected, 1.0, dw, layout.projected);
+                        }
+                        // The first hidden state can come from a separate caller-supplied tensor.
+                        const int skip = step == 0 ? 1 : 0;
+                        if (auto* dw = gradientData(2); dw && count > skip) {
+                            cblas_dgemm(CblasRowMajor, CblasTrans, CblasNoTrans, layout.hidden, layout.projected, count - skip,
+                                        1.0, values.data() + layout.outputOffset(batch, step + skip - 1), layout.hidden,
+                                        hiddenTile + skip * layout.projected, layout.projected, 1.0, dw, layout.projected);
+                        }
+                    }
                 }
                 if (parents.size() > 5 && parents[5]->requiresGrad) {
                     std::copy_n(dh.data(), layout.hidden, gradients[5].rawData.data() + stateOffset);

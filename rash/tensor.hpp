@@ -89,7 +89,7 @@ class TensorImpl {
         order.resize(1);
         for (std::size_t i = 0; i < order.size(); ++i) {
             auto* node = order[i];
-            if (node->_backward) node->_backward(*node, node->grad);
+            if (node->_backward) node->_backward(*node, node->gradientForRead());
             for (const auto& parent : node->prev) {
                 if (parent->requiresGrad && --pending.at(parent.get()) == 0) {
                     order.push_back(parent.get());
@@ -108,24 +108,37 @@ class TensorImpl {
         if (!hasGrad) {
             grad = TensorMeta(data_.shape());
             hasGrad = true;
+        } else if (gradientIsZero) {
+            grad.updateAll(0.0);
+            gradientIsZero = false;
         }
     }
 
-    TensorMeta fetchGrad() const { return hasGrad ? grad : TensorMeta(data_.shape()); }
+    TensorMeta fetchGrad() const { return hasGrad && !gradientIsZero ? grad : TensorMeta(data_.shape()); }
 
     bool hasGradient() const { return hasGrad; }
+
+    // Optimizers may need an explicit zero gradient to advance their moment estimates.
+    const TensorMeta& gradientForRead() {
+        if (gradientIsZero) ensureGrad();
+        return grad;
+    }
 
     /**
      * @brief Resets gradients to zero.
      */
     void zeroGrad() {
-        if (hasGrad) grad.updateAll(0.0);
+        if (hasGrad) gradientIsZero = true;
     }
 
     /**
      * @brief Accumulates gradients, handling broadcasting where necessary.
      */
     void accumulateGrad(const TensorMeta& incGrad) {
+        if (gradientIsZero && grad.hasSameShape(incGrad)) {
+            accumulateGradientValues([&](std::size_t i) { return incGrad.rawData[i]; });
+            return;
+        }
         ensureGrad();
         grad.addBroadcastGradient(incGrad);
     }
@@ -138,14 +151,24 @@ class TensorImpl {
         }
     }
 
+    // The caller has checked that the contribution fits the existing gradient buffer.
+    template <typename Value>
+    void accumulateGradientValues(Value value) {
+        auto* values = grad.rawData.data();
+        const auto size = grad.rawData.size();
+        if (gradientIsZero) {
+            for (std::size_t i = 0; i < size; ++i) values[i] = value(i);
+            gradientIsZero = false;
+        } else {
+            for (std::size_t i = 0; i < size; ++i) values[i] += value(i);
+        }
+    }
+
     // Write contributions directly when the gradient and both inputs already share a layout.
     template <typename Op>
     void accumulateBinaryGradient(const TensorMeta& incoming, const TensorMeta& values, Op op) {
         if (hasGrad && grad.hasSameShape(incoming) && grad.hasSameShape(values)) {
-            for (std::size_t i = 0; i < grad.rawData.size(); ++i) {
-                const double contribution = op(incoming.rawData[i], values.rawData[i]);
-                grad.rawData[i] += contribution;
-            }
+            accumulateGradientValues([&](std::size_t i) { return op(incoming.rawData[i], values.rawData[i]); });
         } else {
             accumulateGrad(TensorMeta::broadcast(incoming, values, op));
         }
@@ -159,6 +182,7 @@ class TensorImpl {
     void updateGrad(TensorMeta updGrad) {
         grad = std::move(updGrad);
         hasGrad = true;
+        gradientIsZero = false;
     }
 
     /**
@@ -170,14 +194,16 @@ class TensorImpl {
 
     void applyGradient(double learningRate) {
         if (!hasGrad) return;
+        const auto& gradient = gradientForRead().rawData;
         for (std::size_t i = 0; i < data_.rawData.size(); ++i) {
-            const double scaledGradient = grad.rawData[i] * learningRate;
+            const double scaledGradient = gradient[i] * learningRate;
             data_.rawData[i] -= scaledGradient;
         }
     }
 
    private:
     bool hasGrad = false;
+    bool gradientIsZero = false;
 };
 
 inline std::atomic<int> TENSOR_ID{0};
@@ -246,7 +272,7 @@ class Tensor {
             if (tensor.impl->grad.rawData.empty()) {
                 os << tensor.fetchGrad();
             } else {
-                os << tensor.impl->grad;
+                os << tensor.impl->gradientForRead();
             }
             os << ", ";
         }
@@ -480,8 +506,7 @@ class Tensor {
                 auto& grad = parent->grad;
                 if (parent->hasGradient() && grad.hasSameShape(parent->data_) &&
                     grad.rawData.size() == incoming.rawData.size()) {
-                    std::transform(grad.rawData.begin(), grad.rawData.end(), incoming.rawData.begin(),
-                                   grad.rawData.begin(), std::plus<double>{});
+                    parent->accumulateGradientValues([&](std::size_t i) { return incoming.rawData[i]; });
                 } else {
                     parent->accumulateGrad(incoming.reshape(parent->data_.shape()));
                 }

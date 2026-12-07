@@ -67,7 +67,7 @@ class SGD {
             auto& parameter = *parameters_[p];
             if (!parameter.hasGradient()) continue;
             auto& values = parameter.data_.rawData;
-            const auto& gradients = parameter.grad.rawData;
+            const auto& gradients = parameter.gradientForRead().rawData;
             auto& velocity = velocity_[p];
             for (std::size_t i = 0; i < values.size(); ++i) {
                 velocity[i] = momentum_ * velocity[i] + gradients[i];
@@ -121,7 +121,7 @@ class Adam {
             const double secondCorrection = 1.0 - state.beta2Power;
 
             auto& values = parameter.data_.rawData;
-            const auto& gradients = parameter.grad.rawData;
+            const auto& gradients = parameter.gradientForRead().rawData;
             for (std::size_t i = 0; i < values.size(); ++i) {
                 const double gradient = gradients[i];
                 auto& moments = state.moments[i];

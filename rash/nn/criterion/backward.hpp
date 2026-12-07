@@ -16,11 +16,7 @@ inline void attachLossGradient(Tensor& loss, const Tensor& prediction, TensorMet
         const double scale = incoming.rawData[0];
         auto& saved = gradient.rawData;
         if (parent.hasGradient() && parent.grad.hasSameShape(gradient)) {
-            auto& accumulated = parent.grad.rawData;
-            for (std::size_t i = 0; i < saved.size(); ++i) {
-                const double contribution = saved[i] * scale;
-                accumulated[i] += contribution;
-            }
+            parent.accumulateGradientValues([&](std::size_t i) { return saved[i] * scale; });
             return;
         }
 

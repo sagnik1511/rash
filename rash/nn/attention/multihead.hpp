@@ -2,11 +2,11 @@
 
 #include <algorithm>
 #include <cmath>
-#include <limits>
+#include <cstddef>
+#include <utility>
 #include <stdexcept>
 #include <vector>
 
-#include "../activations/activation.hpp"
 #include "../linear.hpp"
 
 namespace rash::nn {
@@ -78,6 +78,80 @@ class MultiheadAttention final : public Network {
         return result;
     }
 
+    Tensor probabilities(const Tensor& query, const Tensor& key, int queries, int keys) const {
+        auto shape = query.shape();
+        shape.back() = keys;
+        TensorMeta values(std::move(shape));
+        const int width = headSize_;
+        const double scale = 1.0 / std::sqrt(width);
+        const bool causal = causal_;
+        const auto scoreSize = static_cast<std::size_t>(queries) * keys;
+        const auto planes = values.rawData.size() / scoreSize;
+        const auto querySize = static_cast<std::size_t>(queries) * width;
+        const auto keySize = static_cast<std::size_t>(keys) * width;
+        const auto* q = query.impl->data_.rawData.data();
+        const auto* k = key.impl->data_.rawData.data();
+
+        for (std::size_t plane = 0; plane < planes; ++plane) {
+            auto* scores = values.rawData.data() + plane * scoreSize;
+            cblas_dgemm(CblasRowMajor, CblasNoTrans, CblasTrans, queries, keys, width,
+                        scale, q + plane * querySize, width, k + plane * keySize, width, 0.0, scores, keys);
+            for (int row = 0; row < queries; ++row) {
+                auto* start = scores + static_cast<std::size_t>(row) * keys;
+                const int count = causal ? row + 1 : keys;
+                const double maximum = *std::max_element(start, start + count);
+                double sum = 0.0;
+                for (int col = 0; col < count; ++col) {
+                    start[col] = std::exp(start[col] - maximum);
+                    sum += start[col];
+                }
+                for (int col = 0; col < count; ++col) start[col] /= sum;
+                std::fill(start + count, start + keys, 0.0);
+            }
+        }
+
+        Tensor output(std::move(values), detail::recordOperation(query.impl->requiresGrad || key.impl->requiresGrad),
+                      "attention probabilities");
+        if (output.impl->requiresGrad) {
+            output.impl->prev = {query.impl, key.impl};
+            output.impl->_backward = [queries, keys, width, scale, causal, planes, scoreSize, querySize, keySize](
+                                         const TensorImpl& node, const TensorMeta& incoming) {
+                const auto& q = node.prev[0];
+                const auto& k = node.prev[1];
+                TensorMeta dq, dk;
+                if (q->requiresGrad) dq = TensorMeta(q->data_.shape());
+                if (k->requiresGrad) dk = TensorMeta(k->data_.shape());
+                std::vector<double> ds(planes == 0 ? 0 : scoreSize);
+                for (std::size_t plane = 0; plane < planes; ++plane) {
+                    for (int row = 0; row < queries; ++row) {
+                        const auto start = static_cast<std::size_t>(row) * keys;
+                        const auto* probability = node.data_.rawData.data() + plane * scoreSize + start;
+                        const auto* gradient = incoming.rawData.data() + plane * scoreSize + start;
+                        const int count = causal ? row + 1 : keys;
+                        double weighted = 0.0;
+                        for (int col = 0; col < count; ++col) weighted += gradient[col] * probability[col];
+                        for (int col = 0; col < count; ++col) {
+                            ds[start + col] = probability[col] * (gradient[col] - weighted);
+                        }
+                    }
+                    if (q->requiresGrad) {
+                        cblas_dgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, queries, width, keys,
+                                    scale, ds.data(), keys, k->data_.rawData.data() + plane * keySize, width,
+                                    0.0, dq.rawData.data() + plane * querySize, width);
+                    }
+                    if (k->requiresGrad) {
+                        cblas_dgemm(CblasRowMajor, CblasTrans, CblasNoTrans, keys, width, queries,
+                                    scale, ds.data(), keys, q->data_.rawData.data() + plane * querySize, width,
+                                    0.0, dk.rawData.data() + plane * keySize, width);
+                    }
+                }
+                if (q->requiresGrad) q->accumulateGrad(std::move(dq));
+                if (k->requiresGrad) k->accumulateGrad(std::move(dk));
+            };
+        }
+        return output;
+    }
+
     void validate(const Tensor& input) const {
         const auto& data = input.impl->data_;
         if (data.ndim() != 3 || data.size(2) != features_ || data.size(1) <= 0) {
@@ -109,23 +183,12 @@ class MultiheadAttention final : public Network {
         auto q = query_(query, train);
         auto k = key_(key, train);
         auto v = value_(value, train);
-        if (heads_ == 1) {
-            k = k.permute({0, 2, 1});
-        } else {
+        if (heads_ != 1) {
             q = reorderHeads(q, queryLayout, true);
-            k = reorderHeads(k, keyLayout, true).permute({0, 1, 3, 2});
+            k = reorderHeads(k, keyLayout, true);
             v = reorderHeads(v, keyLayout, true);
         }
-        auto scores = Tensor::matmul(q, k) * Tensor(1.0 / std::sqrt(headSize_), false, "attention scale");
-        if (causal_) {
-            TensorMeta mask({queries, keys});
-            for (int row = 0; row < queries; ++row) {
-                auto* start = mask.rawData.data() + static_cast<std::size_t>(row) * keys;
-                std::fill(start + row + 1, start + keys, -std::numeric_limits<double>::infinity());
-            }
-            scores = scores + Tensor(std::move(mask), false, "causal mask");
-        }
-        auto context = Tensor::matmul(Softmax{}(scores), v);
+        auto context = Tensor::matmul(probabilities(q, k, queries, keys), v);
         return output_(heads_ == 1 ? context : reorderHeads(context, queryLayout, false), train);
     }
 };

@@ -6,6 +6,8 @@
 
 #include "../network.hpp"
 
+namespace rash::nn::normalization_detail { struct BatchNormFold; }
+
 namespace rash::nn {
 
 /// Per-channel normalization over batch and spatial axes of [N, C, ...].
@@ -29,6 +31,8 @@ class BatchNorm final : public Network {
     TensorMeta runningVariance() const { return runningVariance_.fetchData(); }
 
    private:
+    friend struct normalization_detail::BatchNormFold;
+
     struct Layout {
         int batches;
         int channels;
