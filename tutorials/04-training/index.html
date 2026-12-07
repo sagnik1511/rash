@@ -20,7 +20,7 @@
         <link rel="prev" href="../03-activations/">
       
       
-        <link rel="next" href="../05-tensor-math/">
+        <link rel="next" href="../11-why-training-works/">
       
       
         
@@ -553,6 +553,33 @@
   
 </nav>
       
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../11-why-training-works/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Why training improves predictions
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -1650,7 +1677,7 @@ prediction at x=5 11.0000
 <h2 id="try-momentum-or-adam">Try momentum or Adam<a class="headerlink" href="#try-momentum-or-adam" title="Permanent link">&para;</a></h2>
 <p>Replace the SGD declaration with <code>rash::SGD optimizer(parameters, 0.003, 0.9);</code> to try momentum. Momentum carries part of the previous update direction into the next step. Try <code>rash::Adam optimizer(parameters, 0.05);</code> to give each parameter element its own gradient magnitude estimate. The rest of the training loop is the same. Learning rates here are for this example's sum of squared errors.</p>
 <p>See the <a href="../../api/#network-and-linear">network API</a> for layer registration and the <a href="../../api/#optimizers">optimizer reference</a> for defaults, gradient handling, and memory use.</p>
-<p><a href="../#build-and-run-a-lesson">Build this example</a> · <a href="../../quickstart/#run-the-ann-example">Run the two-layer ANN</a></p>
+<p><a href="../#build-and-run-a-lesson">Build this example</a> · <a href="../../quickstart/#run-the-ann-example">Run the two-layer ANN</a> · <a href="../11-why-training-works/">Why training improves predictions</a></p>
 
 
 
@@ -1705,13 +1732,13 @@ prediction at x=5 11.0000
         
         
           
-          <a href="../05-tensor-math/" class="md-footer__link md-footer__link--next" aria-label="Next: Differentiate tensor math">
+          <a href="../11-why-training-works/" class="md-footer__link md-footer__link--next" aria-label="Next: Why training improves predictions">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Differentiate tensor math
+                Why training improves predictions
               </div>
             </div>
             <div class="md-footer__button md-icon">
