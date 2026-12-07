@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 375" role="img" aria-labelledby="title summary">
+  <title id="title">CUDA training speedup as batch size grows</title>
+  <desc id="summary">On a Kaggle Tesla T4 at hidden width 256, resident CUDA speedup versus one OpenBLAS thread rises from 2.67 times at batch 128 to 9 times at batch 32,768. With per-batch transfers the values are 2.19, 2.94, 3.55, 4.61, and 4.09 times across those batch sizes.</desc>
+  <style>
+    text { fill:#18304c; font:15px system-ui,sans-serif; }
+    .heading { font-size:22px; font-weight:700; }
+    .axis,.note { fill:#365471; font-size:14px; }
+    .grid { stroke:#d7e1ec; stroke-width:1; }
+    .resident { stroke:#2455ac; fill:none; stroke-width:3; }
+    .transfer { stroke:#087465; fill:none; stroke-width:3; stroke-dasharray:7 5; }
+    .resident-label { fill:#2455ac; font-weight:650; }
+    .transfer-label { fill:#087465; font-weight:650; }
+  </style>
+  <rect x="1" y="1" width="738" height="373" rx="14" fill="#f8fafc" stroke="#dae4ed"/>
+  <text x="25" y="35" class="heading">CUDA training speedup by batch size</text>
+  <text x="25" y="60" class="note">Tesla T4 vs one OpenBLAS thread · FP64 · hidden width 256</text>
+
+  <path class="grid" d="M67 89H653 M67 129H653 M67 169H653 M67 209H653 M67 249H653 M67 289H653"/>
+  <path d="M67 269H653" stroke="#657d98" stroke-dasharray="4 5"/>
+  <path d="M67 89V289H653" fill="none" stroke="#8296ad"/>
+  <g class="axis" text-anchor="end">
+    <text x="57" y="94">10×</text><text x="57" y="134">8×</text><text x="57" y="174">6×</text>
+    <text x="57" y="214">4×</text><text x="57" y="254">2×</text><text x="57" y="274">1×</text>
+    <text x="57" y="294">0×</text>
+  </g>
+
+  <path class="resident" d="M88 235.6 223 238 358 209.2 493 144.2 628 109"/>
+  <path class="transfer" d="M88 245.2 223 230.2 358 218 493 196.8 628 207.2"/>
+  <g fill="#2455ac" stroke="#f8fafc" stroke-width="1.5">
+    <circle cx="88" cy="235.6" r="5"/><circle cx="223" cy="238" r="5"/>
+    <circle cx="358" cy="209.2" r="5"/><circle cx="493" cy="144.2" r="5"/><circle cx="628" cy="109" r="5"/>
+  </g>
+  <g fill="#087465" stroke="#f8fafc" stroke-width="1.5">
+    <rect x="83" y="240.2" width="10" height="10"/><rect x="218" y="225.2" width="10" height="10"/>
+    <rect x="353" y="213" width="10" height="10"/><rect x="488" y="191.8" width="10" height="10"/>
+    <rect x="623" y="202.2" width="10" height="10"/>
+  </g>
+  <text x="644" y="113" class="resident-label">9.00×</text>
+  <text x="644" y="212" class="transfer-label">4.09×</text>
+  <g class="axis" text-anchor="middle">
+    <text x="88" y="312">128</text><text x="223" y="312">512</text><text x="358" y="312">2,048</text>
+    <text x="493" y="312">8,192</text><text x="628" y="312">32,768</text>
+  </g>
+  <path class="resident" d="M122 346h32"/>
+  <text x="165" y="351">Resident batch</text>
+  <path class="transfer" d="M329 346h32"/>
+  <text x="372" y="351">Per-batch transfers</text>
+</svg>

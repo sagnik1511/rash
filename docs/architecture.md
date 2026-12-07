@@ -50,7 +50,9 @@ An inference call scopes gradient recording to the current thread for the durati
 
 ## Optional CUDA storage
 
-`TensorMeta` remains an owning host snapshot. With CUDA enabled, a `TensorImpl` can instead keep its values and gradients in device buffers while the shape and graph edges stay on the host. The backend orders allocation, operations, and release on one CUDA stream per device. Backward dispatches CUDA callbacks using the same dependency counts as CPU callbacks. Model transfers stage all registered state before replacing the existing buffers.
+![Tensor metadata and the autograd scheduler stay on the host, while the GPU holds the parameters, activations, and gradients used by the training kernels.](diagrams/cuda-training-placement.svg)
+
+`TensorMeta` remains an owning host snapshot. With CUDA enabled, a `TensorImpl` can instead keep its values and gradients in device buffers while the shape and graph edges stay on the host. The backend orders allocation, operations, and release on one CUDA stream per device. Backward dispatches CUDA callbacks using the same dependency counts as CPU callbacks. CUDA Linear uses FP64 cuBLAS GEMM for forward and for the input and weight gradients. Device kernels handle bias, ReLU, mean squared error, and plain SGD. Model transfers stage all registered state before replacing the existing buffers.
 
 `detach()` and gradient fetches are explicit host reads. The [CUDA tutorial](tutorials/12-cuda.md) lists the supported operations and shows how to benchmark with and without per-batch transfers.
 

@@ -1626,6 +1626,8 @@ Kaggle built commit `6dcb504` with GCC 13.3, C++20, CUDA Toolkit 13.0.88, and Op
 
 ### Dense training and inference throughput
 
+![At hidden width 256, the measured T4 training speedup grows with batch size. Resident batches show a larger gain than per-batch transfers at the largest sizes.](diagrams/cuda-batch-speedup.svg)
+
 The benchmark uses two Linear layers with ReLU between them. Training includes gradient reset, forward, mean squared error, backward, and SGD. Resident runs place data before timing and read one result afterward. Transfer runs prepare each batch, upload inputs and targets on CUDA, and fetch a host result each step. Model setup and five warmup steps are excluded. Values are medians in milliseconds per step. Batch 128 × width 256 appears in both the five-run check and the three-run sweep.
 
 | Metric | Batch × width · timing | CPU | CUDA |

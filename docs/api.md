@@ -235,7 +235,7 @@ Images stay in `C × H × W` order. Audio stays interleaved as `{frames, channel
 | `model.to_gpu(index = 0)`, `model.to_cpu()` | Move the model's unique registered parameter and buffer tensors, including state in child layers. |
 | `tensor.detach()` | Returns an owning CPU `TensorMeta` snapshot. GPU reads synchronize and copy to host memory. `fetchData()` and `fetchGrad()` also return host snapshots. |
 
-CUDA is optional and requires CMake with `RASH_ENABLE_CUDA=ON`. The first backend supports `Linear`, `ReLU`, mean squared error, and SGD with zero momentum. Move the model and data to the same device before building a graph. See the [CUDA tutorial and Colab benchmark](tutorials/12-cuda.md).
+CUDA is optional and requires CMake with `RASH_ENABLE_CUDA=ON`. The first backend supports `Linear`, `ReLU`, mean squared error, and SGD with zero momentum. Move the model and data to the same device before building a graph. See the [device placement and CUDA benchmarks](tutorials/12-cuda.md#where-the-work-runs).
 
 ## Network and Linear
 
