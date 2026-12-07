@@ -66,7 +66,7 @@ class MultiheadAttention final : public Network {
     }
 
     static Tensor reorderHeads(const Tensor& input, HeadLayout layout, bool split) {
-        Tensor result(layout.reorder(input.impl->data_, split),
+        Tensor result(layout.reorder(input.impl->hostData(), split),
                       detail::recordOperation(input.impl->requiresGrad), "attention heads");
         if (result.impl->requiresGrad) {
             result.impl->prev = {input.impl};
@@ -89,8 +89,8 @@ class MultiheadAttention final : public Network {
         const auto planes = values.rawData.size() / scoreSize;
         const auto querySize = static_cast<std::size_t>(queries) * width;
         const auto keySize = static_cast<std::size_t>(keys) * width;
-        const auto* q = query.impl->data_.rawData.data();
-        const auto* k = key.impl->data_.rawData.data();
+        const auto* q = query.impl->hostData().rawData.data();
+        const auto* k = key.impl->hostData().rawData.data();
 
         for (std::size_t plane = 0; plane < planes; ++plane) {
             auto* scores = values.rawData.data() + plane * scoreSize;
@@ -119,13 +119,13 @@ class MultiheadAttention final : public Network {
                 const auto& q = node.prev[0];
                 const auto& k = node.prev[1];
                 TensorMeta dq, dk;
-                if (q->requiresGrad) dq = TensorMeta(q->data_.shape());
-                if (k->requiresGrad) dk = TensorMeta(k->data_.shape());
+                if (q->requiresGrad) dq = TensorMeta(q->hostData().shape());
+                if (k->requiresGrad) dk = TensorMeta(k->hostData().shape());
                 std::vector<double> ds(planes == 0 ? 0 : scoreSize);
                 for (std::size_t plane = 0; plane < planes; ++plane) {
                     for (int row = 0; row < queries; ++row) {
                         const auto start = static_cast<std::size_t>(row) * keys;
-                        const auto* probability = node.data_.rawData.data() + plane * scoreSize + start;
+                        const auto* probability = node.hostData().rawData.data() + plane * scoreSize + start;
                         const auto* gradient = incoming.rawData.data() + plane * scoreSize + start;
                         const int count = causal ? row + 1 : keys;
                         double weighted = 0.0;
@@ -136,12 +136,12 @@ class MultiheadAttention final : public Network {
                     }
                     if (q->requiresGrad) {
                         cblas_dgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, queries, width, keys,
-                                    scale, ds.data(), keys, k->data_.rawData.data() + plane * keySize, width,
+                                    scale, ds.data(), keys, k->hostData().rawData.data() + plane * keySize, width,
                                     0.0, dq.rawData.data() + plane * querySize, width);
                     }
                     if (k->requiresGrad) {
                         cblas_dgemm(CblasRowMajor, CblasTrans, CblasNoTrans, keys, width, queries,
-                                    scale, ds.data(), keys, q->data_.rawData.data() + plane * querySize, width,
+                                    scale, ds.data(), keys, q->hostData().rawData.data() + plane * querySize, width,
                                     0.0, dk.rawData.data() + plane * keySize, width);
                     }
                 }
@@ -153,7 +153,7 @@ class MultiheadAttention final : public Network {
     }
 
     void validate(const Tensor& input) const {
-        const auto& data = input.impl->data_;
+        const auto& data = input.impl->hostData();
         if (data.ndim() != 3 || data.size(2) != features_ || data.size(1) <= 0) {
             throw std::invalid_argument("Attention expects [batch, tokens, features] with at least one token");
         }
@@ -170,11 +170,11 @@ class MultiheadAttention final : public Network {
         validate(key);
         validate(value);
 
-        const int batch = query.impl->data_.size(0);
-        const int queries = query.impl->data_.size(1);
-        const int keys = key.impl->data_.size(1);
-        if (key.impl->data_.size(0) != batch || value.impl->data_.size(0) != batch ||
-            value.impl->data_.size(1) != keys || (causal_ && queries != keys)) {
+        const int batch = query.impl->hostData().size(0);
+        const int queries = query.impl->hostData().size(1);
+        const int keys = key.impl->hostData().size(1);
+        if (key.impl->hostData().size(0) != batch || value.impl->hostData().size(0) != batch ||
+            value.impl->hostData().size(1) != keys || (causal_ && queries != keys)) {
             throw std::invalid_argument("Attention batch or sequence dimensions do not match");
         }
 

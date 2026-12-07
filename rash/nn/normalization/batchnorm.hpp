@@ -17,8 +17,8 @@ class BatchNorm final : public Network {
         : channels_(checkedChannels(channels)), epsilon_(checkedEpsilon(epsilon)),
           momentum_(checkedMomentum(momentum)), weight_({channels_}, true), bias_({channels_}, true),
           runningMean_({channels_}), runningVariance_({channels_}) {
-        weight_.impl->data_.updateAll(1.0);
-        runningVariance_.impl->data_.updateAll(1.0);
+        weight_.impl->hostData().updateAll(1.0);
+        runningVariance_.impl->hostData().updateAll(1.0);
         registerParameter("weight", weight_);
         registerParameter("bias", bias_);
         registerBuffer("running_mean", runningMean_);
@@ -76,7 +76,7 @@ class BatchNorm final : public Network {
 
     Tensor forwardImpl(const Tensor& batch, bool train) override {
         const auto& input = batch.impl;
-        const auto& data = input->data_;
+        const auto& data = input->hostData();
         if (data.ndim() < 2 || data.size(1) != channels_ || data.rawData.empty()) {
             throw std::invalid_argument("BatchNorm expects nonempty [batch, channels, ...] data");
         }
@@ -87,8 +87,8 @@ class BatchNorm final : public Network {
         TensorMeta values(data.shape());
         std::vector<double> means(track ? channels_ : 0);
         std::vector<double> inverseStd(track ? channels_ : 0);
-        auto& runningMeans = runningMean_.impl->data_.rawData;
-        auto& runningVariances = runningVariance_.impl->data_.rawData;
+        auto& runningMeans = runningMean_.impl->hostData().rawData;
+        auto& runningVariances = runningVariance_.impl->hostData().rawData;
         for (int channel = 0; channel < channels_; ++channel) {
             double mean = runningMeans[channel];
             double variance = runningVariances[channel];
@@ -114,8 +114,8 @@ class BatchNorm final : public Network {
                 means[channel] = mean;
                 inverseStd[channel] = invStd;
             }
-            const double scale = weight_.impl->data_.rawData[channel];
-            const double offset = bias_.impl->data_.rawData[channel];
+            const double scale = weight_.impl->hostData().rawData[channel];
+            const double offset = bias_.impl->hostData().rawData[channel];
             layout.forChannel(channel, [&](std::size_t i) {
                 values.rawData[i] = (data.rawData[i] - mean) * invStd * scale + offset;
             });
@@ -130,9 +130,9 @@ class BatchNorm final : public Network {
                 const auto& w = node.prev[1];
                 const auto& b = node.prev[2];
                 TensorMeta dx, dw, db;
-                if (x->requiresGrad) dx = TensorMeta(x->data_.shape());
-                if (w->requiresGrad) dw = TensorMeta(w->data_.shape());
-                if (b->requiresGrad) db = TensorMeta(b->data_.shape());
+                if (x->requiresGrad) dx = TensorMeta(x->hostData().shape());
+                if (w->requiresGrad) dw = TensorMeta(w->hostData().shape());
+                if (b->requiresGrad) db = TensorMeta(b->hostData().shape());
                 for (int channel = 0; channel < layout.channels; ++channel) {
                     const double mean = means[channel];
                     const double invStd = inverseStd[channel];
@@ -140,16 +140,16 @@ class BatchNorm final : public Network {
                     double weighted = 0.0;
                     layout.forChannel(channel, [&](std::size_t i) {
                         sum += incoming.rawData[i];
-                        weighted += incoming.rawData[i] * ((x->data_.rawData[i] - mean) * invStd);
+                        weighted += incoming.rawData[i] * ((x->hostData().rawData[i] - mean) * invStd);
                     });
                     if (b->requiresGrad) db.rawData[channel] = sum;
                     if (w->requiresGrad) dw.rawData[channel] = weighted;
                     if (x->requiresGrad) {
                         const double average = sum / count;
                         const double averageWeighted = weighted / count;
-                        const double factor = w->data_.rawData[channel] * invStd;
+                        const double factor = w->hostData().rawData[channel] * invStd;
                         layout.forChannel(channel, [&](std::size_t i) {
-                            const double normalized = (x->data_.rawData[i] - mean) * invStd;
+                            const double normalized = (x->hostData().rawData[i] - mean) * invStd;
                             dx.rawData[i] = factor * (incoming.rawData[i] - average - normalized * averageWeighted);
                         });
                     }

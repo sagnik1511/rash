@@ -27,7 +27,7 @@ class GroupNorm final : public normalization_detail::Normalization {
     }
 
     Tensor forwardImpl(const Tensor& input, bool) override {
-        const auto& data = input.impl->data_;
+        const auto& data = input.impl->hostData();
         if (data.ndim() < 2 || data.size(1) != channels_) {
             throw std::invalid_argument("GroupNorm expects [N, C, ...] with the configured channel count");
         }

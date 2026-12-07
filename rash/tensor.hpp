@@ -16,6 +16,9 @@
 #include <vector>
 
 #include "tensorMeta.hpp"
+#ifdef RASH_ENABLE_CUDA
+#include "backend/cuda.hpp"
+#endif
 
 inline const char* bool2String(bool val) { return val ? "true" : "false"; }
 
@@ -52,8 +55,132 @@ class TensorImpl {
     std::function<void(const TensorImpl&, const TensorMeta&)> _backward;
     std::vector<std::shared_ptr<TensorImpl>> prev;
     bool requiresGrad;
-    TensorMeta data_, grad;
+    TensorMeta grad;
     std::string tag;
+
+    const TensorMeta& hostData() const {
+        requireHost();
+        return data_;
+    }
+
+    TensorMeta& hostData() {
+        requireHost();
+        return data_;
+    }
+
+    std::vector<int> shape() const { return data_.shape(); }
+    int size(int axis) const { return data_.size(axis); }
+    bool hasSameShape(const TensorMeta& other) const { return data_.hasSameShape(other); }
+
+    int device_idx() const noexcept {
+#ifdef RASH_ENABLE_CUDA
+        return deviceData_.device();
+#else
+        return -1;
+#endif
+    }
+
+    static void validateGpuIndex(int index) {
+        if (index < 0) throw std::invalid_argument("CUDA device index must be nonnegative");
+#ifndef RASH_ENABLE_CUDA
+        throw std::runtime_error("CUDA requires a build with RASH_ENABLE_CUDA=ON");
+#endif
+    }
+
+    void requireHost() const {
+#ifdef RASH_ENABLE_CUDA
+        if (device_idx() >= 0) throw std::invalid_argument("This operation requires a CPU tensor");
+#endif
+    }
+
+    TensorMeta snapshot() const {
+        TensorMeta snapshot = data_;
+#ifdef RASH_ENABLE_CUDA
+        if (device_idx() >= 0) {
+            snapshot.rawData.resize(deviceData_.size());
+            deviceData_.download(snapshot.rawData.data());
+        }
+#endif
+        return snapshot;
+    }
+
+#ifdef RASH_ENABLE_CUDA
+    struct Transfer {
+        detail::cuda::Buffer values, gradient;
+        std::vector<double> hostValues;
+        TensorMeta hostGradient;
+    };
+
+    Transfer prepareTransfer(int index) const {
+        if (_backward || cudaBackward_) {
+            throw std::invalid_argument("Move tensors before forward or after consuming the backward graph");
+        }
+        Transfer transfer;
+        if (index >= 0) {
+            const auto count = static_cast<std::size_t>(data_.numel);
+            transfer.values = detail::cuda::Buffer(index, count);
+            if (device_idx() < 0) {
+                if (data_.rawData.size() != count) throw std::invalid_argument("Tensor storage does not match its shape");
+                transfer.values.upload(data_.rawData.data());
+            } else {
+                const auto host = snapshot();
+                transfer.values.upload(host.rawData.data());
+            }
+            if (hasGrad) {
+                transfer.gradient = detail::cuda::Buffer(index, count);
+                if (gradientIsZero) detail::cuda::fill(transfer.gradient, 0.0);
+                else if (device_idx() < 0) {
+                    if (grad.rawData.size() != count) throw std::invalid_argument("Gradient storage does not match its shape");
+                    transfer.gradient.upload(grad.rawData.data());
+                } else {
+                    const auto host = fetchGrad();
+                    transfer.gradient.upload(host.rawData.data());
+                }
+            }
+        } else {
+            transfer.hostValues = snapshot().rawData;
+            if (hasGrad) transfer.hostGradient = fetchGrad();
+        }
+        return transfer;
+    }
+
+    void commitTransfer(Transfer transfer) noexcept {
+        deviceData_ = std::move(transfer.values);
+        deviceGradient_ = std::move(transfer.gradient);
+        data_.rawData = std::move(transfer.hostValues);
+        if (device_idx() < 0 && hasGrad) {
+            grad = std::move(transfer.hostGradient);
+        } else {
+            grad = TensorMeta{};
+        }
+        gradientIsZero = false;
+    }
+
+    const auto& deviceData() const noexcept { return deviceData_; }
+    auto& deviceData() noexcept { return deviceData_; }
+
+    using CudaBackward = std::function<void(const TensorImpl&, const detail::cuda::Buffer&)>;
+    void setCudaBackward(CudaBackward callback) { cudaBackward_ = std::move(callback); }
+
+    void accumulateDeviceGradient(detail::cuda::Buffer contribution) {
+        if (!hasGrad || gradientIsZero) {
+            deviceGradient_ = std::move(contribution);
+            hasGrad = true;
+            gradientIsZero = false;
+        } else {
+            detail::cuda::addScaled(contribution, deviceGradient_, 1.0);
+        }
+    }
+
+    TensorImpl(std::vector<int> shape, detail::cuda::Buffer values, bool track, std::string tensorTag)
+        : requiresGrad(track), tag(std::move(tensorTag)), deviceData_(std::move(values)) {
+        data_.numel = TensorMeta::checkedNumel(shape);
+        if (static_cast<std::size_t>(data_.numel) != deviceData_.size()) {
+            throw std::invalid_argument("CUDA buffer size does not match the tensor shape");
+        }
+        data_.tensorSize = std::move(shape);
+    }
+#endif
 
     /**
      * @brief Constructs a TensorImpl with specified data and gradient requirements.
@@ -63,13 +190,18 @@ class TensorImpl {
      * @param tensorTag A tag for identifying the tensor.
      */
     TensorImpl(TensorMeta data, bool requiresGrad, std::string tensorTag)
-        : requiresGrad(requiresGrad), data_(std::move(data)), tag(std::move(tensorTag)) {}
+        : requiresGrad(requiresGrad), tag(std::move(tensorTag)), data_(std::move(data)) {}
 
     /**
      * @brief Performs backpropagation through the computation graph.
      */
     void backward() {
-        if (!requiresGrad || !_backward) return;
+        if (!requiresGrad) return;
+#ifdef RASH_ENABLE_CUDA
+        if (!_backward && !cudaBackward_) return;
+#else
+        if (!_backward) return;
+#endif
 
         // Small graphs can schedule backward entirely in local scratch storage.
         alignas(std::max_align_t) std::byte storage[2048];
@@ -79,6 +211,11 @@ class TensorImpl {
         std::pmr::vector<TensorImpl*> order({this}, &scratch);
         for (std::size_t i = 0; i < order.size(); ++i) {
             for (const auto& parent : order[i]->prev) {
+#ifdef RASH_ENABLE_CUDA
+                if (parent->device_idx() != order[i]->device_idx()) {
+                    throw std::invalid_argument("A backward graph operand was moved to another device");
+                }
+#endif
                 if (!parent->requiresGrad) continue;
                 auto [entry, inserted] = pending.try_emplace(parent.get(), 0);
                 ++entry->second;
@@ -89,6 +226,9 @@ class TensorImpl {
         order.resize(1);
         for (std::size_t i = 0; i < order.size(); ++i) {
             auto* node = order[i];
+#ifdef RASH_ENABLE_CUDA
+            if (node->cudaBackward_) node->cudaBackward_(*node, node->deviceGradient_);
+#endif
             if (node->_backward) node->_backward(*node, node->gradientForRead());
             for (const auto& parent : node->prev) {
                 if (parent->requiresGrad && --pending.at(parent.get()) == 0) {
@@ -100,6 +240,9 @@ class TensorImpl {
         // Children still own each node while its outgoing graph edges are cleared.
         for (auto it = order.rbegin(); it != order.rend(); ++it) {
             (*it)->_backward = nullptr;
+#ifdef RASH_ENABLE_CUDA
+            (*it)->cudaBackward_ = nullptr;
+#endif
             (*it)->prev.clear();
         }
     }
@@ -114,12 +257,39 @@ class TensorImpl {
         }
     }
 
-    TensorMeta fetchGrad() const { return hasGrad && !gradientIsZero ? grad : TensorMeta(data_.shape()); }
+    TensorMeta fetchGrad() const {
+#ifdef RASH_ENABLE_CUDA
+        if (device_idx() >= 0 && hasGrad && !gradientIsZero) {
+            auto snapshot = data_;
+            snapshot.rawData.resize(deviceGradient_.size());
+            deviceGradient_.download(snapshot.rawData.data());
+            return snapshot;
+        }
+#endif
+        return hasGrad && !gradientIsZero ? grad : TensorMeta(data_.shape());
+    }
+
+    void seedGradient() {
+#ifdef RASH_ENABLE_CUDA
+        if (device_idx() >= 0) {
+            if (deviceGradient_.device() < 0) {
+                deviceGradient_ = detail::cuda::Buffer(device_idx(), deviceData_.size());
+            }
+            detail::cuda::fill(deviceGradient_, 1.0);
+            hasGrad = true;
+            gradientIsZero = false;
+            return;
+        }
+#endif
+        ensureGrad();
+        grad.updateAll(1.0);
+    }
 
     bool hasGradient() const { return hasGrad; }
 
     // Optimizers may need an explicit zero gradient to advance their moment estimates.
     const TensorMeta& gradientForRead() {
+        requireHost();
         if (gradientIsZero) ensureGrad();
         return grad;
     }
@@ -180,6 +350,14 @@ class TensorImpl {
      * @param updGrad The new gradient value.
      */
     void updateGrad(TensorMeta updGrad) {
+#ifdef RASH_ENABLE_CUDA
+        if (device_idx() >= 0) {
+            if (updGrad.rawData.size() != deviceData_.size()) throw std::invalid_argument("Gradient storage does not match its shape");
+            detail::cuda::Buffer gradient(device_idx(), deviceData_.size());
+            gradient.upload(updGrad.rawData.data());
+            deviceGradient_ = std::move(gradient);
+        } else
+#endif
         grad = std::move(updGrad);
         hasGrad = true;
         gradientIsZero = false;
@@ -190,10 +368,25 @@ class TensorImpl {
      *
      * @param updData The new data value.
      */
-    void updateData(TensorMeta updData) { data_ = std::move(updData); }
+    void updateData(TensorMeta updData) {
+#ifdef RASH_ENABLE_CUDA
+        if (device_idx() >= 0) {
+            if (updData.rawData.size() != deviceData_.size()) throw std::invalid_argument("Tensor storage does not match its shape");
+            deviceData_.upload(updData.rawData.data());
+            return;
+        }
+#endif
+        data_ = std::move(updData);
+    }
 
     void applyGradient(double learningRate) {
         if (!hasGrad) return;
+#ifdef RASH_ENABLE_CUDA
+        if (device_idx() >= 0) {
+            if (!gradientIsZero) detail::cuda::addScaled(deviceGradient_, deviceData_, -learningRate);
+            return;
+        }
+#endif
         const auto& gradient = gradientForRead().rawData;
         for (std::size_t i = 0; i < data_.rawData.size(); ++i) {
             const double scaledGradient = gradient[i] * learningRate;
@@ -202,6 +395,11 @@ class TensorImpl {
     }
 
    private:
+    TensorMeta data_;
+#ifdef RASH_ENABLE_CUDA
+    detail::cuda::Buffer deviceData_, deviceGradient_;
+    CudaBackward cudaBackward_;
+#endif
     bool hasGrad = false;
     bool gradientIsZero = false;
 };
@@ -266,7 +464,12 @@ class Tensor {
      */
     friend std::ostream& operator<<(std::ostream& os, const Tensor& tensor) {
         os << "Tensor(";
-        os << tensor.impl->data_ << ", requires_grad=" << bool2String(tensor.impl->requiresGrad) << ", ";
+#ifdef RASH_ENABLE_CUDA
+        if (tensor.device_idx() >= 0) os << tensor.detach();
+        else
+#endif
+        os << tensor.impl->hostData();
+        os << ", requires_grad=" << bool2String(tensor.impl->requiresGrad) << ", ";
         if (tensor.impl->requiresGrad) {
             os << "Grad=";
             if (tensor.impl->grad.rawData.empty()) {
@@ -284,16 +487,44 @@ class Tensor {
     /**
      * @brief Returns Shape of the Tensor
      */
-    std::vector<int> shape() const { return impl->data_.shape(); }
+    std::vector<int> shape() const { return impl->shape(); }
 
     /// Read the length of one axis without copying the shape.
-    int size(int axis) const { return impl->data_.size(axis); }
+    int size(int axis) const { return impl->size(axis); }
+
+    /// Move shared tensor storage and any accumulated gradient to a CUDA GPU.
+    Tensor& to_gpu(int deviceIndex = 0) {
+        TensorImpl::validateGpuIndex(deviceIndex);
+#ifdef RASH_ENABLE_CUDA
+        transferTo(deviceIndex);
+#endif
+        return *this;
+    }
+
+    /// Move shared tensor storage and any accumulated gradient to CPU memory.
+    Tensor& to_cpu() {
+#ifdef RASH_ENABLE_CUDA
+        transferTo(-1);
+#endif
+        return *this;
+    }
+
+    int device_idx() const noexcept { return impl->device_idx(); }
+
+    /// Return an owning CPU snapshot, synchronizing the device when a copy is needed.
+    TensorMeta detach() const { return impl->snapshot(); }
+
+#ifdef RASH_ENABLE_CUDA
+    static Tensor fromDevice(std::vector<int> shape, detail::cuda::Buffer data, bool track, std::string tag) {
+        return Tensor(std::make_shared<TensorImpl>(std::move(shape), std::move(data), track, std::move(tag)));
+    }
+#endif
 
     /**
      * @brief Adds two tensors.
      */
     Tensor operator+(const Tensor& other) const {
-        Tensor out(impl->data_ + other.impl->data_,
+        Tensor out(impl->hostData() + other.impl->hostData(),
                    detail::recordOperation(impl->requiresGrad || other.impl->requiresGrad), "add");
         if (out.impl->requiresGrad) {
             out.impl->prev = {impl, other.impl};
@@ -315,7 +546,7 @@ class Tensor {
      * @brief Negates a tensor.
      */
     Tensor operator-() const {
-        Tensor out(-impl->data_, detail::recordOperation(impl->requiresGrad), "neg");
+        Tensor out(-impl->hostData(), detail::recordOperation(impl->requiresGrad), "neg");
         if (out.impl->requiresGrad) {
             out.impl->prev = {impl};
             out.impl->_backward = [](const TensorImpl& node, const TensorMeta& incGrad) {
@@ -333,7 +564,7 @@ class Tensor {
      * @brief Substracts two tensors.
      */
     Tensor operator-(const Tensor& other) const {
-        Tensor out(impl->data_ - other.impl->data_,
+        Tensor out(impl->hostData() - other.impl->hostData(),
                    detail::recordOperation(impl->requiresGrad || other.impl->requiresGrad), "sub");
 
         if (out.impl->requiresGrad) {
@@ -356,7 +587,7 @@ class Tensor {
      * @brief Multiplies two tensors.
      */
     Tensor operator*(const Tensor& other) const {
-        Tensor out(impl->data_ * other.impl->data_,
+        Tensor out(impl->hostData() * other.impl->hostData(),
                    detail::recordOperation(impl->requiresGrad || other.impl->requiresGrad), "mul");
 
         if (out.impl->requiresGrad) {
@@ -366,9 +597,9 @@ class Tensor {
                 const auto& p1 = node.prev[1];
 
                 if (p0->requiresGrad)
-                    p0->accumulateBinaryGradient(incGrad, p1->data_, std::multiplies<double>{});
+                    p0->accumulateBinaryGradient(incGrad, p1->hostData(), std::multiplies<double>{});
                 if (p1->requiresGrad)
-                    p1->accumulateBinaryGradient(incGrad, p0->data_, std::multiplies<double>{});
+                    p1->accumulateBinaryGradient(incGrad, p0->hostData(), std::multiplies<double>{});
             };
         }
 
@@ -379,7 +610,7 @@ class Tensor {
      * @brief Divides two tensors.
      */
     Tensor operator/(const Tensor& other) const {
-        Tensor out(impl->data_ / other.impl->data_,
+        Tensor out(impl->hostData() / other.impl->hostData(),
                    detail::recordOperation(impl->requiresGrad || other.impl->requiresGrad), "div");
 
         if (out.impl->requiresGrad) {
@@ -389,9 +620,9 @@ class Tensor {
                 const auto& p1 = node.prev[1];
 
                 if (p0->requiresGrad)
-                    p0->accumulateBinaryGradient(incGrad, p1->data_, std::divides<double>{});
+                    p0->accumulateBinaryGradient(incGrad, p1->hostData(), std::divides<double>{});
                 if (p1->requiresGrad) {
-                    auto contribution = TensorMeta::broadcast(p0->data_, p1->data_, [](double left, double right) {
+                    auto contribution = TensorMeta::broadcast(p0->hostData(), p1->hostData(), [](double left, double right) {
                         return left / (right * right);
                     });
                     for (std::size_t i = 0; i < contribution.rawData.size(); ++i) {
@@ -409,7 +640,7 @@ class Tensor {
      * @brief Greater than comparison of two tensors.
      */
     Tensor operator>(const Tensor& other) const {
-        Tensor out(impl->data_ > other.impl->data_, false, "gt");
+        Tensor out(impl->hostData() > other.impl->hostData(), false, "gt");
 
         return out;
     }
@@ -418,7 +649,7 @@ class Tensor {
      * @brief Greater than equals to comparison of two tensors.
      */
     Tensor operator>=(const Tensor& other) const {
-        Tensor out(impl->data_ >= other.impl->data_, false, "ge");
+        Tensor out(impl->hostData() >= other.impl->hostData(), false, "ge");
 
         return out;
     }
@@ -427,7 +658,7 @@ class Tensor {
      * @brief Less than comparison of two tensors.
      */
     Tensor operator<(const Tensor& other) const {
-        Tensor out(impl->data_ < other.impl->data_, false, "lt");
+        Tensor out(impl->hostData() < other.impl->hostData(), false, "lt");
 
         return out;
     }
@@ -436,7 +667,7 @@ class Tensor {
      * @brief Less than equals to comparison of two tensors.
      */
     Tensor operator<=(const Tensor& other) const {
-        Tensor out(impl->data_ <= other.impl->data_, false, "le");
+        Tensor out(impl->hostData() <= other.impl->hostData(), false, "le");
 
         return out;
     }
@@ -445,10 +676,10 @@ class Tensor {
      * @brief Computes element-wise exponential of the tensor.
      */
     Tensor exp() const {
-        Tensor out(TensorMeta::exp(impl->data_), detail::recordOperation(impl->requiresGrad), "exp");
+        Tensor out(TensorMeta::exp(impl->hostData()), detail::recordOperation(impl->requiresGrad), "exp");
         if (out.impl->requiresGrad) {
             out.impl->prev = {impl};
-            out.impl->_backward = [expVal = out.impl->data_](const TensorImpl& node, const TensorMeta& incGrad) {
+            out.impl->_backward = [expVal = out.impl->hostData()](const TensorImpl& node, const TensorMeta& incGrad) {
                 node.prev[0]->accumulateGrad(incGrad * expVal);
             };
         }
@@ -473,14 +704,14 @@ class Tensor {
 
     /// Slice axes in order. Omitted trailing ranges select their entire axes.
     Tensor slice(const std::vector<Slice>& ranges) const {
-        auto plan = impl->data_.planSlice(ranges);
-        Tensor out(impl->data_.gatherSlice(plan), detail::recordOperation(impl->requiresGrad), "slice");
+        auto plan = impl->hostData().planSlice(ranges);
+        Tensor out(impl->hostData().gatherSlice(plan), detail::recordOperation(impl->requiresGrad), "slice");
         if (out.impl->requiresGrad) {
             out.impl->prev = {impl};
             out.impl->_backward = [plan = std::move(plan)](const TensorImpl& node, const TensorMeta& incoming) {
                 const auto& parent = node.prev[0];
                 if (parent->requiresGrad) {
-                    parent->accumulateGrad(parent->data_.scatterSlice(plan, incoming));
+                    parent->accumulateGrad(parent->hostData().scatterSlice(plan, incoming));
                 }
             };
         }
@@ -490,12 +721,12 @@ class Tensor {
     /// Slice one axis, keeping it in the output shape.
     Tensor slice(int axis, std::optional<int> start,
                  std::optional<int> stop, int step = 1) const {
-        return slice(impl->data_.axisSlice(axis, {start, stop, step}));
+        return slice(impl->hostData().axisSlice(axis, {start, stop, step}));
     }
 
     /// Change the shape without changing element order.
     Tensor reshape(std::vector<int> shape) const {
-        Tensor out(impl->data_.reshape(std::move(shape)), detail::recordOperation(impl->requiresGrad), "reshape");
+        Tensor out(impl->hostData().reshape(std::move(shape)), detail::recordOperation(impl->requiresGrad), "reshape");
         if (out.impl->requiresGrad) {
             out.impl->prev = {impl};
             out.impl->_backward = [](const TensorImpl& node, const TensorMeta& incoming) {
@@ -504,11 +735,11 @@ class Tensor {
 
                 // Reshape preserves flat order, so an existing gradient can receive the values directly.
                 auto& grad = parent->grad;
-                if (parent->hasGradient() && grad.hasSameShape(parent->data_) &&
+                if (parent->hasGradient() && grad.hasSameShape(parent->hostData()) &&
                     grad.rawData.size() == incoming.rawData.size()) {
                     parent->accumulateGradientValues([&](std::size_t i) { return incoming.rawData[i]; });
                 } else {
-                    parent->accumulateGrad(incoming.reshape(parent->data_.shape()));
+                    parent->accumulateGrad(incoming.reshape(parent->hostData().shape()));
                 }
             };
         }
@@ -517,9 +748,9 @@ class Tensor {
 
     /// Reorder all axes. Backward applies the inverse permutation to the incoming gradient.
     Tensor permute(const std::vector<int>& order) const {
-        Tensor out(impl->data_.permute(order), detail::recordOperation(impl->requiresGrad), "permute");
+        Tensor out(impl->hostData().permute(order), detail::recordOperation(impl->requiresGrad), "permute");
         if (out.impl->requiresGrad) {
-            const int rank = impl->data_.ndim();
+            const int rank = impl->hostData().ndim();
             std::vector<int> inverse(rank);
             for (int axis = 0; axis < rank; ++axis) {
                 inverse[TensorMeta::normalizeAxis(order[axis], rank)] = axis;
@@ -537,7 +768,7 @@ class Tensor {
      * @brief Returns the transpose of the tensor.
      */
     Tensor T() const {
-        Tensor out(impl->data_.T(), detail::recordOperation(impl->requiresGrad), "transpose");
+        Tensor out(impl->hostData().T(), detail::recordOperation(impl->requiresGrad), "transpose");
         if (out.impl->requiresGrad) {
             out.impl->prev = {impl};
             out.impl->_backward = [](const TensorImpl& node, const TensorMeta& incGrad) {
@@ -555,7 +786,7 @@ class Tensor {
      * @brief Computes matrix multiplication of two tensors.
      */
     static Tensor matmul(const Tensor& t1, const Tensor& t2) {
-        Tensor out(TensorMeta::matmul(t1.impl->data_, t2.impl->data_),
+        Tensor out(TensorMeta::matmul(t1.impl->hostData(), t2.impl->hostData()),
                    detail::recordOperation(t1.impl->requiresGrad || t2.impl->requiresGrad), "matmul");
         if (out.impl->requiresGrad) {
             out.impl->prev = {t1.impl, t2.impl};
@@ -564,9 +795,9 @@ class Tensor {
                 const auto& p1 = node.prev[1];
 
                 if (p0->requiresGrad)
-                    p0->accumulateGrad(TensorMeta::matmulGradient(p0->data_, p1->data_, incGrad, true));
+                    p0->accumulateGrad(TensorMeta::matmulGradient(p0->hostData(), p1->hostData(), incGrad, true));
                 if (p1->requiresGrad)
-                    p1->accumulateGrad(TensorMeta::matmulGradient(p0->data_, p1->data_, incGrad, false));
+                    p1->accumulateGrad(TensorMeta::matmulGradient(p0->hostData(), p1->hostData(), incGrad, false));
             };
         }
 
@@ -575,7 +806,7 @@ class Tensor {
 
     /// Raise each element to a scalar exponent.
     Tensor pow(double n) const {
-        Tensor out(TensorMeta::pow(impl->data_, n), detail::recordOperation(impl->requiresGrad), "pow");
+        Tensor out(TensorMeta::pow(impl->hostData(), n), detail::recordOperation(impl->requiresGrad), "pow");
         if (out.impl->requiresGrad) {
             out.impl->prev = {impl};
             out.impl->_backward = [n](const TensorImpl& node, const TensorMeta& incGrad) {
@@ -586,12 +817,12 @@ class Tensor {
                         p0->accumulateGrad(TensorMeta(incGrad.shape()));
                     } else if (n == 2) {
                         p0->accumulateGrad(TensorMeta::broadcast(
-                            p0->data_, incGrad, [](double value, double gradient) {
+                            p0->hostData(), incGrad, [](double value, double gradient) {
                                 return (value * 2.0) * gradient;
                             }));
                     } else {
                         p0->accumulateGrad(TensorMeta::broadcast(
-                            p0->data_, incGrad, [n](double value, double gradient) {
+                            p0->hostData(), incGrad, [n](double value, double gradient) {
                                 const double power = n == 3.0 ? value * value : std::pow(value, n - 1.0);
                                 return (power * n) * gradient;
                             }));
@@ -671,15 +902,15 @@ class Tensor {
 
     /// Compute the signed angle in radians using broadcast-compatible coordinates.
     static Tensor atan2(const Tensor& y, const Tensor& x) {
-        Tensor out(TensorMeta::atan2(y.impl->data_, x.impl->data_),
+        Tensor out(TensorMeta::atan2(y.impl->hostData(), x.impl->hostData()),
                    detail::recordOperation(y.impl->requiresGrad || x.impl->requiresGrad), "atan2");
         if (out.impl->requiresGrad) {
             out.impl->prev = {y.impl, x.impl};
             out.impl->_backward = [](const TensorImpl& node, const TensorMeta& incoming) {
                 const auto& y = node.prev[0];
                 const auto& x = node.prev[1];
-                if (y->requiresGrad) y->accumulateGrad(atan2Gradient(y->data_, x->data_, incoming, true));
-                if (x->requiresGrad) x->accumulateGrad(atan2Gradient(y->data_, x->data_, incoming, false));
+                if (y->requiresGrad) y->accumulateGrad(atan2Gradient(y->hostData(), x->hostData(), incoming, true));
+                if (x->requiresGrad) x->accumulateGrad(atan2Gradient(y->hostData(), x->hostData(), incoming, false));
             };
         }
         return out;
@@ -711,8 +942,7 @@ class Tensor {
      * @brief Performs backpropagation from this tensor.
      */
     void backward() {
-        impl->ensureGrad();
-        impl->grad.updateAll(1.0);
+        impl->seedGradient();
         impl->backward();
     }
 
@@ -727,14 +957,14 @@ class Tensor {
 
     /// Refill this tensor and clear its stored gradient.
     Tensor& init(std::string_view mode) {
-        impl->data_.init(mode);
+        impl->hostData().init(mode);
         zeroGrad();
         return *this;
     }
 
     template <typename Engine>
     Tensor& init(std::string_view mode, Engine& engine) {
-        impl->data_.init(mode, engine);
+        impl->hostData().init(mode, engine);
         zeroGrad();
         return *this;
     }
@@ -742,14 +972,14 @@ class Tensor {
     /**
      * @brief Retrieves the data of the tensor.
      */
-    TensorMeta fetchData() const { return impl->data_; }
+    TensorMeta fetchData() const { return detach(); }
 
     /// Subtract a scaled, accumulated gradient in place after backward.
     /// If no gradient has been materialized, leave the data unchanged.
     void applyGradient(double learningRate) { impl->applyGradient(learningRate); }
 
     void updateData(TensorMeta updatedData) {
-        if (!impl->data_.hasSameShape(updatedData)) {
+        if (!impl->hasSameShape(updatedData)) {
             throw std::invalid_argument("New tensor data must match the current shape");
         }
         impl->updateData(std::move(updatedData));
@@ -764,13 +994,20 @@ class Tensor {
      * @brief Updates the gradient with a new value.
      */
     void updateGrad(TensorMeta incGrad) {
-        if (!impl->data_.hasSameShape(incGrad)) {
+        if (!impl->hasSameShape(incGrad)) {
             throw std::invalid_argument("Gradient shape must match the tensor data shape");
         }
         impl->updateGrad(std::move(incGrad));
     }
 
    private:
+#ifdef RASH_ENABLE_CUDA
+    explicit Tensor(std::shared_ptr<TensorImpl> storage) : impl(std::move(storage)) { registerTensor(); }
+
+    void transferTo(int deviceIndex) {
+        if (device_idx() != deviceIndex) impl->commitTransfer(impl->prepareTransfer(deviceIndex));
+    }
+#endif
     static constexpr double ln2 = 0.69314718055994530942;
     static constexpr double ln10 = 2.30258509299404568402;
 
@@ -807,13 +1044,13 @@ class Tensor {
 
     template <typename Forward, typename Backward>
     Tensor unaryMath(Forward forward, const char* tag, Backward backward) const {
-        Tensor out(forward(impl->data_), detail::recordOperation(impl->requiresGrad), tag);
+        Tensor out(forward(impl->hostData()), detail::recordOperation(impl->requiresGrad), tag);
         if (out.impl->requiresGrad) {
             out.impl->prev = {impl};
             out.impl->_backward = [backward](const TensorImpl& node, const TensorMeta& incoming) {
                 const auto& parent = node.prev[0];
-                const auto& input = parent->data_.rawData;
-                const auto& output = node.data_.rawData;
+                const auto& input = parent->hostData().rawData;
+                const auto& output = node.hostData().rawData;
                 TensorMeta gradient(incoming.shape());
                 for (std::size_t i = 0; i < gradient.rawData.size(); ++i) {
                     gradient.rawData[i] = backward(input[i], output[i], incoming.rawData[i]);

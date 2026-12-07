@@ -63,10 +63,13 @@ class SGD {
             return;
         }
 
+#ifdef RASH_ENABLE_CUDA
+        for (const auto& parameter : parameters_) parameter->requireHost();
+#endif
         for (std::size_t p = 0; p < parameters_.size(); ++p) {
             auto& parameter = *parameters_[p];
             if (!parameter.hasGradient()) continue;
-            auto& values = parameter.data_.rawData;
+            auto& values = parameter.hostData().rawData;
             const auto& gradients = parameter.gradientForRead().rawData;
             auto& velocity = velocity_[p];
             for (std::size_t i = 0; i < values.size(); ++i) {
@@ -84,7 +87,7 @@ class SGD {
         if (momentum_ == 0.0) return;
         velocity_.reserve(parameters_.size());
         for (const auto& parameter : parameters_) {
-            velocity_.emplace_back(parameter->data_.rawData.size(), 0.0);
+            velocity_.emplace_back(parameter->hostData().rawData.size(), 0.0);
         }
     }
 
@@ -111,6 +114,9 @@ class Adam {
 
     /// Apply the stored gradients in place after backward.
     void step() {
+#ifdef RASH_ENABLE_CUDA
+        for (const auto& parameter : parameters_) parameter->requireHost();
+#endif
         for (std::size_t p = 0; p < parameters_.size(); ++p) {
             auto& parameter = *parameters_[p];
             if (!parameter.hasGradient()) continue;
@@ -120,7 +126,7 @@ class Adam {
             const double firstCorrection = 1.0 - state.beta1Power;
             const double secondCorrection = 1.0 - state.beta2Power;
 
-            auto& values = parameter.data_.rawData;
+            auto& values = parameter.hostData().rawData;
             const auto& gradients = parameter.gradientForRead().rawData;
             for (std::size_t i = 0; i < values.size(); ++i) {
                 const double gradient = gradients[i];
@@ -148,7 +154,7 @@ class Adam {
 
         state_.reserve(parameters_.size());
         for (const auto& parameter : parameters_) {
-            state_.emplace_back(parameter->data_.rawData.size());
+            state_.emplace_back(parameter->hostData().rawData.size());
         }
     }
 

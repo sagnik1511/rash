@@ -70,7 +70,7 @@ class AdaptiveAvgPool2d final : public Network {
     }
 
     Tensor forwardImpl(const Tensor& input, bool) override {
-        const auto& data = input.impl->data_;
+        const auto& data = input.impl->hostData();
         if (data.ndim() != 4 || data.size(2) <= 0 || data.size(3) <= 0) {
             throw std::invalid_argument("AdaptiveAvgPool2d expects [N, C, H, W] with positive spatial dimensions");
         }
@@ -90,7 +90,7 @@ class AdaptiveAvgPool2d final : public Network {
             result.impl->_backward = [geometry](const TensorImpl& node, const TensorMeta& incoming) {
                 const auto& input = node.prev[0];
                 if (!input->requiresGrad) return;
-                TensorMeta gradient(input->data_.shape());
+                TensorMeta gradient(input->hostData().shape());
                 geometry.eachBin([&](std::size_t index, std::size_t base, Window rows, Window columns) {
                     const double share = incoming.rawData[index] / elements(rows, columns);
                     geometry.eachValue(base, rows, columns, [&](std::size_t i) { gradient.rawData[i] += share; });

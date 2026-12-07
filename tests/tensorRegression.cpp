@@ -66,7 +66,7 @@ void largeGraphAndInPlaceUpdate() {
     Tensor parameter({2.0, -3.0}, {2}, true, "parameter");
     auto alias = parameter;
     const auto before = parameter.fetchData();
-    const double* storage = parameter.impl->data_.rawData.data();
+    const double* storage = parameter.impl->hostData().rawData.data();
     parameter.applyGradient(0.5);
     expect(parameter.fetchData(), {2}, {2, -3});
     parameter.updateGrad(TensorMeta({4.0, -2.0}, {2}));
@@ -74,7 +74,7 @@ void largeGraphAndInPlaceUpdate() {
     expect(alias.fetchData(), {2}, {0, -2});
     expect(before, {2}, {2, -3});
     expect(parameter.fetchGrad(), {2}, {4, -2});
-    require(parameter.impl->data_.rawData.data() == storage, "Gradient update replaced data storage");
+    require(parameter.impl->hostData().rawData.data() == storage, "Gradient update replaced data storage");
 }
 
 void elementwiseAndBroadcastGradients() {

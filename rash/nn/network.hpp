@@ -49,6 +49,23 @@ class Network {
     Tensor operator()(const Tensor& input) { return forward(input); }
     Tensor operator()(const Tensor& input, bool train) { return forward(input, train); }
 
+    /// Move all registered parameters and buffers, including child state, to a CUDA GPU.
+    Network& to_gpu(int deviceIndex = 0) {
+        TensorImpl::validateGpuIndex(deviceIndex);
+#ifdef RASH_ENABLE_CUDA
+        transferTo(deviceIndex);
+#endif
+        return *this;
+    }
+
+    /// Move all registered parameters and buffers, including child state, to CPU memory.
+    Network& to_cpu() {
+#ifdef RASH_ENABLE_CUDA
+        transferTo(-1);
+#endif
+        return *this;
+    }
+
     std::vector<Tensor> parameters() const {
         std::vector<Tensor> output;
         std::unordered_set<const TensorImpl*> seen;
@@ -122,11 +139,33 @@ class Network {
         const detail::InferenceGuard guard;
         auto result = run(false);
         // A passthrough can return a tensor that was tracked before this call.
-        if (result.impl->requiresGrad) return Tensor(result.fetchData(), false, result.impl->tag);
+        if (result.impl->requiresGrad) {
+#ifdef RASH_ENABLE_CUDA
+            if (result.device_idx() >= 0) {
+                detail::cuda::Buffer values(result.device_idx(), result.impl->deviceData().size());
+                detail::cuda::copy(result.impl->deviceData(), values);
+                return Tensor::fromDevice(result.shape(), std::move(values), false, result.impl->tag);
+            }
+#endif
+            return Tensor(result.fetchData(), false, result.impl->tag);
+        }
         return result;
     }
 
    private:
+#ifdef RASH_ENABLE_CUDA
+    void transferTo(int deviceIndex) {
+        std::vector<std::pair<TensorImpl*, TensorImpl::Transfer>> transfers;
+        std::unordered_set<const TensorImpl*> seen;
+        collectState<true>({}, seen, [&](const std::string&, const Tensor& tensor, bool) {
+            if (tensor.device_idx() != deviceIndex) {
+                transfers.emplace_back(tensor.impl.get(), tensor.impl->prepareTransfer(deviceIndex));
+            }
+        }, false);
+        for (auto& [tensor, transfer] : transfers) tensor->commitTransfer(std::move(transfer));
+    }
+#endif
+
     struct State {
         Tensor tensor;
         bool buffer;

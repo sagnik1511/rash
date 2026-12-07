@@ -98,7 +98,7 @@ static Result networkForward(int iterations, bool train) {
     Result result;
     for (int step = 1; step <= iterations; ++step) {
         auto output = model.forward({input}, train);
-        observe(output.impl->data_);
+        observe(output.impl->hostData());
         if (step == iterations) result.checksum = static_cast<double>(output.fetchData().sum());
         for (std::size_t checkpoint = 0; checkpoint < rssCheckpoints.size(); ++checkpoint) {
             if (step == rssCheckpoints[checkpoint]) result.rssMiB[checkpoint] = residentMemoryMiB();
@@ -354,8 +354,8 @@ static Result initialization(int iterations, const std::vector<int>& shape) {
 #else
         auto tensor = Tensor::rand(shape);
 #endif
-        observe(tensor.impl->data_);
-        result.checksum += static_cast<double>(tensor.impl->data_.rawData.size());
+        observe(tensor.impl->hostData());
+        result.checksum += static_cast<double>(tensor.impl->hostData().rawData.size());
         for (std::size_t checkpoint = 0; checkpoint < rssCheckpoints.size(); ++checkpoint) {
             if (step == rssCheckpoints[checkpoint]) result.rssMiB[checkpoint] = residentMemoryMiB();
         }

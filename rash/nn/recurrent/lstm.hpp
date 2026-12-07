@@ -26,7 +26,7 @@ class Lstm final : public recurrent_detail::Recurrent<recurrent_detail::Cell::ls
    private:
     Result withState(const Tensor& input, const Tensor* hidden, const Tensor* cell) {
         auto packed = runForward(trainingMode(), [&](bool) { return runSequence(input, hidden, cell, true); });
-        const auto& data = packed.impl->data_;
+        const auto& data = packed.impl->hostData();
         const int steps = data.size(1) - 1;
         const std::vector<int> stateShape{data.size(0), data.size(2)};
         auto finalHidden = packed.slice(1, steps - 1, steps).reshape(stateShape);

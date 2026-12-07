@@ -62,7 +62,7 @@ void run(rash::Network& layer, std::vector<int> shape, bool train, int steps, in
                 for (auto& parameter : params) parameter.zeroGrad();
                 output.backward();
             }
-            const auto& data = output.impl->data_.rawData;
+            const auto& data = output.impl->hostData().rawData;
             checksum += data[static_cast<std::size_t>(i) % data.size()];
         }
         return checksum;

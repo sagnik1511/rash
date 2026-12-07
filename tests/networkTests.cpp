@@ -267,10 +267,22 @@ void fitLinearModel(double rate) {
     }
 }
 
+void networkDeviceTransfers() {
+    Linear model(2, 1);
+    const auto weight = model.weight().detach();
+    require(&model.to_cpu() == &model, "CPU transfer changed the model reference");
+    expect(model.weight().detach(), {2, 1}, weight.rawData);
+    rash_test::expectError<std::invalid_argument>([&] { model.to_gpu(-1); }, "A negative GPU index was accepted");
+#ifndef RASH_ENABLE_CUDA
+    rash_test::expectError<std::runtime_error>([&] { model.to_gpu(); }, "The CPU build silently accepted a CUDA GPU");
+#endif
+}
+
 }  // namespace
 
 int main() {
     return rash_test::runCases({
+        {"network device transfers", networkDeviceTransfers},
         {"linear values, gradients, shapes, and modes", linearForwardAndGradients},
         {"seeded linear initialization", seededInitialization},
         {"shared parameters and graph lifetime", sharedParametersAndGraphLifetime},

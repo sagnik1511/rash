@@ -13,7 +13,7 @@ namespace rash::nn::criterion {
 
 /// Mean cross-entropy for logits and one class index per row of the final axis.
 inline Tensor crossEntropy(const Tensor& logits, const std::vector<int>& labels) {
-    const auto& values = logits.impl->data_;
+    const auto& values = logits.impl->hostData();
     if (values.ndim() == 0 || values.size(-1) == 0 || values.rawData.empty()) {
         throw std::invalid_argument("Cross-entropy requires nonempty logits with a class axis");
     }

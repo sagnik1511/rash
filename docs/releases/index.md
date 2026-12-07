@@ -26,7 +26,7 @@ Historical versions were assigned from Git history. Their status refers to the s
 | [0.0.0.15](0.0.0.15.md) | Committed | 2026-12-06 | [`1de2a8d`](https://github.com/sagnik1511/rash/commit/1de2a8d018115f93e6da0890d9889ea4c6cf3a75) | Fewer temporary buffers in elementwise backward |
 | [0.0.0.16](0.0.0.16.md) | Committed | 2026-12-06 | [`f75620b`](https://github.com/sagnik1511/rash/commit/f75620bad87928534b91a71bacd8eb0ee388fb42) | Shape-first tensor initialization and seedable random modes |
 | [0.0.0.17](0.0.0.17.md) | Committed | 2026-12-06 | [`4a7dae1`](https://github.com/sagnik1511/rash/commit/4a7dae1da76219e41843ea8f0468144faf2f1926) | Network and Linear modules with training and inference forward modes |
-| [0.0.0.18](0.0.0.18.md) | Pending | — | Working tree | Indexed data loading, file readers, neural-network layers, model checkpoints, losses, and metrics |
+| [0.0.0.18](0.0.0.18.md) | Pending | — | Working tree | Indexed data loading, file readers, neural-network layers, model checkpoints, losses, metrics, and optional CUDA for dense models |
 
 ## Maintain the history
 

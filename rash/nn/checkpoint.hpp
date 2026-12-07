@@ -145,7 +145,7 @@ inline void saveModel(const Network& model, const std::filesystem::path& path) {
     writeBytes(output, magic.data(), magic.size());
     writeInteger(output, fieldSize(state.size()));
     for (const auto& entry : state) {
-        const auto& data = entry.tensor.impl->data_;
+        const auto& data = entry.tensor.impl->hostData();
         const auto shape = data.shape();
         writeInteger(output, fieldSize(entry.name.size()));
         writeBytes(output, entry.name.data(), entry.name.size());
@@ -193,7 +193,7 @@ inline void loadModel(Network& model, const std::filesystem::path& path) {
             throw std::runtime_error("Unknown or duplicate RASH checkpoint state: " + name);
         }
         const auto& expected = state[entry->second];
-        const auto& data = expected.tensor.impl->data_;
+        const auto& data = expected.tensor.impl->hostData();
         const auto shape = data.shape();
         if (readInteger<std::uint32_t>(input) != static_cast<std::uint32_t>(expected.buffer) ||
             readInteger<std::uint32_t>(input) != shape.size()) {
@@ -215,7 +215,7 @@ inline void loadModel(Network& model, const std::filesystem::path& path) {
     }
 
     for (std::size_t i = 0; i < state.size(); ++i) {
-        state[i].tensor.impl->data_.rawData.swap(*pending[i]);
+        state[i].tensor.impl->hostData().rawData.swap(*pending[i]);
         state[i].tensor.zeroGrad();
     }
 }

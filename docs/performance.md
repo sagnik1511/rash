@@ -1573,3 +1573,49 @@ experiment=experiments/cats-dogs
 make "$experiment/train.cpp" SMALL=0 CXX=clang++ CXXFLAGS="-O3 -DNDEBUG"
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 /usr/bin/time -p ./build/bin/train train "$experiment" "$fresh_run" 40
 ```
+
+## Optional CUDA backend CPU comparison
+
+CUDA can keep dense model inputs, weights, activations, gradients, and updates on the device. This check measures the existing CPU build before and after adding the backend. Both builds disabled CUDA. The runs used Apple Clang 21, C++20, `-O3 -DNDEBUG`, and OpenBLAS 0.3.29 with one thread on macOS arm64. Values are medians from seven alternating runs against baseline `b79d957`. Output checksums matched across the pairs.
+
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Elapsed time | `linear-small` inference | **13.22 ms** | <span class="perf-result perf-slight-loss">13.27 ms</span> |
+| Peak RSS | `linear-small` inference | 2.22 MiB | 2.22 MiB |
+| Elapsed time | `linear-batch` forward and backward | **242.65 ms** | <span class="perf-result perf-slight-loss">247.53 ms</span> |
+| Peak RSS | `linear-batch` forward and backward | **3.39 MiB** | <span class="perf-result perf-slight-loss">3.41 MiB</span> |
+| Elapsed time | `conv-tile` forward and backward | 126.43 ms | <span class="perf-result perf-slight-gain"><strong>126.41 ms</strong></span> |
+| Peak RSS | `conv-tile` forward and backward | **3.64 MiB** | <span class="perf-result perf-slight-loss">3.66 MiB</span> |
+
+CUDA measurements are pending on NVIDIA hardware. The [Colab commands](tutorials/12-cuda.md#test-and-benchmark-in-colab) measure complete training steps and inference including transfers where selected. The table above describes the existing layer probes, whose training timings exclude optimizer updates.
+
+**Testing commands** · [Build the layer benchmark](#build-the-layer-benchmark)
+
+```sh
+OPENBLAS_NUM_THREADS=1 build/profile/layers linear-small eval
+OPENBLAS_NUM_THREADS=1 build/profile/layers linear-batch train
+OPENBLAS_NUM_THREADS=1 build/profile/layers conv-tile train
+```
+
+### Explicit GPU and CPU transfer methods
+
+The benchmark now calls `to_gpu(index)` only for CUDA work. Seven alternating CPU runs per case with batch 8, width 32, and 12,000 timed steps found matching checksums and median changes below 1.5%. The CUDA kernels were outside this comparison.
+
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Elapsed time | Inference, resident | **18.23 ms** | <span class="perf-result perf-slight-loss">18.49 ms</span> |
+| Elapsed time | Inference, transfer | 20.99 ms | <span class="perf-result perf-slight-gain"><strong>20.80 ms</strong></span> |
+| Elapsed time | Training, resident | 73.16 ms | <span class="perf-result perf-slight-gain"><strong>72.51 ms</strong></span> |
+| Elapsed time | Training, transfer | 77.25 ms | <span class="perf-result perf-slight-gain"><strong>76.90 ms</strong></span> |
+
+**Testing commands**
+
+```sh
+cmake -S . -B build/bench-cpu -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=20 -DRASH_BUILD_BACKEND_BENCHMARK=ON
+cmake --build build/bench-cpu --target rashBackendBench
+for mode in infer train; do
+  for placement in resident transfer; do
+    OPENBLAS_NUM_THREADS=1 build/bench-cpu/rashBackendBench cpu "$mode" 8 32 12000 "$placement"
+  done
+done
+```

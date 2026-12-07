@@ -59,7 +59,7 @@ void seededTensorInitialization() {
     Tensor weights({2, 3}, true);
     expect(weights.fetchData(), {2, 3}, {0, 0, 0, 0, 0, 0});
     auto alias = weights;
-    const auto* storage = weights.impl->data_.rawData.data();
+    const auto* storage = weights.impl->hostData().rawData.data();
 
     std::mt19937 engine(42);
     std::mt19937 reference(42);
@@ -69,7 +69,7 @@ void seededTensorInitialization() {
     for (double& value : expected) value = uniform(reference);
     require(weights.fetchData().rawData == expected, "Seeded uniform output differs from the reference");
     require(alias.fetchData().rawData == expected, "Initialization did not update a tensor alias");
-    require(weights.impl->data_.rawData.data() == storage, "Initialization replaced tensor storage");
+    require(weights.impl->hostData().rawData.data() == storage, "Initialization replaced tensor storage");
     require(weights.impl->requiresGrad && !weights.impl->hasGradient(), "Initialization changed gradient tracking");
 
     weights.pow(2).backward();
@@ -431,10 +431,24 @@ void reshapeGradients() {
     require(!plain.impl->requiresGrad && plain.impl->prev.empty(), "Plain reshape recorded a graph");
 }
 
+void cpuDeviceAndDetachedSnapshot() {
+    Tensor tensor({1, 2}, {2}, true, "tensor");
+    auto alias = tensor;
+    require(&tensor.to_cpu() == &tensor && alias.device_idx() == -1, "CPU transfer changed the tensor");
+    auto snapshot = tensor.detach();
+    snapshot.rawData[0] = 7;
+    expect(tensor.detach(), {2}, {1, 2});
+    expectError<std::invalid_argument>([&] { tensor.to_gpu(-1); }, "A negative GPU index was accepted");
+#ifndef RASH_ENABLE_CUDA
+    expectError<std::runtime_error>([&] { tensor.to_gpu(); }, "The CPU build silently accepted a CUDA device");
+#endif
+}
+
 }  // namespace
 
 int main() {
     return rash_test::runCases({
+        {"CPU device and detached snapshot", cpuDeviceAndDetachedSnapshot},
         {"seeded tensor initialization", seededTensorInitialization},
         {"unseeded and empty initialization", unseededAndEmptyInitialization},
         {"fresh graphs and constants", freshGraphsAndConstants},
