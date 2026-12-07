@@ -2103,7 +2103,7 @@
 
 <h1 id="build-with-neural-network-layers">Build with neural network layers<a class="headerlink" href="#build-with-neural-network-layers" title="Permanent link">&para;</a></h1>
 <p><a href="../">All tutorials</a> · <a href="../../api/spatial-sequence/#convolution-attention-batchnorm-and-dropout">Layer API</a> · <a href="../../api/shape-feature/#pooling">Pooling API</a> · <a href="../../api/shape-feature/#embedding-and-normalization">Embedding and normalization API</a> · <a href="../09-losses/">Next lesson</a></p>
-<p>A layer can own trainable parameters. Register it with <code>addModule</code> so the parent can set the training or inference mode of its children.</p>
+<p>A layer can own trainable parameters. Register it with <code>addModule</code> so the parent can set the training or inference mode of its children. The same layers and activations run on CUDA when you move the model and input to one GPU. See the <a href="../12-cuda/">CUDA training example and coverage</a>.</p>
 <div class="highlight"><pre><span></span><code>Image [N, C, H, W] → Conv2d → BatchNorm → ReLU → Dropout
 model.train() → model(image) → loss.backward() → optimizer.step()
 model.infer() → model(image) → prediction

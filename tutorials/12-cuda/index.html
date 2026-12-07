@@ -609,6 +609,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#benchmark-classification-training" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Benchmark classification training
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#profile-individual-layers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Profile individual layers
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#test-and-benchmark-in-colab" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1932,6 +1954,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#benchmark-classification-training" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Benchmark classification training
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#profile-individual-layers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Profile individual layers
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#test-and-benchmark-in-colab" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1969,52 +2013,54 @@
 
 <h1 id="run-a-rash-model-on-cuda">Run a RASH model on CUDA<a class="headerlink" href="#run-a-rash-model-on-cuda" title="Permanent link">&para;</a></h1>
 <p><a href="../">Tutorials</a> · <a href="../../api/devices/#devices-and-detached-data">Device API</a></p>
-<p>RASH has an optional FP64 CUDA backend for a dense network built from <code>Linear</code>, <code>ReLU</code>, mean squared error, and SGD with zero momentum. It runs the forward and backward computations, gradient accumulation, and parameter updates on the GPU. The CPU scheduler still determines the order of backward operations.</p>
+<p>RASH has an optional FP64 CUDA backend for all built-in neural network layers and activations. A model can run forward, mean squared error or multiclass cross-entropy, backward, gradient clipping, and SGD or Adam on GPU buffers. The CPU scheduler determines backward order. See <a href="../../api/devices/#cuda-layer-coverage">CUDA layer coverage</a> for supported calls and per-layer details.</p>
 <h2 id="when-cuda-helps">When CUDA helps<a class="headerlink" href="#when-cuda-helps" title="Permanent link">&para;</a></h2>
 <p>A dense layer performs the same multiply-and-add work across many examples and output features. CUDA runs these matrix products in parallel and reuses the previous layer's result in device memory. The GPU pays a cost for starting kernels and moving data between host and device. Larger batches and wider layers give each launch more work. Tiny models, single-example inference, and workloads dominated by reading or decoding files are candidates for a CPU comparison.</p>
 <p><img alt="Kaggle T4 training speedup over one OpenBLAS thread at fixed model width. At batch 32,768, resident training was 9.00 times as fast and training with per-batch transfers was 4.09 times as fast." src="../../diagrams/cuda-batch-speedup.svg" /></p>
 <p>In this sweep, the resident run placed inputs and targets on the GPU before timing. The transfer run prepared, uploaded, and read back results every step. Use the transfer case to estimate the cost of feeding batches from a CPU loader. Compare on the same model, precision, and workload with the CPU thread count you expect to use. See the <a href="../../performance/#kaggle-cuda-dense-benchmarks">Kaggle results</a> for timings and profiler details.</p>
 <h2 id="where-the-work-runs">Where the work runs<a class="headerlink" href="#where-the-work-runs" title="Permanent link">&para;</a></h2>
-<p><img alt="The CPU prepares batches and schedules the autograd graph. Model parameters, activations, and gradients stay in GPU memory during the step. Upload and host reads cross the device boundary." src="../../diagrams/cuda-training-placement.svg" /></p>
-<p>Move the model once, then upload each input batch and target batch from <code>TensorDataLoader</code> as needed. The forward pass, loss, gradient calculations, and plain SGD updates operate on device buffers. Keep intermediate tensors on that device and fetch a snapshot when you need a metric, a prediction, or a loss value for logging. Uploads and host reads can wait on the CUDA stream, so a read in every training step changes the measured latency.</p>
+<p><img alt="The CPU prepares batches and schedules the autograd graph. Model parameters, activations, gradients, and optimizer history stay in GPU memory during the step. Upload and host reads cross the device boundary." src="../../diagrams/cuda-training-placement.svg" /></p>
+<p>Move the model once, then upload each input batch and target batch from <code>TensorDataLoader</code> as needed. The optimizer keeps shared parameter handles and applies its updates to the same device storage used by the model. The forward pass, loss, gradient calculations, and optimizer updates operate on device buffers. SGD velocity and Adam moments and bias corrections stay on CUDA between updates. Keep intermediate tensors on that device and fetch a snapshot when you need a metric, a prediction, or a loss value for logging. Uploads and host reads can wait on the CUDA stream, so a read in every training step changes the measured latency.</p>
 <h2 id="move-the-model-and-batch">Move the model and batch<a class="headerlink" href="#move-the-model-and-batch" title="Permanent link">&para;</a></h2>
-<p>Call <code>to_gpu()</code> on the model and tensors to select the first visible CUDA GPU. Pass the same explicit index to all of them to use another device. Each model invocation uses one device. <code>Network::to_gpu()</code> moves registered parameters and buffers recursively, and existing tensor aliases see the move. Switching between GPUs currently stages the data through host memory.</p>
-<div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;iomanip&gt;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;iostream&gt;</span>
+<p>Call <code>to_gpu()</code> on the model and tensors to select the first visible CUDA GPU. Pass the same explicit index to all of them to use another device. Each model invocation uses one device. <code>Network::to_gpu()</code> moves registered parameters and buffers recursively, and existing tensor aliases see the move. Switching between GPUs stages the data through host memory. For classification, prepare class indices batch by batch and upload them alongside the inputs. The model can then compute the loss and update its weights without a host readback inside the step.</p>
+<div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;iostream&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string_view&gt;</span>
 
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/nn.hpp"</span>
 
 <span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">argc</span><span class="p">,</span><span class="w"> </span><span class="kt">char</span><span class="o">**</span><span class="w"> </span><span class="n">argv</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">argc</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="p">(</span><span class="n">argc</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="p">(</span><span class="n">argv</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="s">"gpu"</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">gpu</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">argc</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="p">(</span><span class="n">argv</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s">"gpu"</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">argc</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="n">gpu</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="n">cerr</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">"Usage: cuda-example [gpu]</span><span class="se">\n</span><span class="s">"</span><span class="p">;</span>
 <span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
 <span class="w">    </span><span class="p">}</span>
 
-<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">Linear</span><span class="w"> </span><span class="n">model</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
-<span class="w">    </span><span class="n">model</span><span class="p">.</span><span class="n">weight</span><span class="p">().</span><span class="n">updateData</span><span class="p">(</span><span class="n">rash</span><span class="o">::</span><span class="n">TensorMeta</span><span class="p">({</span><span class="mi">0</span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">}));</span>
-<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="n">batch</span><span class="p">({</span><span class="mi">-1</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">},</span><span class="w"> </span><span class="nb">false</span><span class="p">,</span><span class="w"> </span><span class="s">"inputs"</span><span class="p">);</span>
-<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="n">targets</span><span class="p">({</span><span class="mi">-1</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">},</span><span class="w"> </span><span class="nb">false</span><span class="p">,</span><span class="w"> </span><span class="s">"targets"</span><span class="p">);</span>
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">Linear</span><span class="w"> </span><span class="n">model</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">);</span>
+<span class="w">    </span><span class="n">model</span><span class="p">.</span><span class="n">weight</span><span class="p">().</span><span class="n">updateData</span><span class="p">(</span><span class="n">rash</span><span class="o">::</span><span class="n">TensorMeta</span><span class="p">({</span><span class="mf">0.0</span><span class="p">,</span><span class="w"> </span><span class="mf">0.0</span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">}));</span>
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="n">batch</span><span class="p">({</span><span class="mi">-2</span><span class="p">,</span><span class="w"> </span><span class="mi">-1</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">},</span><span class="w"> </span><span class="nb">false</span><span class="p">,</span><span class="w"> </span><span class="s">"inputs"</span><span class="p">);</span>
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">criterion</span><span class="o">::</span><span class="n">CrossEntropyLabels</span><span class="w"> </span><span class="n">labels</span><span class="p">({</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">},</span><span class="w"> </span><span class="mi">2</span><span class="p">);</span>
 
-<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">argc</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">gpu</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="n">model</span><span class="p">.</span><span class="n">to_gpu</span><span class="p">();</span>
 <span class="w">        </span><span class="n">batch</span><span class="p">.</span><span class="n">to_gpu</span><span class="p">();</span>
-<span class="w">        </span><span class="n">targets</span><span class="p">.</span><span class="n">to_gpu</span><span class="p">();</span>
+<span class="w">        </span><span class="n">labels</span><span class="p">.</span><span class="n">to_gpu</span><span class="p">();</span>
 <span class="w">    </span><span class="p">}</span>
 
 <span class="w">    </span><span class="n">model</span><span class="p">.</span><span class="n">train</span><span class="p">();</span>
-<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">SGD</span><span class="w"> </span><span class="n">optimizer</span><span class="p">(</span><span class="n">model</span><span class="p">.</span><span class="n">parameters</span><span class="p">(),</span><span class="w"> </span><span class="mf">0.3</span><span class="p">);</span>
-<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">step</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">step</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">40</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">step</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">Adam</span><span class="w"> </span><span class="n">optimizer</span><span class="p">(</span><span class="n">model</span><span class="p">.</span><span class="n">parameters</span><span class="p">(),</span><span class="w"> </span><span class="mf">0.1</span><span class="p">);</span>
+<span class="w">    </span><span class="c1">// Momentum SGD is also supported using SGD(model.parameters(), 0.1, 0.9).</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">step</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">step</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">60</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">step</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="n">optimizer</span><span class="p">.</span><span class="n">zeroGrad</span><span class="p">();</span>
-<span class="w">        </span><span class="k">auto</span><span class="w"> </span><span class="n">loss</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">criterion</span><span class="o">::</span><span class="n">meanSquaredError</span><span class="p">(</span><span class="n">model</span><span class="p">(</span><span class="n">batch</span><span class="p">),</span><span class="w"> </span><span class="n">targets</span><span class="p">);</span>
+<span class="w">        </span><span class="k">auto</span><span class="w"> </span><span class="n">loss</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">criterion</span><span class="o">::</span><span class="n">crossEntropy</span><span class="p">(</span><span class="n">model</span><span class="p">(</span><span class="n">batch</span><span class="p">),</span><span class="w"> </span><span class="n">labels</span><span class="p">);</span>
 <span class="w">        </span><span class="n">loss</span><span class="p">.</span><span class="n">backward</span><span class="p">();</span>
 <span class="w">        </span><span class="n">optimizer</span><span class="p">.</span><span class="n">step</span><span class="p">();</span>
 <span class="w">    </span><span class="p">}</span>
 
 <span class="w">    </span><span class="n">model</span><span class="p">.</span><span class="n">infer</span><span class="p">();</span>
-<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">TensorMeta</span><span class="w"> </span><span class="n">predictions</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">model</span><span class="p">(</span><span class="n">batch</span><span class="p">).</span><span class="n">detach</span><span class="p">();</span>
-<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">fixed</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">setprecision</span><span class="p">(</span><span class="mi">3</span><span class="p">);</span>
-<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">predictions</span><span class="p">.</span><span class="n">rawData</span><span class="p">)</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">'\n'</span><span class="p">;</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">TensorMeta</span><span class="w"> </span><span class="n">logits</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">model</span><span class="p">(</span><span class="n">batch</span><span class="p">).</span><span class="n">detach</span><span class="p">();</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">row</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">row</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">4</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">row</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="p">(</span><span class="n">logits</span><span class="p">.</span><span class="n">rawData</span><span class="p">[</span><span class="mi">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">row</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">logits</span><span class="p">.</span><span class="n">rawData</span><span class="p">[</span><span class="mi">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">row</span><span class="p">])</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">'\n'</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
 <span class="p">}</span>
 </code></pre></div>
 <p>Use the <a href="../#build-and-run-a-lesson">tutorial build command</a> for the CPU version. For the GPU version, save this example as <code>build/cuda-example.cpp</code> and <a href="#test-and-benchmark-on-kaggle">build the CUDA library on Kaggle</a> first. Then run the commands below from the repository root.</p>
@@ -2025,7 +2071,7 @@ c++<span class="w"> </span>-std<span class="o">=</span>c++20<span class="w"> </s
 <span class="w">  </span><span class="k">$(</span>pkg-config<span class="w"> </span>--libs<span class="w"> </span>openblas<span class="k">)</span><span class="w"> </span>-o<span class="w"> </span>build/cuda-example
 <span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>build/cuda-example<span class="w"> </span>gpu
 </code></pre></div>
-<p>The example prints <code>-1.000</code>, <code>1.000</code>, and <code>3.000</code> on separate lines.</p>
+<p>The example prints predicted classes <code>0</code>, <code>0</code>, <code>1</code>, and <code>1</code> on separate lines.</p>
 <table>
 <thead>
 <tr>
@@ -2047,8 +2093,8 @@ c++<span class="w"> </span>-std<span class="o">=</span>c++20<span class="w"> </s
 <td>Move model state and batches between training steps, after backward has consumed the current graph. Call <code>model.to_cpu()</code> for the current checkpoint routines.</td>
 </tr>
 <tr>
-<td>Use CPU-only operations</td>
-<td>Convolution, cross entropy, Adam, and general tensor arithmetic currently require CPU tensors. Keep a model using these operations on the CPU. Unsupported CUDA operations and mixed-device operands report errors.</td>
+<td>Compose layers and tensor operations</td>
+<td>Use the <a href="../../api/devices/#cuda-layer-coverage">supported layer and training APIs</a> for a GPU-resident graph. See the <a href="../../api/training/#loss-functions">loss API</a> for placement requirements. Most general tensor arithmetic still requires CPU tensors.</td>
 </tr>
 <tr>
 <td>Build for an NVIDIA runtime</td>
@@ -2071,13 +2117,34 @@ cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>
 <span class="w">  </span>-DCMAKE_BUILD_TYPE<span class="o">=</span>Release<span class="w"> </span>-DCMAKE_CXX_STANDARD<span class="o">=</span><span class="m">20</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-DCMAKE_CUDA_ARCHITECTURES<span class="o">=</span><span class="s2">"</span><span class="nv">$arch</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-DRASH_ENABLE_CUDA<span class="o">=</span>ON<span class="w"> </span>-DRASH_BUILD_BACKEND_BENCHMARK<span class="o">=</span>ON<span class="w"> </span>-DBUILD_TESTING<span class="o">=</span>ON
-cmake<span class="w"> </span>--build<span class="w"> </span>build/kaggle-cuda<span class="w"> </span>--target<span class="w"> </span>cudaTensorTests<span class="w"> </span>rashBackendBench<span class="w"> </span>--parallel<span class="w"> </span><span class="m">2</span>
+cmake<span class="w"> </span>--build<span class="w"> </span>build/kaggle-cuda<span class="w"> </span>--target<span class="w"> </span>cudaTensorTests<span class="w"> </span>rashBackendBench<span class="w"> </span>rashLayerBench<span class="w"> </span>rashTrainingBench<span class="w"> </span>--parallel<span class="w"> </span><span class="m">2</span>
 ./build/kaggle-cuda/cudaTensorTests
 
 python3<span class="w"> </span>benchmarks/compare_backends.py<span class="w"> </span>build/kaggle-cuda/rashBackendBench<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--batch<span class="w"> </span><span class="m">128</span><span class="w"> </span>--width<span class="w"> </span><span class="m">256</span><span class="w"> </span>--steps<span class="w"> </span><span class="m">40</span><span class="w"> </span>--repeats<span class="w"> </span><span class="m">5</span><span class="w"> </span>--cpu-threads<span class="w"> </span><span class="m">1</span><span class="w"> </span>--device<span class="w"> </span><span class="m">0</span>
 </code></pre></div>
-<p>On an image without OpenBLAS development files, install <code>libopenblas-dev</code> and <code>pkg-config</code> before configuring. The CUDA test compares predictions, losses, and gradients with the CPU path. With more than one visible GPU, it also exercises migration to the second device.</p>
+<p>On an image without OpenBLAS development files, install <code>libopenblas-dev</code> and <code>pkg-config</code> before configuring. The suite checks device placement, outputs, parameter and input gradients, attention modes, recurrent state gradients, and end-to-end classifier updates with Adam and momentum SGD. With two visible GPUs it also checks moving tensors, model state, and optimizer history to the second device.</p>
+<h2 id="benchmark-classification-training">Benchmark classification training<a class="headerlink" href="#benchmark-classification-training" title="Permanent link">&para;</a></h2>
+<p>Run these commands after building the Kaggle targets. Use the same batch size, width, and class count for CPU and CUDA. CUDA uploads the batch and prepared class indices before timing. The measured loop includes forward, cross-entropy, backward, and the optimizer update, with one final loss readback after timing.</p>
+<div class="highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span>
+<span class="k">for</span><span class="w"> </span>optimizer<span class="w"> </span><span class="k">in</span><span class="w"> </span>adam<span class="w"> </span>momentum<span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<span class="w">  </span>build/kaggle-cuda/rashTrainingBench<span class="w"> </span>cpu<span class="w"> </span><span class="s2">"</span><span class="nv">$optimizer</span><span class="s2">"</span><span class="w"> </span><span class="m">100</span><span class="w"> </span><span class="m">256</span><span class="w"> </span><span class="m">128</span><span class="w"> </span><span class="m">256</span>
+<span class="w">  </span>build/kaggle-cuda/rashTrainingBench<span class="w"> </span>cuda<span class="w"> </span><span class="s2">"</span><span class="nv">$optimizer</span><span class="s2">"</span><span class="w"> </span><span class="m">100</span><span class="w"> </span><span class="m">256</span><span class="w"> </span><span class="m">128</span><span class="w"> </span><span class="m">256</span>
+<span class="k">done</span>
+</code></pre></div>
+<h2 id="profile-individual-layers">Profile individual layers<a class="headerlink" href="#profile-individual-layers" title="Permanent link">&para;</a></h2>
+<p>Use <code>rashLayerBench</code> to time the same resident workload on CPU and CUDA. The timer includes forward and, in training mode, gradient reset and backward. The process reads the last output after timing. Embedding's immediate ID validation still waits for a device flag within each forward call.</p>
+<div class="highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span>
+<span class="k">for</span><span class="w"> </span>layer<span class="w"> </span><span class="k">in</span><span class="w"> </span>conv-tile<span class="w"> </span>attention-causal-long<span class="w"> </span>lstm<span class="w"> </span>batchnorm<span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<span class="w">  </span><span class="k">for</span><span class="w"> </span>mode<span class="w"> </span><span class="k">in</span><span class="w"> </span>train<span class="w"> </span>eval<span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span>backend<span class="w"> </span><span class="k">in</span><span class="w"> </span>cpu<span class="w"> </span>cuda<span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<span class="w">      </span><span class="nb">printf</span><span class="w"> </span><span class="s1">'%s %s %s '</span><span class="w"> </span><span class="s2">"</span><span class="nv">$layer</span><span class="s2">"</span><span class="w"> </span><span class="s2">"</span><span class="nv">$mode</span><span class="s2">"</span><span class="w"> </span><span class="s2">"</span><span class="nv">$backend</span><span class="s2">"</span>
+<span class="w">      </span>build/kaggle-cuda/rashLayerBench<span class="w"> </span><span class="s2">"</span><span class="nv">$layer</span><span class="s2">"</span><span class="w"> </span><span class="s2">"</span><span class="nv">$mode</span><span class="s2">"</span><span class="w"> </span><span class="s2">"</span><span class="nv">$backend</span><span class="s2">"</span>
+<span class="w">    </span><span class="k">done</span>
+<span class="w">  </span><span class="k">done</span>
+<span class="k">done</span>
+</code></pre></div>
+<p>The probe prints total milliseconds, step count, a checksum, and host peak RSS. Compare the checksums within floating-point tolerance. For Dropout, CPU and CUDA use different random masks. The <a href="../../performance/#cuda-layer-expansion">performance page</a> records the local CPU comparison and the status of GPU measurements.</p>
 <h2 id="test-and-benchmark-in-colab">Test and benchmark in Colab<a class="headerlink" href="#test-and-benchmark-in-colab" title="Permanent link">&para;</a></h2>
 <p>The <a href="../../performance/#kaggle-cuda-dense-benchmarks">Kaggle T4 results</a> show the measured CPU and CUDA timings, phase breakdown, and run settings.</p>
 <p>Select a GPU runtime and open a checkout containing the CUDA changes. Run this in a notebook cell, with the path in the first line set to the repository checkout. The commands require an NVIDIA GPU with stream-ordered memory allocation support and CUDA Toolkit 12 or newer with <code>nvcc</code>. The default build targets compute capability 7.5 and includes PTX for newer GPUs.</p>

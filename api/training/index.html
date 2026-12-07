@@ -1088,6 +1088,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#gradient-clipping" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Gradient clipping
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1910,6 +1921,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#gradient-clipping" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Gradient clipping
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1939,7 +1961,7 @@
 <p><a href="../../api/">API reference</a> · <a href="../../quickstart/">Quickstart</a></p>
 <h2 id="loss-functions">Loss functions<a class="headerlink" href="#loss-functions" title="Permanent link">&para;</a></h2>
 <p>Include <code>rash/nn/criterion.hpp</code>, <code>rash/nn.hpp</code>, or <code>rash/rash.hpp</code>. Each function in <code>rash::nn::criterion</code> returns one scalar mean. Call <code>backward()</code> on the loss to differentiate the prediction or logits. Tensor targets are treated as fixed data, even if they track gradients elsewhere.</p>
-<p>A loss is a scalar <code>Tensor</code> with shape <code>{1}</code>. Its gradient is propagated to the prediction or logits when tracking is enabled. Empty inputs and incompatible shapes raise <code>std::invalid_argument</code>. A class label outside the last axis raises <code>std::out_of_range</code>. CUDA support is limited to mean squared error with both tensors on the same device.</p>
+<p>A loss is a scalar <code>Tensor</code> with shape <code>{1}</code>. Its gradient is propagated to the prediction or logits when tracking is enabled. Empty inputs and incompatible shapes raise <code>std::invalid_argument</code>. A class label outside the last axis raises <code>std::out_of_range</code>. Mean squared error and multiclass cross-entropy support CUDA. Place the logits or predictions and any tensor targets on the same device.</p>
 <table>
 <thead>
 <tr>
@@ -1972,7 +1994,7 @@
 </tbody>
 </table>
 <p>The pointwise losses average over every element. Multiclass cross-entropy averages over rows. The cross-entropy functions take finite raw logits and compute the loss directly using numerically stable formulas. Apply Softmax or Sigmoid separately when you need probabilities for reporting. Inference with gradient recording disabled skips building a graph and saving derivatives.</p>
-<p>You can scale or add losses with tensor arithmetic and call <code>backward()</code> on the combined objective. Each loss multiplies its saved derivative by the scalar gradient from that objective. When losses share a prediction tensor, their contributions are added before the model propagates the gradient. The loss callback can transfer its derivative buffer when the prediction has no gradient buffer yet, or scale and add directly into an existing gradient. See the <a href="../../architecture/#backward-through-combined-losses">combined-loss flow</a> and <a href="../../performance/#loss-backward">buffer flow</a>.</p>
+<p>On CPU, you can scale or add losses with tensor arithmetic and call <code>backward()</code> on the combined objective. Each loss multiplies its saved derivative by the scalar gradient from that objective. When losses share a prediction tensor, their contributions are added before the model propagates the gradient. The loss callback can transfer its derivative buffer when the prediction has no gradient buffer yet, or scale and add directly into an existing gradient. See the <a href="../../architecture/#backward-through-combined-losses">combined-loss flow</a> and <a href="../../performance/#loss-backward">buffer flow</a>.</p>
 <h3 id="cross-entropy-loss">Cross-entropy loss<a class="headerlink" href="#cross-entropy-loss" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;iomanip&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;iostream&gt;</span>
@@ -1986,7 +2008,29 @@
 <span class="w">              </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">loss</span><span class="p">.</span><span class="n">detach</span><span class="p">().</span><span class="n">rawData</span><span class="p">.</span><span class="n">front</span><span class="p">()</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">'\n'</span><span class="p">;</span><span class="w">  </span><span class="c1">// 0.180925</span>
 <span class="p">}</span>
 </code></pre></div>
-<p>Existing code can still use <code>rash::nn::crossEntropy</code> via <code>rash/nn.hpp</code> or <code>rash/nn/losses/cross_entropy.hpp</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Label input</th>
+<th>Constraints and placement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>std::vector&lt;int&gt;</code> or braced indices</td>
+<td>Values are checked on CPU. When logits are on CUDA, the labels are uploaded for this call.</td>
+</tr>
+<tr>
+<td><code>Tensor</code></td>
+<td>The same device as the logits, with one finite integer index per row in flat order. CUDA checks the indices on-device and synchronizes once to read their validity. The labels are fixed inputs.</td>
+</tr>
+<tr>
+<td><code>CrossEntropyLabels(indices, classes)</code></td>
+<td>Validates a host vector once for a positive class count. Call <code>labels.to_gpu(index)</code> before the step to reuse the prepared device labels. Pass the same class count and number of rows as the logits. <code>labels.to_cpu()</code> moves the prepared values back.</td>
+</tr>
+</tbody>
+</table>
+<p>Prepared labels keep CUDA loss computation and backward free of label uploads and validation readbacks inside the step. See the <a href="../../tutorials/12-cuda/#move-the-model-and-batch">classification example</a>. The <code>rash::nn::crossEntropy</code> alias is available through <code>rash/nn.hpp</code> or <code>rash/nn/losses/cross_entropy.hpp</code>.</p>
 <h2 id="optimizers">Optimizers<a class="headerlink" href="#optimizers" title="Permanent link">&para;</a></h2>
 <p>Include <code>rash/nn/optimizers/optimizer.hpp</code> for SGD and Adam, or use <code>rash/nn.hpp</code>. Construct an optimizer once with an initializer list or vector of trainable tensor handles, such as <code>model.parameters()</code>. Each handle shares the parameter storage with your model. Listing two handles to the same tensor registers it once.</p>
 <table>
@@ -2006,7 +2050,7 @@
 <tr>
 <td><code>rash::nn::Adam({parameters}, learningRate = 0.001, beta1 = 0.9, beta2 = 0.999, epsilon = 1e-8)</code></td>
 <td>Tracks moving averages of the gradient and its square. It corrects their initial bias, then divides the corrected first moment by the square root of the corrected second moment plus epsilon.</td>
-<td>Two doubles, plus two beta powers per tensor</td>
+<td>Two doubles per element, plus four doubles per tensor for two alternating pairs of beta powers</td>
 </tr>
 </tbody>
 </table>
@@ -2020,13 +2064,61 @@
 <span class="n">loss</span><span class="p">.</span><span class="n">backward</span><span class="p">();</span><span class="w">    </span><span class="c1">// gradient {-2}</span>
 <span class="n">optimizer</span><span class="p">.</span><span class="n">step</span><span class="p">();</span><span class="w">   </span><span class="c1">// weight becomes 0.2</span>
 </code></pre></div>
-<p><code>zeroGrad()</code> and <code>step()</code> return <code>void</code>. For CUDA parameters, select SGD with zero momentum. The CPU implementation supports both SGD variants and Adam.</p>
+<p><code>zeroGrad()</code> and <code>step()</code> return <code>void</code>. Both SGD variants and Adam support CPU and CUDA parameters. The optimizer allocates history on the parameter's device when it first receives a gradient. Construct the optimizer before or after <code>model.to_gpu()</code>. After a parameter moves, the optimizer transfers its existing history on that parameter's next update. Keep the number of elements in each registered parameter fixed.</p>
 <ul>
 <li><code>optimizer.zeroGrad()</code> clears the registered tensors' stored gradients and preserves optimizer history.</li>
 <li><code>optimizer.step()</code> applies the stored gradients to the registered tensors in place, outside the autograd graph. The gradients remain available for inspection and can accumulate across multiple backward passes before a step.</li>
 <li>A parameter with no stored gradient is skipped. After a gradient has been stored, a zero gradient still counts as an update, so existing momentum or Adam history can continue to move that parameter.</li>
 </ul>
 <p>Use <code>zeroGrad()</code>, run the forward pass and <code>backward()</code>, then call <code>step()</code>. See the <a href="../../tutorials/04-training/">training tutorial</a> for a complete example.</p>
+<h2 id="gradient-clipping">Gradient clipping<a class="headerlink" href="#gradient-clipping" title="Permanent link">&para;</a></h2>
+<p>Include <code>rash/nn/optimizers/gradient_clipping.hpp</code> or <code>rash/nn.hpp</code>. Clip the accumulated gradients after backward and before the optimizer uses them.</p>
+<table>
+<thead>
+<tr>
+<th>Call</th>
+<th>Parameters and constraints</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>clipGradNorm(parameters, maxNorm)</code></td>
+<td>Trainable tensor handles on one device. <code>maxNorm</code> must be finite and nonnegative. The norm is the L2 norm across all their stored gradients.</td>
+<td>Returns the pre-clip norm as a <code>double</code>. If it exceeds the limit, all active gradients are multiplied by the same factor.</td>
+</tr>
+<tr>
+<td><code>clipGradValue(parameters, maxAbs)</code></td>
+<td>Same tensor requirements. <code>maxAbs</code> must be finite and nonnegative.</td>
+<td>Returns <code>void</code> and clamps each active gradient to <code>[-maxAbs, maxAbs]</code> in place.</td>
+</tr>
+</tbody>
+</table>
+<p>The parameter vector can come from <code>model.parameters()</code>. Shared handles count once. Tensors with absent or lazily cleared gradients are skipped, and a set with no active gradients has norm zero. A zero limit can clear finite gradients. Existing momentum or Adam history is still available to the next optimizer step.</p>
+<p>Norm clipping throws <code>std::domain_error</code> for nonfinite gradients before changing any gradient. For finite components whose combined norm exceeds the range of <code>double</code>, the reported norm is positive infinity and clipping still applies. Value clipping saturates infinities to the requested bounds and preserves NaNs.</p>
+<p>Both functions also support CUDA tensors. Norm clipping synchronizes to read two scalar reduction values. Value clipping queues device work, and both functions keep gradient storage on its current device.</p>
+<div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cmath&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/nn.hpp"</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="n">weights</span><span class="p">({</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="mi">2</span><span class="p">},</span><span class="w"> </span><span class="nb">true</span><span class="p">,</span><span class="w"> </span><span class="s">"weights"</span><span class="p">);</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="n">target</span><span class="p">({</span><span class="mi">-3</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="mi">2</span><span class="p">},</span><span class="w"> </span><span class="nb">false</span><span class="p">,</span><span class="w"> </span><span class="s">"target"</span><span class="p">);</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">parameters</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="o">&gt;</span><span class="p">{</span><span class="n">weights</span><span class="p">};</span>
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">SGD</span><span class="w"> </span><span class="n">optimizer</span><span class="p">(</span><span class="n">parameters</span><span class="p">,</span><span class="w"> </span><span class="mf">0.1</span><span class="p">);</span>
+
+<span class="w">    </span><span class="n">optimizer</span><span class="p">.</span><span class="n">zeroGrad</span><span class="p">();</span>
+<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">loss</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">criterion</span><span class="o">::</span><span class="n">meanSquaredError</span><span class="p">(</span><span class="n">weights</span><span class="p">,</span><span class="w"> </span><span class="n">target</span><span class="p">);</span>
+<span class="w">    </span><span class="n">loss</span><span class="p">.</span><span class="n">backward</span><span class="p">();</span><span class="w">  </span><span class="c1">// gradient {3, -4}</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">norm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">clipGradNorm</span><span class="p">(</span><span class="n">parameters</span><span class="p">,</span><span class="w"> </span><span class="mf">2.5</span><span class="p">);</span>
+<span class="w">    </span><span class="n">optimizer</span><span class="p">.</span><span class="n">step</span><span class="p">();</span><span class="w">  </span><span class="c1">// uses {1.5, -2} and updates weights to {-0.15, 0.2}</span>
+
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">values</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">weights</span><span class="p">.</span><span class="n">detach</span><span class="p">();</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">norm</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mf">5.0</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">abs</span><span class="p">(</span><span class="n">values</span><span class="p">.</span><span class="n">rawData</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">0.15</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-12</span>
+<span class="w">                       </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">abs</span><span class="p">(</span><span class="n">values</span><span class="p">.</span><span class="n">rawData</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">0.2</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-12</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<p><a href="../../tutorials/11-why-training-works/#animate-one-forward-backward-and-update-step">See both clipping methods on the quadratic example</a>.</p>
 
 
 

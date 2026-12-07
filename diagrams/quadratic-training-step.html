@@ -80,7 +80,7 @@
     .phase { margin: 0 0 .25rem; color: var(--accent); font-weight: 650; }
     .caption { color: var(--muted); font-size: .92rem; margin-top: .35rem; }
     .clip { display: flex; align-items: baseline; gap: .45rem; margin: .65rem 0; cursor: pointer; }
-    .clip input { accent-color: var(--update); }
+    .clip select { color: var(--ink); background: var(--paper); font: inherit; }
     table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
     th, td { padding: .3rem .35rem; border-bottom: 1px solid var(--line); text-align: right; }
     th:first-child { text-align: left; }
@@ -188,8 +188,12 @@
       <p id="explanation">The square feature is already computed. Only the weight and bias track gradients.</p>
     </section>
     <label class="clip">
-      <input id="clip" type="checkbox">
-      Compare with elementwise gradient clipping at ±2
+      Gradient clipping
+      <select id="clip">
+        <option value="none">None</option>
+        <option value="value">Value limit ±2</option>
+        <option value="norm">Global L2 norm limit 2</option>
+      </select>
     </label>
     <div class="updates" id="update-details" hidden>
       <table aria-label="First SGD update with a learning rate of 0.5">
@@ -251,10 +255,20 @@
       return { predictionGradients, gradients };
     }
 
-    function stepParameter(before, raw, clipping) {
-      const used = clipping ? Math.max(-clipLimit, Math.min(clipLimit, raw)) : raw;
+    function clippedGradients(gradients, mode) {
+      if (mode === 'none') return gradients;
+      const norm = Math.hypot(gradients.weight, gradients.bias);
+      const scale = norm > clipLimit ? clipLimit / norm : 1;
+      return Object.fromEntries(parameterNames.map(name => {
+        const gradient = gradients[name];
+        const used = mode === 'norm' ? gradient * scale : Math.max(-clipLimit, Math.min(clipLimit, gradient));
+        return [name, used];
+      }));
+    }
+
+    function stepParameter(before, used) {
       const change = -learningRate * used;
-      return { used, change, after: before + change };
+      return { change, after: before + change };
     }
 
     function train(clipping) {
@@ -262,15 +276,16 @@
       for (let count = 0; count < checkpoints.at(-1); count++) {
         const { parameters, residuals } = history.at(-1);
         const { gradients } = backward(residuals);
+        const used = clippedGradients(gradients, clipping);
         const after = Object.fromEntries(parameterNames.map(name =>
-          [name, stepParameter(parameters[name], gradients[name], clipping).after]));
+          [name, stepParameter(parameters[name], used[name]).after]));
         history.push(forward(after));
       }
       return history;
     }
 
-    const histories = [train(false), train(true)];
-    const { predictions, residuals, mse, loss } = histories[0][0];
+    const histories = { none: train('none'), value: train('value'), norm: train('norm') };
+    const { predictions, residuals, mse, loss } = histories.none[0];
     const { predictionGradients, gradients } = backward(residuals);
 
     const number = value => Number(value.toFixed(4)).toString().replace('-', '−');
@@ -325,9 +340,11 @@
     let playback;
 
     function updateParameters() {
+      const clipped = clippedGradients(gradients, clip.value);
       const rows = parameterNames.map(name => {
         const raw = gradients[name];
-        const { used, change, after } = stepParameter(initial[name], raw, clip.checked);
+        const used = clipped[name];
+        const { change, after } = stepParameter(initial[name], used);
         const row = document.createElement('tr');
         const label = document.createElement('th');
         label.scope = 'row';
@@ -370,7 +387,7 @@
       const checkpointIndex = step - steps.length;
       const pass = checkpoints[checkpointIndex];
       const nextForward = pass === 1;
-      const history = histories[Number(clip.checked)];
+      const history = histories[clip.value];
       const updating = step === steps.length - 1;
       const [phase, title, explanation] = steps[step] ?? (nextForward
         ? ['Forward', 'Run forward again with the updated weights',
@@ -381,11 +398,13 @@
       graph.dataset.phase = stage.dataset.phase = phase.toLowerCase();
       document.getElementById('phase').textContent = phase;
       document.getElementById('step-title').textContent = title;
-      const clipExplanation = clip.checked
-        ? 'In this comparison, each gradient is limited to [−2, 2] before the update.'
-        : 'RASH SGD uses the raw gradients from backward.';
+      const clipExplanations = {
+        none: 'SGD uses the raw gradients from backward.',
+        value: 'clipGradValue limits each gradient to [−2, 2] before SGD.',
+        norm: `clipGradNorm scales both gradients by 2 / ${number(Math.hypot(gradients.weight, gradients.bias))} before SGD.`
+      };
       document.getElementById('explanation').textContent =
-        explanation + (phase === 'Update' ? ' ' + clipExplanation : '');
+        explanation + (phase === 'Update' ? ' ' + clipExplanations[clip.value] : '');
       slider.value = step;
       slider.setAttribute('aria-valuetext', `Step ${step + 1} of ${frameCount}, ${phase}, ${title}`);
       document.getElementById('frame-count').textContent = `${step + 1} of ${frameCount}`;

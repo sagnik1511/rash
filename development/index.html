@@ -1235,6 +1235,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#test-cuda-layers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Test CUDA layers
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#compact-build-verification" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2019,6 +2030,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#test-cuda-layers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Test CUDA layers
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#compact-build-verification" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2185,6 +2207,8 @@ ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/cpp17<span 
 cmake<span class="w"> </span>--build<span class="w"> </span>build/sanitized<span class="w"> </span>--target<span class="w"> </span>tensorMetaTests<span class="w"> </span>tensorTests<span class="w"> </span>tensorRegression
 ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/sanitized<span class="w"> </span>-L<span class="w"> </span><span class="s1">'^tensor$'</span><span class="w"> </span>--output-on-failure
 </code></pre></div>
+<h2 id="test-cuda-layers">Test CUDA layers<a class="headerlink" href="#test-cuda-layers" title="Permanent link">&para;</a></h2>
+<p>With an NVIDIA runtime, configure with <code>-DRASH_ENABLE_CUDA=ON</code>, then build and run <code>cudaTensorTests</code>. This suite compares layer outputs, input and parameter gradients, and a composed training step against CPU results. It exercises train and inference modes, recurrent state, and invalid mixed-device calls. See the <a href="../tutorials/12-cuda/#test-and-benchmark-on-kaggle">Kaggle commands</a>.</p>
 <h2 id="compact-build-verification">Compact build verification<a class="headerlink" href="#compact-build-verification" title="Permanent link">&para;</a></h2>
 <p>Fresh CMake builds enable compact linking for executables that link <code>RASH::rash</code> on supported macOS, Linux, and MinGW toolchains. The Makefile enables it on the same platforms. Use <code>-DRASH_SMALL_BINARIES=OFF</code> or <code>SMALL=0</code> when you need linker symbols for debugging.</p>
 <h2 id="performance-check-before-handoff">Performance check before handoff<a class="headerlink" href="#performance-check-before-handoff" title="Permanent link">&para;</a></h2>

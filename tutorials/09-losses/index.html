@@ -1913,6 +1913,7 @@
 </tr>
 </tbody>
 </table>
+<p>Mean squared error and multiclass cross-entropy also support CUDA. The <a href="../12-cuda/#move-the-model-and-batch">CUDA tutorial</a> shows how to prepare class indices and train with Adam or momentum SGD on the device.</p>
 <h2 id="backpropagate-once-through-a-weighted-objective">Backpropagate once through a weighted objective<a class="headerlink" href="#backpropagate-once-through-a-weighted-objective" title="Permanent link">&para;</a></h2>
 <p>The first part of this program combines MSE and MAE on the same predictions. The second part shows how to call the two classification losses on raw logits. Save the program as <code>build/tutorials/losses.cpp</code>.</p>
 <div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;iostream&gt;</span>

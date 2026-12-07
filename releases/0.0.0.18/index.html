@@ -1985,6 +1985,15 @@
 <li>
 <p>Add optional FP64 CUDA support for <code>Linear</code>, ReLU, mean squared error, and plain SGD. See the <a href="../../tutorials/12-cuda/">device API and Colab benchmark</a>.</p>
 </li>
+<li>
+<p>Add global L2 and per-element gradient clipping for CPU and CUDA tensors. See the <a href="../../api/training/#gradient-clipping">gradient clipping API</a>.</p>
+</li>
+<li>
+<p>Extend CUDA forward and backward to every built-in neural network layer and activation. See the <a href="../../api/devices/#cuda-layer-coverage">device coverage table</a>.</p>
+</li>
+<li>
+<p>Add CUDA multiclass cross-entropy, Adam, and momentum SGD. Prepared class labels and optimizer history stay on the selected GPU through the training step. See the <a href="../../tutorials/12-cuda/#move-the-model-and-batch">CUDA classification tutorial</a>.</p>
+</li>
 </ul>
 <h2 id="verification">Verification<a class="headerlink" href="#verification" title="Permanent link">&para;</a></h2>
 <p>All fifteen CTest entries passed locally on macOS with Apple Clang in C++17 mode and GCC 14 in C++20 mode. The loader and all four file-reader suites passed under AddressSanitizer and UndefinedBehaviorSanitizer. The CSV and PNG tutorial examples ran in both language modes, and the strict Zensical build passed. The optional adapter was also exercised locally with PNG and JPEG fixtures. Linux, Windows, and Docker verification remain in CI.</p>
@@ -2014,6 +2023,9 @@
 <p>Resize2d and Reshape passed all eighteen default CTest entries on macOS with Apple Clang C++17 and GCC 14 C++20. The layer and image-file suites passed AddressSanitizer and UndefinedBehaviorSanitizer. The resize and reshape example matched its documented output in both language modes, and the strict Zensical build passed.</p>
 <p>The six training and inference optimizations passed all eighteen default CTest entries on macOS in Apple Clang C++17 and GCC 14 C++20. The layer, tensor, tensor regression, and optimizer suites passed AddressSanitizer and UndefinedBehaviorSanitizer. The folded Conv and BatchNorm example matched its expected output in both modes, and the strict Zensical build passed.</p>
 <p>After the CUDA backend was added, all 18 default CPU CTest entries passed with Apple Clang in C++17 and C++20. On Kaggle, commit <code>6dcb504</code> built with GCC 13.3, C++20, and CUDA Toolkit 13.0.88. The CUDA correctness binary passed on the T4 runtime. CPU and CUDA agreed on benchmark checksums and phase-sweep final losses. See the <a href="../../performance/#kaggle-cuda-dense-benchmarks">Kaggle CUDA dense benchmarks</a> for timings and profiler results. CUDA C++17 and long-run GPU memory verification remain open.</p>
+<p>Gradient clipping passed the 18-entry CPU suites in C++17 and C++20. CUDA syntax and mock parity checks passed locally. The updated clipping kernels still need NVIDIA runtime verification. The <a href="../../performance/#in-place-gradient-clipping">clipping benchmark</a> records the CPU comparison.</p>
+<p>The CUDA layer expansion passed all 18 CPU CTest entries in C++17 and C++20. Serial CUDA-kernel emulation passed CPU parity checks under AddressSanitizer and UndefinedBehaviorSanitizer. Clang accepted the CUDA sources against local SDK declarations. A real CUDA Toolkit build, execution, and timing on NVIDIA hardware are pending.</p>
+<p>The classification and stateful optimizer changes passed all 18 CPU CTest entries in C++17 and C++20. Serial CUDA emulation matched the CPU for multiclass loss and gradients, optimizer history after device moves, and a complete classifier training loop under AddressSanitizer and UndefinedBehaviorSanitizer. Clang accepted the CUDA sources against local SDK declarations. NVIDIA execution and timing are pending.</p>
 
 
 

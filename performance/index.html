@@ -2025,6 +2025,39 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#in-place-gradient-clipping" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        In-place gradient clipping
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cuda-layer-expansion" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        CUDA layer expansion
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cuda-classification-with-stateful-optimizers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        CUDA classification with stateful optimizers
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -3605,6 +3638,39 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#in-place-gradient-clipping" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        In-place gradient clipping
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cuda-layer-expansion" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        CUDA layer expansion
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cuda-classification-with-stateful-optimizers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        CUDA classification with stateful optimizers
+      </span>
+    </span>
+  </a>
   
 </li>
       
@@ -7806,6 +7872,193 @@ valgrind<span class="w"> </span>--tool<span class="o">=</span>callgrind<span cla
 callgrind_annotate<span class="w"> </span>--inclusive<span class="o">=</span>yes<span class="w"> </span>build/profile/cpu-train-transfer.callgrind
 </code></pre></div>
 <p>The run covers the dense FP64 training path and in-memory batch preparation. Long-run CUDA memory stability, CUDA C++17, a multithreaded CPU comparison, and real-data training remain open.</p>
+<h2 id="in-place-gradient-clipping">In-place gradient clipping<a class="headerlink" href="#in-place-gradient-clipping" title="Permanent link">&para;</a></h2>
+<p>Both clipping APIs work on the stored gradients. The CPU probe compares copying gradients with <code>fetchGrad()</code>, clipping the copies, and writing them back with <code>updateGrad()</code> against clipping in place. The norm versions use the same scaled L2 reduction. Each run clips four tensors with 131,072 doubles each, using a limit of 2. Gradient setup is outside the timer.</p>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Details</th>
+<th style="text-align: right;">Snapshot round trip</th>
+<th style="text-align: right;">In place</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Elapsed time</td>
+<td>Global L2 norm</td>
+<td style="text-align: right;">59.00 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>55.98 ms</strong> <small>↓ 5.1%</small></span></td>
+</tr>
+<tr>
+<td>Peak RSS</td>
+<td>Global L2 norm</td>
+<td style="text-align: right;">18.14 MiB</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>12.14 MiB</strong> <small>↓ 33.1%</small></span></td>
+</tr>
+<tr>
+<td>Elapsed time</td>
+<td>Per-element value</td>
+<td style="text-align: right;">8.78 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>4.49 ms</strong> <small>↓ 48.8%</small></span></td>
+</tr>
+<tr>
+<td>Peak RSS</td>
+<td>Per-element value</td>
+<td style="text-align: right;">18.14 MiB</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>12.14 MiB</strong> <small>↓ 33.1%</small></span></td>
+</tr>
+</tbody>
+</table>
+<p>Results are medians of seven alternating runs for each method. The probe timed 50 calls after three warmups, with identical squared-gradient checksums. It used Apple Clang 21, C++20, <code>-O3 -DNDEBUG</code>, and one OpenBLAS thread on macOS arm64.</p>
+<p>The CUDA norm path reuses up to 16 KiB for partial reductions within a call and synchronizes once to read two doubles. CUDA value clipping queues one kernel per active gradient and uses the existing gradient buffers. NVIDIA execution and profiling of these new clipping paths remain pending.</p>
+<p><strong>Testing commands</strong></p>
+<div class="highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>build/profile
+<span class="s2">"</span><span class="si">${</span><span class="nv">CXX</span><span class="k">:-</span><span class="nv">c</span><span class="p">++</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span>-std<span class="o">=</span>c++20<span class="w"> </span>-O3<span class="w"> </span>-DNDEBUG<span class="w"> </span>-I.<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>benchmarks/gradientClipProfile.cpp<span class="w"> </span><span class="k">$(</span>pkg-config<span class="w"> </span>--cflags-only-I<span class="w"> </span>--libs<span class="w"> </span>openblas<span class="k">)</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-o<span class="w"> </span>build/profile/gradient-clip
+<span class="k">for</span><span class="w"> </span>method<span class="w"> </span><span class="k">in</span><span class="w"> </span>norm<span class="w"> </span>value<span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<span class="w">  </span><span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>build/profile/gradient-clip<span class="w"> </span><span class="s2">"</span><span class="nv">$method</span><span class="s2">"</span><span class="w"> </span>snapshot
+<span class="w">  </span><span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>build/profile/gradient-clip<span class="w"> </span><span class="s2">"</span><span class="nv">$method</span><span class="s2">"</span><span class="w"> </span>in-place
+<span class="k">done</span>
+</code></pre></div>
+<p>The command prints elapsed milliseconds, peak RSS bytes on macOS, and a checksum for the clipped gradients.</p>
+<h2 id="cuda-layer-expansion">CUDA layer expansion<a class="headerlink" href="#cuda-layer-expansion" title="Permanent link">&para;</a></h2>
+<p>The new layer dispatches preserve the CPU kernels. On CUDA, attention reuses the score allocation for Softmax, direct convolution avoids an unfolded input buffer, and Dropout regenerates its mask from a saved seed. Recurrent layers batch the input projections across steps and keep the hidden and cell gradient carries on the device. Recurrent workspace grows with batch, sequence length, and gate width. Dense attention stores a score per query and key for every head.</p>
+<p>The table reports CPU-only medians from seven alternating runs per workload, with the same benchmark source compiled against the working tree before this change and against the final implementation. Both builds used Apple Clang 21, C++20, <code>-O3 -DNDEBUG</code>, and one OpenBLAS 0.3.29 thread on macOS arm64. The sampled checksums matched.</p>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Details</th>
+<th style="text-align: right;">Before</th>
+<th style="text-align: right;">After</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Elapsed time</td>
+<td>Conv2d, training</td>
+<td style="text-align: right;">127.85 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-slight-loss">128.28 ms</span></td>
+</tr>
+<tr>
+<td>Peak RSS</td>
+<td>Conv2d, training</td>
+<td style="text-align: right;">3.66 MiB</td>
+<td style="text-align: right;">3.66 MiB</td>
+</tr>
+<tr>
+<td>Elapsed time</td>
+<td>Causal attention, training</td>
+<td style="text-align: right;">223.38 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-slight-gain"><strong>223.27 ms</strong></span></td>
+</tr>
+<tr>
+<td>Peak RSS</td>
+<td>Causal attention, training</td>
+<td style="text-align: right;">7.27 MiB</td>
+<td style="text-align: right;"><span class="perf-result perf-slight-loss">7.28 MiB</span></td>
+</tr>
+<tr>
+<td>Elapsed time</td>
+<td>Lstm, training</td>
+<td style="text-align: right;">119.30 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-slight-gain"><strong>118.84 ms</strong></span></td>
+</tr>
+<tr>
+<td>Peak RSS</td>
+<td>Lstm, training</td>
+<td style="text-align: right;">3.36 MiB</td>
+<td style="text-align: right;">3.36 MiB</td>
+</tr>
+<tr>
+<td>Elapsed time</td>
+<td>BatchNorm, training</td>
+<td style="text-align: right;">51.78 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-slight-gain"><strong>51.61 ms</strong></span></td>
+</tr>
+<tr>
+<td>Peak RSS</td>
+<td>BatchNorm, training</td>
+<td style="text-align: right;">3.52 MiB</td>
+<td style="text-align: right;"><span class="perf-result perf-slight-loss">3.55 MiB</span></td>
+</tr>
+<tr>
+<td>Elapsed time</td>
+<td>Reshape, inference</td>
+<td style="text-align: right;">0.98 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-slight-gain"><strong>0.97 ms</strong></span></td>
+</tr>
+<tr>
+<td>Peak RSS</td>
+<td>Reshape, inference</td>
+<td style="text-align: right;">2.56 MiB</td>
+<td style="text-align: right;">2.56 MiB</td>
+</tr>
+</tbody>
+</table>
+<p>The largest absolute timing difference was 0.46 ms over a complete run. Peak host RSS differed by at most 0.03 MiB across these cases.</p>
+<p><strong>Testing commands</strong></p>
+<div class="highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>build/profile
+<span class="s2">"</span><span class="si">${</span><span class="nv">CXX</span><span class="k">:-</span><span class="nv">c</span><span class="p">++</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span>-std<span class="o">=</span>c++20<span class="w"> </span>-O3<span class="w"> </span>-DNDEBUG<span class="w"> </span>-I.<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>benchmarks/layerProfile.cpp<span class="w"> </span><span class="k">$(</span>pkg-config<span class="w"> </span>--cflags-only-I<span class="w"> </span>--libs<span class="w"> </span>openblas<span class="k">)</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-o<span class="w"> </span>build/profile/layers
+<span class="nb">export</span><span class="w"> </span><span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span>
+<span class="k">for</span><span class="w"> </span>layer<span class="w"> </span><span class="k">in</span><span class="w"> </span>conv-tile<span class="w"> </span>attention-causal-long<span class="w"> </span>lstm<span class="w"> </span>batchnorm<span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<span class="w">  </span>build/profile/layers<span class="w"> </span><span class="s2">"</span><span class="nv">$layer</span><span class="s2">"</span><span class="w"> </span>train
+<span class="k">done</span>
+build/profile/layers<span class="w"> </span>reshape<span class="w"> </span><span class="nb">eval</span>
+</code></pre></div>
+<p>Use the <a href="../tutorials/12-cuda/#profile-individual-layers">resident layer commands</a> to collect CUDA and CPU timings from the same NVIDIA build. GPU timings and device-memory measurements are pending.</p>
+<h2 id="cuda-classification-with-stateful-optimizers">CUDA classification with stateful optimizers<a class="headerlink" href="#cuda-classification-with-stateful-optimizers" title="Permanent link">&para;</a></h2>
+<p>Cross-entropy reduces each row on-device and saves its logits derivative only when backward is tracked. The loss callback scales and reuses that buffer, or adds its scaled values directly to an accumulated gradient. Prepared class indices upload once per batch. Adam updates its moments and weights in one kernel per parameter using alternating device slots for the beta powers. Momentum SGD updates velocity and weights together. Both use a cleared gradient as zero without writing a zero-filled gradient array.</p>
+<p>The CPU comparison uses the same benchmark source with the pre-change and updated library headers. These are medians from seven alternating runs per optimizer on macOS arm64, with Apple Clang 21, C++20, <code>-O3 -DNDEBUG</code>, and one OpenBLAS 0.3.29 thread. Each run times 1,200 classification steps after 10 warmups with batch 128, input width 32, and 128 classes. Final losses matched.</p>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Details</th>
+<th style="text-align: right;">Before</th>
+<th style="text-align: right;">After</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Elapsed time</td>
+<td>Adam</td>
+<td style="text-align: right;">659.07 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-slight-loss">675.44 ms</span></td>
+</tr>
+<tr>
+<td>Peak host RSS</td>
+<td>Adam</td>
+<td style="text-align: right;">3.25 MiB</td>
+<td style="text-align: right;"><span class="perf-result perf-slight-gain"><strong>3.22 MiB</strong></span></td>
+</tr>
+<tr>
+<td>Elapsed time</td>
+<td>Momentum SGD</td>
+<td style="text-align: right;">571.77 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-slight-gain"><strong>552.00 ms</strong></span></td>
+</tr>
+<tr>
+<td>Peak host RSS</td>
+<td>Momentum SGD</td>
+<td style="text-align: right;">3.20 MiB</td>
+<td style="text-align: right;"><span class="perf-result perf-slight-gain"><strong>3.16 MiB</strong></span></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Testing commands</strong></p>
+<div class="highlight"><pre><span></span><code>cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build/classification-profile<span class="w"> </span>-DCMAKE_BUILD_TYPE<span class="o">=</span>Release<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-DCMAKE_CXX_STANDARD<span class="o">=</span><span class="m">20</span><span class="w"> </span>-DRASH_BUILD_BACKEND_BENCHMARK<span class="o">=</span>ON
+cmake<span class="w"> </span>--build<span class="w"> </span>build/classification-profile<span class="w"> </span>--target<span class="w"> </span>rashTrainingBench
+<span class="k">for</span><span class="w"> </span>optimizer<span class="w"> </span><span class="k">in</span><span class="w"> </span>adam<span class="w"> </span>momentum<span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<span class="w">  </span><span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>build/classification-profile/rashTrainingBench<span class="w"> </span>cpu<span class="w"> </span><span class="s2">"</span><span class="nv">$optimizer</span><span class="s2">"</span><span class="w"> </span><span class="m">1200</span>
+<span class="k">done</span>
+</code></pre></div>
+<p>The <a href="../tutorials/12-cuda/#benchmark-classification-training">Kaggle benchmark</a> measures the same stages on NVIDIA hardware. GPU timings and device-memory measurements are pending.</p>
 
 
 

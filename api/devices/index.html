@@ -1115,6 +1115,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#cuda-layer-coverage" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        CUDA layer coverage
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#run-a-batch-and-retrieve-its-predictions" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1866,6 +1877,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#cuda-layer-coverage" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        CUDA layer coverage
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#run-a-batch-and-retrieve-its-predictions" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1940,7 +1962,50 @@
 </tr>
 </tbody>
 </table>
-<p>CUDA is optional and requires CMake with <code>RASH_ENABLE_CUDA=ON</code>. The first backend supports <code>Linear</code>, <code>ReLU</code>, mean squared error, and SGD with zero momentum. Move the model and data to the same device before building a graph. See the <a href="../../tutorials/12-cuda/#where-the-work-runs">device placement and CUDA benchmarks</a>.</p>
+<p>CUDA is optional and requires CMake with <code>RASH_ENABLE_CUDA=ON</code>. Move the model, inputs, targets, and any explicit recurrent state to the same device before building a graph. See the <a href="../../tutorials/12-cuda/#where-the-work-runs">device placement and CUDA benchmarks</a>.</p>
+<h2 id="cuda-layer-coverage">CUDA layer coverage<a class="headerlink" href="#cuda-layer-coverage" title="Permanent link">&para;</a></h2>
+<p>All built-in layers and activations support FP64 CUDA forward and backward through their existing APIs. Inputs, outputs, gradients, parameters, and running buffers stay on the selected device.</p>
+<table>
+<thead>
+<tr>
+<th>Family</th>
+<th>Supported operations</th>
+<th>Placement and backward details</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dense and spatial</td>
+<td><code>Linear</code>, <code>Conv1d</code>, <code>Conv2d</code>, <code>MaxPool2d</code>, <code>AvgPool2d</code>, <code>AdaptiveAvgPool2d</code>, <code>Resize2d</code></td>
+<td>Convolution accepts the documented padding and stride. Resize supports both nearest and bilinear interpolation. Folded layers can be prepared on CPU and moved for inference.</td>
+</tr>
+<tr>
+<td>Normalization and regularization</td>
+<td><code>BatchNorm</code>, <code>LayerNorm</code>, <code>GroupNorm</code>, <code>Dropout</code></td>
+<td>BatchNorm updates running statistics on-device in training. Seeded CUDA Dropout repeats its mask sequence on CUDA. The CPU and CUDA random number generators produce different masks.</td>
+</tr>
+<tr>
+<td>Sequence</td>
+<td><code>MultiheadAttention</code>, <code>Rnn</code>, <code>Lstm</code>, <code>Gru</code>, <code>Embedding</code></td>
+<td>Self-attention, cross-attention, and causal masking are supported. Recurrent state inputs and Lstm's sequence, hidden, and cell outputs stay on-device. Embedding reads one validation flag on the host to preserve immediate errors for invalid IDs. Gradients accumulate into embedding weights.</td>
+</tr>
+<tr>
+<td>Shape</td>
+<td><code>Flatten</code>, <code>Unflatten</code>, <code>Reshape</code></td>
+<td>These layers preserve element order. Reshape makes a device-to-device copy and routes backward in flat order.</td>
+</tr>
+<tr>
+<td>Activation</td>
+<td><code>ReLU</code>, <code>LeakyReLU</code>, <code>Sigmoid</code>, <code>Tanh</code>, <code>Softmax</code></td>
+<td>Softmax accepts the same axis as on CPU.</td>
+</tr>
+<tr>
+<td>Training utilities</td>
+<td>Mean squared error, multiclass cross-entropy, SGD, Adam, and <a href="../training/#gradient-clipping">gradient clipping</a></td>
+<td>Adam moments and bias corrections, plus SGD velocity when enabled, stay on the parameter device. Use <a href="../training/#cross-entropy-loss">prepared class labels</a> for cross-entropy without an in-step label transfer or validation readback.</td>
+</tr>
+</tbody>
+</table>
 <h2 id="run-a-batch-and-retrieve-its-predictions">Run a batch and retrieve its predictions<a class="headerlink" href="#run-a-batch-and-retrieve-its-predictions" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">Linear</span><span class="w"> </span><span class="nf">model</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
 <span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="n">batch</span><span class="p">({</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">},</span><span class="w"> </span><span class="nb">false</span><span class="p">,</span><span class="w"> </span><span class="s">"batch"</span><span class="p">);</span>
