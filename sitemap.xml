@@ -7,6 +7,36 @@
         <loc>https://sagnik1511.github.io/rash/api/</loc>
       </url>
       <url>
+        <loc>https://sagnik1511.github.io/rash/api/data-loaders/</loc>
+      </url>
+      <url>
+        <loc>https://sagnik1511.github.io/rash/api/devices/</loc>
+      </url>
+      <url>
+        <loc>https://sagnik1511.github.io/rash/api/file-readers/</loc>
+      </url>
+      <url>
+        <loc>https://sagnik1511.github.io/rash/api/math/</loc>
+      </url>
+      <url>
+        <loc>https://sagnik1511.github.io/rash/api/metrics/</loc>
+      </url>
+      <url>
+        <loc>https://sagnik1511.github.io/rash/api/networks/</loc>
+      </url>
+      <url>
+        <loc>https://sagnik1511.github.io/rash/api/shape-feature/</loc>
+      </url>
+      <url>
+        <loc>https://sagnik1511.github.io/rash/api/spatial-sequence/</loc>
+      </url>
+      <url>
+        <loc>https://sagnik1511.github.io/rash/api/tensors/</loc>
+      </url>
+      <url>
+        <loc>https://sagnik1511.github.io/rash/api/training/</loc>
+      </url>
+      <url>
         <loc>https://sagnik1511.github.io/rash/architecture/</loc>
       </url>
       <url>

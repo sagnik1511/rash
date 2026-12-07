@@ -897,6 +897,52 @@
   
   
   
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  API reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  API reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../api/" class="md-nav__link">
         
@@ -913,6 +959,285 @@
   
 
       </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/tensors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tensors and layout
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/math/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tensor math and activations
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/data-loaders/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Data loaders
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/file-readers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  File readers and transforms
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/networks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Networks and checkpoints
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/spatial-sequence/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Convolution, attention, and sequence layers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/shape-feature/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pooling, shape, and feature layers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/training/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Losses and optimizers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/metrics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Classification and loss metrics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/devices/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices and CUDA
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
     </li>
   
 
@@ -1841,7 +2166,7 @@ batch 1
 <li><strong>Audio.</strong> Use <code>rash::data::readWav(paths[index])</code> for integer-PCM WAV files or <code>readAudio(paths[index])</code> with the optional FFmpeg adapter for MP3, M4A, and WAV. Samples are interleaved in frame, channel order. The result includes the sample rate. Choose how to window or pad clips and whether to resample before stacking them.</li>
 </ul>
 <p>For image and audio datasets, <code>fetch_item(index)</code> checks the manifest bounds before passing the selected path to the reader. Return <code>std::nullopt</code> when the manifest ends. A missing, invalid, or unsupported file raises an exception so a broken sample cannot silently stop the epoch.</p>
-<p>See the <a href="../../api/#file-readers">file reader API</a> for headers, supported formats, and the optional JPEG/PNG adapter.</p>
+<p>See the <a href="../../api/file-readers/#file-readers">file reader API</a> for headers, supported formats, and the optional JPEG/PNG adapter.</p>
 <p>Use <code>resizeImage(image, height, width, ImageInterpolation::Area)</code> when reducing a photo substantially. It averages the source region covered by each destination pixel and preserves the channel-first order. For example, a 512 × 512 image resized to 32 × 32 averages a 16 × 16 block for each output pixel.</p>
 <h2 id="read-jpeg-and-png">Read JPEG and PNG<a class="headerlink" href="#read-jpeg-and-png" title="Permanent link">&para;</a></h2>
 <p>The source below enables the image adapter. Put <code>stb_image.h</code> under <code>vendor/stb/</code> next to the source file and compile it with the usual <code>make path/to/source.cpp</code> command. <a href="https://github.com/nothings/stb/blob/master/stb_image.h">Upstream stb_image header</a></p>
@@ -1986,7 +2311,7 @@ batch 1
 <p>The dashed line is the original waveform wherever it is overlaid. Cropping removes frames and padding appends silence. A positive shift delays the signal while keeping the clip length. The resampling panel zooms in on a two-millisecond window so you can see the larger spacing between samples at 4 kHz. Gain changes amplitude. Noise introduces variation, including in silent portions of the clip.</p>
 <h3 id="text-transforms">Text transforms<a class="headerlink" href="#text-transforms" title="Permanent link">&para;</a></h3>
 <p><img alt="A raw line becomes four normalized words. Separate examples drop a word, swap adjacent words, truncate the list, and add a padding token." src="../../diagrams/augment-text.svg" /></p>
-<p>The illustrated token deletion and swap are example outcomes. In a training pipeline, choose any random text changes before padding or truncating to the target length. Then map the resulting tokens to IDs before building a tensor. <a href="../../api/#dataset-transforms">Transform API</a></p>
+<p>The illustrated token deletion and swap are example outcomes. In a training pipeline, choose any random text changes before padding or truncating to the target length. Then map the resulting tokens to IDs before building a tensor. <a href="../../api/file-readers/#dataset-transforms">Transform API</a></p>
 
 
 

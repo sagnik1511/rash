@@ -814,6 +814,52 @@
   
   
   
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  API reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  API reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../api/" class="md-nav__link">
         
@@ -830,6 +876,285 @@
   
 
       </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/tensors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tensors and layout
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/math/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tensor math and activations
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/data-loaders/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Data loaders
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/file-readers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  File readers and transforms
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/networks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Networks and checkpoints
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/spatial-sequence/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Convolution, attention, and sequence layers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/shape-feature/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pooling, shape, and feature layers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/training/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Losses and optimizers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/metrics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Classification and loss metrics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/devices/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices and CUDA
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
     </li>
   
 
@@ -1612,7 +1937,7 @@
 
 <h1 id="train-in-batches">Train in batches<a class="headerlink" href="#train-in-batches" title="Permanent link">&para;</a></h1>
 <p><a href="../">Tutorials</a> · <a href="../05-tensor-math/">Previous lesson</a></p>
-<p>A <code>DataLoader</code> reads one batch at a time by calling the subclass's <code>fetch_item(int index)</code>. This example reads one row per call from a text stream. The loader discovers the dataset length when the reader reaches the end of the stream. Use <a href="../../api/#tensordataloader">TensorDataLoader</a> when <code>next()</code> should return a single stacked tensor. The <a href="../07-dataset-files/">file readers lesson</a> shows how to use the same loader with CSV, image, audio, and text files.</p>
+<p>A <code>DataLoader</code> reads one batch at a time by calling the subclass's <code>fetch_item(int index)</code>. This example reads one row per call from a text stream. The loader discovers the dataset length when the reader reaches the end of the stream. Use <a href="../../api/data-loaders/#tensordataloader">TensorDataLoader</a> when <code>next()</code> should return a single stacked tensor. The <a href="../07-dataset-files/">file readers lesson</a> shows how to use the same loader with CSV, image, audio, and text files.</p>
 <h2 id="fit-a-line-with-partial-batches">Fit a line with partial batches<a class="headerlink" href="#fit-a-line-with-partial-batches" title="Permanent link">&para;</a></h2>
 <p>The dataset has five samples. With a batch size of two, each epoch processes batches of sizes <code>2, 2, 1</code>. Pack each returned batch into tensors for <code>Linear</code>, then discard the batch at the end of the loop iteration.</p>
 <div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstddef&gt;</span>
@@ -1702,7 +2027,7 @@
 prediction at x=5 11.0000
 </code></pre></div>
 <p>The reader signals end of data with <code>std::nullopt</code>. The loader returns any samples already in the current batch, then <code>next()</code> returns <code>std::nullopt</code> and the loop exits. For the next epoch, the example rewinds both the stream and the loader. Use <code>setBatchSize()</code> to change the size of future batches at the current position.</p>
-<p><a href="../#build-and-run-a-lesson">Build this example</a> · <a href="../../api/#dataloader">DataLoader API</a></p>
+<p><a href="../#build-and-run-a-lesson">Build this example</a> · <a href="../../api/data-loaders/#dataloader">DataLoader API</a></p>
 <h2 id="batch-existing-tensors">Batch existing tensors<a class="headerlink" href="#batch-existing-tensors" title="Permanent link">&para;</a></h2>
 <p>If your dataset already supplies a <code>Tensor</code> per index, use <code>rash::TensorDataLoaderFor&lt;rash::Tensor&gt;</code>. If it builds <code>TensorMeta</code> instead, use <code>rash::TensorDataLoader</code>. Both return a tensor directly, including the final partial batch. When the dataset ends, the tensor has zero rows.</p>
 <div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;iostream&gt;</span>

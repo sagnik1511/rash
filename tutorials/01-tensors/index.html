@@ -875,6 +875,52 @@
   
   
   
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  API reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  API reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../api/" class="md-nav__link">
         
@@ -891,6 +937,285 @@
   
 
       </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/tensors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tensors and layout
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/math/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tensor math and activations
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/data-loaders/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Data loaders
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/file-readers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  File readers and transforms
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/networks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Networks and checkpoints
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/spatial-sequence/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Convolution, attention, and sequence layers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/shape-feature/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pooling, shape, and feature layers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/training/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Losses and optimizers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/metrics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Classification and loss metrics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/devices/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices and CUDA
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
     </li>
   
 
@@ -1782,7 +2107,7 @@ matching initialization true
 <p><img alt="The first left row 1, 2, 3 and the first right column 1, 3, 5 produce 22 in the top-left output cell." src="../../diagrams/tensor-matmul.svg" /></p>
 <h2 id="repeat-an-initialization">Repeat an initialization<a class="headerlink" href="#repeat-an-initialization" title="Permanent link">&para;</a></h2>
 <p><code>Tensor({2, 3}, true)</code> allocates a zero-filled, trainable tensor. <code>init("normal", engine)</code> fills those six values in place. The two engines start from the same seed, so both calls produce the same values in this program. Reusing one engine for both calls would draw successive samples from the same stream.</p>
-<p>Try <code>init("uniform")</code> for values between 0 and 1, or <code>init("skewed")</code> for a positive, right-skewed distribution. See the <a href="../../api/#initialization">initialization API</a> to choose an engine or supply your own distribution.</p>
+<p>Try <code>init("uniform")</code> for values between 0 and 1, or <code>init("skewed")</code> for a positive, right-skewed distribution. See the <a href="../../api/tensors/#initialization">initialization API</a> to choose an engine or supply your own distribution.</p>
 <p><img alt="Uniform initialization spreads density evenly from zero to one. Normal initialization is centered at zero, and skewed initialization stays positive with a right tail." src="../../diagrams/tensor-initialization.svg" /></p>
 <h2 id="reduce-and-keep-an-axis">Reduce and keep an axis<a class="headerlink" href="#reduce-and-keep-an-axis" title="Permanent link">&para;</a></h2>
 <p>Summing along axis 1 combines the three entries in each row. With <code>keepDims = true</code>, the result retains that axis at length one and can broadcast back across columns. <code>squeeze(1)</code> removes the singleton axis. <code>unsqueeze(1)</code> restores it.</p>
@@ -1810,7 +2135,7 @@ matching initialization true
 <div class="highlight"><pre><span></span><code>selected 1 4 3 6
 gradient 1 0 1 1 0 1
 </code></pre></div>
-<p>For an <code>N × C × H × W</code> batch, <code>images.slice({{}, {}, {top, bottom}, {left, right}})</code> crops height and width together. See the <a href="../../api/#slicing-and-axis-order">full slicing API</a> for negative steps and open bounds.</p>
+<p>For an <code>N × C × H × W</code> batch, <code>images.slice({{}, {}, {top, bottom}, {left, right}})</code> crops height and width together. See the <a href="../../api/tensors/#slicing-and-axis-order">full slicing API</a> for negative steps and open bounds.</p>
 <h3 id="track-axes-through-a-permutation">Track axes through a permutation<a class="headerlink" href="#track-axes-through-a-permutation" title="Permanent link">&para;</a></h3>
 <p>For an image batch, <code>permute({0, 2, 3, 1})</code> keeps the batch axis first and moves channels after height and width. Backward uses the inverse order <code>{0, 3, 1, 2}</code> to recover the input layout.</p>
 <p><img alt="NCHW becomes NHWC. Arrows follow N, C, H, and W from their original positions to their output positions." src="../../diagrams/tensor-permute.svg" /></p>
