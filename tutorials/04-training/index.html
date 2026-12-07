@@ -664,6 +664,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../09-losses/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Choose and combine loss functions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../10-checkpoints-and-metrics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Restore a model and evaluate it in batches
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -1534,7 +1588,6 @@
 <h2 id="fit-the-line-and-predict-a-new-value">Fit the line and predict a new value<a class="headerlink" href="#fit-the-line-and-predict-a-new-value" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;iomanip&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;iostream&gt;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdexcept&gt;</span>
 
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/rash.hpp"</span>
 
@@ -1547,9 +1600,8 @@
 <span class="k">private</span><span class="o">:</span>
 <span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">Linear</span><span class="o">&amp;</span><span class="w"> </span><span class="n">line_</span><span class="p">;</span>
 
-<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="nf">forwardImpl</span><span class="p">(</span><span class="n">Inputs</span><span class="w"> </span><span class="n">inputs</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">train</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{</span>
-<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">inputs</span><span class="p">.</span><span class="n">size</span><span class="p">()</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="k">throw</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">invalid_argument</span><span class="p">(</span><span class="s">"LineModel expects one input tensor"</span><span class="p">);</span>
-<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">line_</span><span class="p">(</span><span class="o">*</span><span class="n">inputs</span><span class="p">.</span><span class="n">begin</span><span class="p">(),</span><span class="w"> </span><span class="n">train</span><span class="p">);</span>
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="nf">forwardImpl</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="o">&amp;</span><span class="w"> </span><span class="n">input</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">line_</span><span class="p">(</span><span class="n">input</span><span class="p">);</span>
 <span class="w">    </span><span class="p">}</span>
 <span class="p">};</span>
 
@@ -1562,10 +1614,11 @@
 <span class="w">    </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">steps</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1500</span><span class="p">;</span>
 
 <span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">fixed</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">setprecision</span><span class="p">(</span><span class="mi">4</span><span class="p">);</span>
+<span class="w">    </span><span class="n">model</span><span class="p">.</span><span class="n">train</span><span class="p">();</span>
 <span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">step</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">step</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">steps</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">step</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="n">optimizer</span><span class="p">.</span><span class="n">zeroGrad</span><span class="p">();</span>
 
-<span class="w">        </span><span class="k">auto</span><span class="w"> </span><span class="n">prediction</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">model</span><span class="p">.</span><span class="n">forward</span><span class="p">({</span><span class="n">inputs</span><span class="p">},</span><span class="w"> </span><span class="cm">/*train=*/</span><span class="nb">true</span><span class="p">);</span>
+<span class="w">        </span><span class="k">auto</span><span class="w"> </span><span class="n">prediction</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">model</span><span class="p">(</span><span class="n">inputs</span><span class="p">);</span>
 <span class="w">        </span><span class="k">auto</span><span class="w"> </span><span class="n">errors</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">prediction</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">targets</span><span class="p">).</span><span class="n">pow</span><span class="p">(</span><span class="mi">2</span><span class="p">);</span>
 <span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">step</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">step</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">steps</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">            </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">"step "</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">step</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">" loss "</span>
@@ -1577,7 +1630,8 @@
 <span class="w">    </span><span class="p">}</span>
 
 <span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="n">newInput</span><span class="p">({</span><span class="mi">5</span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">},</span><span class="w"> </span><span class="nb">false</span><span class="p">,</span><span class="w"> </span><span class="s">"new input"</span><span class="p">);</span>
-<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">prediction</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">model</span><span class="p">.</span><span class="n">forward</span><span class="p">({</span><span class="n">newInput</span><span class="p">},</span><span class="w"> </span><span class="cm">/*train=*/</span><span class="nb">false</span><span class="p">);</span>
+<span class="w">    </span><span class="n">model</span><span class="p">.</span><span class="n">infer</span><span class="p">();</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">prediction</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">model</span><span class="p">(</span><span class="n">newInput</span><span class="p">);</span>
 <span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">"weight "</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">parameters</span><span class="p">[</span><span class="mi">0</span><span class="p">].</span><span class="n">fetchData</span><span class="p">().</span><span class="n">rawData</span><span class="p">.</span><span class="n">front</span><span class="p">()</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">'\n'</span><span class="p">;</span>
 <span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">"bias "</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="p">(</span><span class="n">parameters</span><span class="p">[</span><span class="mi">1</span><span class="p">].</span><span class="n">fetchData</span><span class="p">())</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">'\n'</span><span class="p">;</span>
 <span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">"prediction at x=5 "</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">prediction</span><span class="p">.</span><span class="n">fetchData</span><span class="p">().</span><span class="n">rawData</span><span class="p">.</span><span class="n">front</span><span class="p">()</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">'\n'</span><span class="p">;</span>
@@ -1590,7 +1644,7 @@ weight 2.0000
 bias 1.0000
 prediction at x=5 11.0000
 </code></pre></div>
-<p>The logged loss reduces a data snapshot for display. Backward starts each element of <code>errors</code> with a gradient of 1, giving the gradient of the sum. The optimizer is constructed outside the loop. Each call to <code>step()</code> uses the gradients from backward to update the weight and bias in place. The prediction at <code>x = 5</code> passes <code>false</code> to run inference with graph recording disabled. Passing <code>true</code> records a new graph for the explicit backward call.</p>
+<p>The logged loss reduces a data snapshot for display. Backward starts each element of <code>errors</code> with a gradient of 1, giving the gradient of the sum. The optimizer is constructed outside the loop. Each call to <code>step()</code> uses the gradients from backward to update the weight and bias in place. Before predicting at <code>x = 5</code>, <code>model.infer()</code> switches the model and its registered Linear layer to inference mode. Call <code>model.train()</code> to resume recording the training graph.</p>
 <h2 id="try-momentum-or-adam">Try momentum or Adam<a class="headerlink" href="#try-momentum-or-adam" title="Permanent link">&para;</a></h2>
 <p>Replace the SGD declaration with <code>rash::SGD optimizer(parameters, 0.003, 0.9);</code> to try momentum. Momentum carries part of the previous update direction into the next step. Try <code>rash::Adam optimizer(parameters, 0.05);</code> to give each parameter element its own gradient magnitude estimate. The rest of the training loop is the same. Learning rates here are for this example's sum of squared errors.</p>
 <p>See the <a href="../../api/#network-and-linear">network API</a> for layer registration and the <a href="../../api/#optimizers">optimizer reference</a> for defaults, gradient handling, and memory use.</p>

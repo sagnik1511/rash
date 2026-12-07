@@ -747,6 +747,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../09-losses/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Choose and combine loss functions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../10-checkpoints-and-metrics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Restore a model and evaluate it in batches
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -1668,7 +1722,7 @@
 
 <h1 id="read-dataset-files">Read dataset files<a class="headerlink" href="#read-dataset-files" title="Permanent link">&para;</a></h1>
 <p><code>DataLoader::next()</code> batches samples. Inside <code>fetch_item(index)</code>, call a file reader to get the sample's contents. A reader can serve one record from a file or decode one image or audio clip identified by a manifest. The manifest can carry paths and labels without holding the decoded contents in memory.</p>
-<p><img alt="The loader calls fetch_item, which calls a file reader. DataLoader returns samples, while TensorDataLoader returns one tensor with a leading batch axis." src="../../diagrams/dataset-files.svg" /></p>
+<p><img alt="The loader calls fetch_item, which calls a file reader. DataLoader returns samples. TensorDataLoader stacks TensorMeta or Tensor samples into one tensor with a leading batch axis, and returns zero rows at EOF." src="../../diagrams/dataset-files.svg" /></p>
 <h2 id="batch-records-from-a-csv-file">Batch records from a CSV file<a class="headerlink" href="#batch-records-from-a-csv-file" title="Permanent link">&para;</a></h2>
 <p>Create a file named <code>samples.csv</code> in the directory where you run the example.</p>
 <div class="highlight"><pre><span></span><code>label,description
@@ -1732,9 +1786,13 @@ batch 1
 </ul>
 <p>For image and audio datasets, <code>fetch_item(index)</code> checks the manifest bounds before passing the selected path to the reader. Return <code>std::nullopt</code> when the manifest ends. A missing, invalid, or unsupported file raises an exception so a broken sample cannot silently stop the epoch.</p>
 <p>See the <a href="../../api/#file-readers">file reader API</a> for headers, supported formats, and the optional JPEG/PNG adapter.</p>
+<p>Use <code>resizeImage(image, height, width, ImageInterpolation::Area)</code> when reducing a photo substantially. It averages the source region covered by each destination pixel and preserves the channel-first order. For example, a 512 × 512 image resized to 32 × 32 averages a 16 × 16 block for each output pixel.</p>
 <h2 id="read-jpeg-and-png">Read JPEG and PNG<a class="headerlink" href="#read-jpeg-and-png" title="Permanent link">&para;</a></h2>
-<p>Put <code>stb_image.h</code> on the include path and enable <code>RASH_ENABLE_STB_IMAGE</code> for the target. Define the stb implementation macro before including the image header in one source file. <a href="https://github.com/nothings/stb/blob/master/stb_image.h">Upstream stb_image header</a></p>
-<div class="highlight"><pre><span></span><code><span class="cp">#define STB_IMAGE_IMPLEMENTATION</span>
+<p>The source below enables the image adapter. Put <code>stb_image.h</code> under <code>vendor/stb/</code> next to the source file and compile it with the usual <code>make path/to/source.cpp</code> command. <a href="https://github.com/nothings/stb/blob/master/stb_image.h">Upstream stb_image header</a></p>
+<div class="highlight"><pre><span></span><code><span class="cp">#ifndef RASH_ENABLE_STB_IMAGE</span>
+<span class="cp">#define RASH_ENABLE_STB_IMAGE</span>
+<span class="cp">#endif</span>
+<span class="cp">#define STB_IMAGE_IMPLEMENTATION</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/data/image.hpp"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/tensorMeta.hpp"</span>
 
@@ -1745,7 +1803,7 @@ batch 1
 <span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">sample</span><span class="p">.</span><span class="n">size</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">3</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="n">sample</span><span class="p">.</span><span class="n">rawData</span><span class="p">.</span><span class="n">empty</span><span class="p">()</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
 <span class="p">}</span>
 </code></pre></div>
-<p>Run with a JPEG or PNG file and use its filename in the call. The second argument requests RGB, so the result has shape <code>{3, height, width}</code>. Omit it to keep the decoded channel count. When using the Makefile, pass <code>CPPFLAGS="-DRASH_ENABLE_STB_IMAGE -I/path/to/stb"</code> with the directory that contains the stb header. For a multi-source build, define the implementation macro in one source file and include <code>rash/data/image.hpp</code> everywhere else.</p>
+<p>Run with a JPEG or PNG file and use its filename in the call. The second argument requests RGB, so the result has shape <code>{3, height, width}</code>. Omit it to keep the decoded channel count. If you keep the header elsewhere, add its directory with <code>CPPFLAGS="-I/path/to/stb"</code>. For a multi-source build, enable <code>RASH_ENABLE_STB_IMAGE</code> for the target and define <code>STB_IMAGE_IMPLEMENTATION</code> in one source file.</p>
 <h2 id="read-mp3-and-m4a">Read MP3 and M4A<a class="headerlink" href="#read-mp3-and-m4a" title="Permanent link">&para;</a></h2>
 <p>Install FFmpeg 5.1 or newer with its development headers and libraries. Save this as <code>read_audio.cpp</code>.</p>
 <div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/data/audio.hpp"</span>
@@ -1765,7 +1823,7 @@ batch 1
 </code></pre></div>
 <p>If your build uses CMake, configure with <code>-DRASH_ENABLE_FFMPEG_AUDIO=ON</code> and link your target to <code>RASH::ffmpeg_audio</code>. You can also call the same function with <code>track.mp3</code> or an integer-PCM WAV. In a dataset subclass, return <code>rash::data::readAudio(paths[index])</code> from <code>fetch_item</code> after checking the manifest bounds.</p>
 <h2 id="batch-audio-as-tensors">Batch audio as tensors<a class="headerlink" href="#batch-audio-as-tensors" title="Permanent link">&para;</a></h2>
-<p>Use <code>TensorDataLoader</code> when you want <code>next()</code> to return a single <code>Tensor</code>. The dataset returns one decoded clip as a <code>TensorMeta</code> with shape <code>{frames, channels}</code>. The loader prepends the batch size, including when the final batch contains one clip.</p>
+<p>Use <code>TensorDataLoader</code> when you want <code>next()</code> to return a single <code>Tensor</code>. The dataset returns one decoded clip from <code>fetch_item()</code> as a <code>TensorMeta</code> with shape <code>{frames, channels}</code>. The loader wraps the stacked values in one <code>Tensor</code> and prepends the batch size, including when the final batch contains one clip. At EOF the loader returns a tensor with zero rows. For a dataset that already has tensors, see <a href="../06-batching/#batch-existing-tensors">batch existing tensors</a>.</p>
 <div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/data/audio.hpp"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/tensorDataLoader.hpp"</span>
 
@@ -1795,10 +1853,12 @@ batch 1
 <span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">argc</span><span class="p">,</span><span class="w"> </span><span class="kt">char</span><span class="o">**</span><span class="w"> </span><span class="n">argv</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">argc</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
 <span class="w">    </span><span class="n">AudioDataset</span><span class="w"> </span><span class="n">dataset</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">filesystem</span><span class="o">::</span><span class="n">path</span><span class="o">&gt;</span><span class="p">(</span><span class="n">argv</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">argv</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">argc</span><span class="p">));</span>
-<span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="n">batch</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">dataset</span><span class="p">.</span><span class="n">next</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
-<span class="w">        </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">shape</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">batch</span><span class="o">-&gt;</span><span class="n">shape</span><span class="p">();</span>
-<span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">" clips, "</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">" frames, "</span>
-<span class="w">                  </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">shape</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">" channels</span><span class="se">\n</span><span class="s">"</span><span class="p">;</span>
+<span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="nb">true</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">batch</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">dataset</span><span class="p">.</span><span class="n">next</span><span class="p">();</span>
+<span class="w">        </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">batch</span><span class="p">.</span><span class="n">size</span><span class="p">(</span><span class="mi">0</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">count</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">break</span><span class="p">;</span>
+<span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">count</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">" clips, "</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">batch</span><span class="p">.</span><span class="n">size</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">" frames, "</span>
+<span class="w">                  </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">batch</span><span class="p">.</span><span class="n">size</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">" channels</span><span class="se">\n</span><span class="s">"</span><span class="p">;</span>
 <span class="w">    </span><span class="p">}</span>
 <span class="p">}</span>
 </code></pre></div>
@@ -1811,7 +1871,7 @@ batch 1
 <p>Choose a common sample rate, clip length, and channel count for training. Apply resampling, cropping, or padding in <code>fetch_item()</code> when the files differ. The loader checks matching sample shapes within each batch. The sample rate stays file metadata and is available before converting each clip.</p>
 <h2 id="prepare-and-augment-samples">Prepare and augment samples<a class="headerlink" href="#prepare-and-augment-samples" title="Permanent link">&para;</a></h2>
 <p>Call the transforms inside <code>fetch_item()</code> to prepare a sample before batching. Use fixed output sizes in both training and evaluation. Apply random transforms only for training.</p>
-<p>The program below reads a PGM or PPM image, a PCM WAV clip, and the first line of a text file. It produces a 64 × 64 image, 4,000 audio frames at 16 kHz, and eight words. The optional <code>train</code> argument enables augmentation with a seeded engine.</p>
+<p>The program below reads a PGM or PPM image, a PCM WAV clip, and the first line of a text file. It produces a 64 × 64 image, 4,000 audio frames at 16 kHz, and eight words. It uses area averaging when both image axes are at least 64 pixels, and bilinear interpolation for images that need enlargement. The optional <code>train</code> argument enables augmentation with a seeded engine.</p>
 <div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/data/audio.hpp"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/data/image.hpp"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/data/text.hpp"</span>
@@ -1826,7 +1886,12 @@ batch 1
 <span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">train</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">argc</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">5</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="p">(</span><span class="n">argv</span><span class="p">[</span><span class="mi">4</span><span class="p">])</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s">"train"</span><span class="p">;</span>
 <span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">mt19937</span><span class="w"> </span><span class="n">engine</span><span class="p">(</span><span class="mi">42</span><span class="p">);</span>
 
-<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">image</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">data</span><span class="o">::</span><span class="n">resizeImage</span><span class="p">(</span><span class="n">rash</span><span class="o">::</span><span class="n">data</span><span class="o">::</span><span class="n">readImage</span><span class="p">(</span><span class="n">argv</span><span class="p">[</span><span class="mi">1</span><span class="p">]),</span><span class="w"> </span><span class="mi">64</span><span class="p">,</span><span class="w"> </span><span class="mi">64</span><span class="p">);</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">source</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">data</span><span class="o">::</span><span class="n">readImage</span><span class="p">(</span><span class="n">argv</span><span class="p">[</span><span class="mi">1</span><span class="p">]);</span>
+<span class="w">    </span><span class="k">using</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">data</span><span class="o">::</span><span class="n">ImageInterpolation</span><span class="p">;</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">resizeMode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">source</span><span class="p">.</span><span class="n">height</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">64</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">source</span><span class="p">.</span><span class="n">width</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">64</span>
+<span class="w">        </span><span class="o">?</span><span class="w"> </span><span class="n">ImageInterpolation</span><span class="o">::</span><span class="n">Area</span>
+<span class="w">        </span><span class="o">:</span><span class="w"> </span><span class="n">ImageInterpolation</span><span class="o">::</span><span class="n">Bilinear</span><span class="p">;</span>
+<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">image</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">data</span><span class="o">::</span><span class="n">resizeImage</span><span class="p">(</span><span class="n">source</span><span class="p">,</span><span class="w"> </span><span class="mi">64</span><span class="p">,</span><span class="w"> </span><span class="mi">64</span><span class="p">,</span><span class="w"> </span><span class="n">resizeMode</span><span class="p">);</span>
 <span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">train</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">bernoulli_distribution</span><span class="p">(</span><span class="mf">0.5</span><span class="p">)(</span><span class="n">engine</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="n">image</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">data</span><span class="o">::</span><span class="n">flipImage</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">image</span><span class="p">));</span>
 <span class="w">    </span><span class="p">}</span>
@@ -1851,6 +1916,11 @@ batch 1
 <p>Save the program as <code>augment_sample.cpp</code> and run it with your own files.</p>
 <div class="highlight"><pre><span></span><code>make<span class="w"> </span>augment_sample.cpp
 ./build/bin/augment_sample<span class="w"> </span>sample.ppm<span class="w"> </span>clip.wav<span class="w"> </span>notes.txt<span class="w"> </span>train
+</code></pre></div>
+<p>For an RGB PPM, the output dimensions are:</p>
+<div class="highlight"><pre><span></span><code>3 x 64 x 64
+4000 frames at 16000 Hz
+8 tokens
 </code></pre></div>
 <h3 id="image-transforms">Image transforms<a class="headerlink" href="#image-transforms" title="Permanent link">&para;</a></h3>
 <p><img alt="The same arrow after nearest and bilinear resizing, cropping, horizontal and vertical flips, expanded and fixed-canvas rotation, and a brightness and contrast adjustment." src="../../diagrams/augment-image.svg" /></p>

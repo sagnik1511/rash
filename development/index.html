@@ -576,6 +576,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/09-losses/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Choose and combine loss functions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/10-checkpoints-and-metrics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Restore a model and evaluate it in batches
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -1661,7 +1715,7 @@ cmake<span class="w"> </span>--build<span class="w"> </span>build/cpp17<span cla
 ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/cpp17<span class="w"> </span>--output-on-failure
 </code></pre></div>
 <p>Use a separate build directory to change compiler or language mode. Set <code>CXX=g++</code>, <code>CXX=clang++</code>, or an explicit compiler path before configuring. For the C++20 check, use <code>-B build/cpp20 -DCMAKE_CXX_STANDARD=20</code>. On macOS, see the <a href="../quickstart/#macos">OpenBLAS and GCC setup</a>.</p>
-<p>CTest runs four standalone examples, three tensor test suites, an optimizer suite, network and layer suites, a data loader suite, four file-reader suites with image, audio, and text transform checks, and a two-source-file header integration test. The ANN smoke test uses 20,000 steps. You can pass a different positive step count to the ANN executable. CTest runs plotting demos in separate directories under <code>test-runs/</code>, where they write <code>data.dat</code> and <code>plot.gnu</code>. They also generate <code>plot.png</code> when <code>gnuplot</code> is installed.</p>
+<p>CTest runs four standalone examples, three tensor test suites, an optimizer suite, a classification metrics suite, network, layer, and checkpoint suites, a data loader suite, four file-reader suites with image, audio, and text transform checks, and a two-source-file header integration test. The ANN smoke test uses 20,000 steps. You can pass a different positive step count to the ANN executable. CTest runs plotting demos in separate directories under <code>test-runs/</code>, where they write <code>data.dat</code> and <code>plot.gnu</code>. They also generate <code>plot.png</code> when <code>gnuplot</code> is installed.</p>
 <p>Every test source directly includes at least one public RASH header. Use the narrow header for the API under test, such as <code>rash/tensor.hpp</code>, or use the umbrella header <code>rash/rash.hpp</code>. CMake checks the registered sources, including both files in the header integration test. The positional Makefile checks sources under <code>tests/</code> before compiling.</p>
 <table>
 <thead>
@@ -1688,12 +1742,20 @@ ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/cpp17<span 
 <td><code>optimizerTests</code> checks gradient retention, aliased parameters, momentum, Adam bias correction, and invalid settings.</td>
 </tr>
 <tr>
+<td>Training losses</td>
+<td><code>layerTests</code> checks scalar values, backward scaling, shared predictions in combined objectives, finite differences, fixed targets, stable logits, and invalid inputs.</td>
+</tr>
+<tr>
+<td>Classification evaluation</td>
+<td><code>metricsTests</code> checks batch aggregation, confusion orientation, class ties, optional loss, and invalid input.</td>
+</tr>
+<tr>
 <td>Data loading</td>
 <td><code>dataLoaderTests</code> checks lazy reads, partial batches, resizing, exhaustion, and retry behavior, as well as stacked tensor shapes and values, partial tensor batches, and mismatched sample shapes. The CSV, image, audio, and text suites decode real fixture files and check values and errors.</td>
 </tr>
 <tr>
 <td>Network modules and forward modes</td>
-<td><code>networkTests</code> checks parameter ownership and inference scope. <code>layerTests</code> checks convolution, attention, batch normalization, dropout, and numerical gradients.</td>
+<td><code>networkTests</code> checks parameter ownership and inference scope. <code>layerTests</code> checks convolution, attention, batch normalization, dropout, and numerical gradients. <code>checkpointTests</code> checks persistence and invalid file handling.</td>
 </tr>
 <tr>
 <td>Headers and build integration</td>
@@ -1720,7 +1782,7 @@ cmake<span class="w"> </span>--build<span class="w"> </span>build/ffmpeg<span cl
 ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/ffmpeg<span class="w"> </span>-R<span class="w"> </span><span class="s1">'^compressedAudioTests$'</span><span class="w"> </span>--output-on-failure
 </code></pre></div>
 <h3 id="run-just-the-network-tests">Run just the network tests<a class="headerlink" href="#run-just-the-network-tests" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code>cmake<span class="w"> </span>--build<span class="w"> </span>build/cpp17<span class="w"> </span>--target<span class="w"> </span>networkTests<span class="w"> </span>layerTests
+<div class="highlight"><pre><span></span><code>cmake<span class="w"> </span>--build<span class="w"> </span>build/cpp17<span class="w"> </span>--target<span class="w"> </span>networkTests<span class="w"> </span>layerTests<span class="w"> </span>checkpointTests
 ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/cpp17<span class="w"> </span>-L<span class="w"> </span><span class="s1">'^network$'</span><span class="w"> </span>--output-on-failure
 </code></pre></div>
 <h3 id="run-just-the-optimizer-tests">Run just the optimizer tests<a class="headerlink" href="#run-just-the-optimizer-tests" title="Permanent link">&para;</a></h3>
@@ -1749,7 +1811,7 @@ ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/sanitized<s
 <h2 id="release-verification">Release verification<a class="headerlink" href="#release-verification" title="Permanent link">&para;</a></h2>
 <ol>
 <li>Run CTest in both the C++17 baseline and C++20 modes, and the sanitizer pass. Check the language mode and compiler in each build directory.</li>
-<li>Run the Docker test image if Docker is available. On GitHub, the C++ workflow checks Linux GCC and Clang, macOS Apple Clang, the tensor, optimizer, network, and data loader suites on Windows UCRT64, and both language modes in the Ubuntu Docker image. Record which checks ran locally and which are awaiting CI.</li>
+<li>Run the Docker test image if Docker is available. On GitHub, the C++ workflow checks Linux GCC and Clang, macOS Apple Clang, the tensor, metrics, optimizer, network, layer, checkpoint, and dataset suites in both language modes on Windows UCRT64, and both language modes in the Ubuntu Docker image. Record which checks ran locally and which are awaiting CI.</li>
 <li>Build the docs in strict mode and verify the release page from the site navigation.</li>
 <li>Add or update the <a href="../releases/">release record</a> with changes, compatibility, verified checks, and any remaining rollout gates. Use a four-part version and record the actual implementation commit and date when available.</li>
 </ol>
@@ -1760,7 +1822,7 @@ ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/sanitized<s
 build/docs-venv/bin/python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </span>requirements-docs.txt
 build/docs-venv/bin/zensical<span class="w"> </span>build<span class="w"> </span>--clean<span class="w"> </span>--strict
 </code></pre></div>
-<p>The generated site is in <code>build/site/</code>. To preview it, run <code>build/docs-venv/bin/zensical serve --dev-addr 127.0.0.1:8004</code> and open the URL printed in the terminal. Edit Markdown in <code>docs/</code> and site navigation in <code>zensical.toml</code>. On pushes to <code>main</code>, the documentation workflow publishes to the existing <code>gh-pages</code> branch.</p>
+<p>The generated site is in <code>build/site/</code>. To preview it, run <code>build/docs-venv/bin/zensical serve --dev-addr 127.0.0.1:8504</code> and open the URL printed in the terminal. Edit Markdown in <code>docs/</code> and site navigation in <code>zensical.toml</code>. On pushes to <code>main</code>, the documentation workflow publishes to the existing <code>gh-pages</code> branch.</p>
 <p>The repository and site use SVG diagrams. Keep any Graphviz source locally. Git ignores <code>.dot</code> files under <code>docs/diagrams/</code>. When a local source is available, regenerate its matching SVG as shown below.</p>
 <div class="highlight"><pre><span></span><code>dot<span class="w"> </span>-Tsvg<span class="w"> </span>docs/diagrams/backward.dot<span class="w"> </span>-o<span class="w"> </span>docs/diagrams/backward.svg
 </code></pre></div>

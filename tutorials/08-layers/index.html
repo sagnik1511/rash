@@ -20,7 +20,7 @@
         <link rel="prev" href="../07-dataset-files/">
       
       
-        <link rel="next" href="../../architecture/">
+        <link rel="next" href="../09-losses/">
       
       
         
@@ -567,6 +567,23 @@
         
       
       
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Build with neural network layers
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
       <a href="././" class="md-nav__link md-nav__link--active">
         
   
@@ -583,6 +600,113 @@
 
       </a>
       
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#choose-a-loss" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Choose a loss
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#report-classification-metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Report classification metrics
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#save-a-trained-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Save a trained model
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../09-losses/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Choose and combine loss functions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../10-checkpoints-and-metrics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Restore a model and evaluate it in batches
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -1337,6 +1461,11 @@
                       
                     
                     
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
                   
                   <div class="md-sidebar__inner">
                     
@@ -1348,6 +1477,47 @@
   
     
   
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#choose-a-loss" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Choose a loss
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#report-classification-metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Report classification metrics
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#save-a-trained-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Save a trained model
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
   
 </nav>
                   </div>
@@ -1373,11 +1543,11 @@
 
 
 <h1 id="build-with-neural-network-layers">Build with neural network layers<a class="headerlink" href="#build-with-neural-network-layers" title="Permanent link">&para;</a></h1>
-<p><a href="../">All tutorials</a> · <a href="../../api/#convolution-attention-batchnorm-and-dropout">Layer API</a></p>
-<p>A layer owns its trainable parameters. Register it with <code>addModule</code> and pass the parent's <code>train</code> flag through each call.</p>
+<p><a href="../">All tutorials</a> · <a href="../../api/#convolution-attention-batchnorm-and-dropout">Layer API</a> · <a href="../09-losses/">Next lesson</a></p>
+<p>A layer owns its trainable parameters. Register it with <code>addModule</code> so the parent can set the training or inference mode of its children.</p>
 <div class="highlight"><pre><span></span><code>Image [N, C, H, W] → Conv2d → BatchNorm → ReLU → Dropout
-                                      train  → loss.backward() → optimizer.step()
-                                      eval   → prediction
+model.train() → model(image) → loss.backward() → optimizer.step()
+model.infer() → model(image) → prediction
 
 Tokens [N, T, E] → query, key, value projections → split into heads
                 → Softmax(scaled scores) × values → combine heads → output projection
@@ -1399,9 +1569,9 @@ Tokens [N, T, E] → query, key, value projections → split into heads
 <span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">Dropout</span><span class="o">&amp;</span><span class="w"> </span><span class="n">dropout_</span><span class="p">;</span>
 <span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">ReLU</span><span class="w"> </span><span class="n">relu_</span><span class="p">;</span>
 
-<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="nf">forwardImpl</span><span class="p">(</span><span class="n">Inputs</span><span class="w"> </span><span class="n">inputs</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">train</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{</span>
-<span class="w">        </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">features</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">convolution_</span><span class="p">(</span><span class="o">*</span><span class="n">inputs</span><span class="p">.</span><span class="n">begin</span><span class="p">(),</span><span class="w"> </span><span class="n">train</span><span class="p">);</span>
-<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">dropout_</span><span class="p">(</span><span class="n">relu_</span><span class="p">(</span><span class="n">normalization_</span><span class="p">(</span><span class="n">features</span><span class="p">,</span><span class="w"> </span><span class="n">train</span><span class="p">)),</span><span class="w"> </span><span class="n">train</span><span class="p">);</span>
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="nf">forwardImpl</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="o">&amp;</span><span class="w"> </span><span class="n">images</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">features</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">convolution_</span><span class="p">(</span><span class="n">images</span><span class="p">);</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">dropout_</span><span class="p">(</span><span class="n">relu_</span><span class="p">(</span><span class="n">normalization_</span><span class="p">(</span><span class="n">features</span><span class="p">)));</span>
 <span class="w">    </span><span class="p">}</span>
 <span class="p">};</span>
 
@@ -1415,26 +1585,42 @@ Tokens [N, T, E] → query, key, value projections → split into heads
 <span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">SGD</span><span class="w"> </span><span class="n">optimizer</span><span class="p">(</span><span class="n">imageBlock</span><span class="p">.</span><span class="n">parameters</span><span class="p">(),</span><span class="w"> </span><span class="mf">0.01</span><span class="p">);</span>
 <span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="n">image</span><span class="p">({</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="p">,</span><span class="w"> </span><span class="mi">6</span><span class="p">,</span><span class="w"> </span><span class="mi">7</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="p">,</span><span class="w"> </span><span class="mi">9</span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">},</span><span class="w"> </span><span class="nb">false</span><span class="p">,</span><span class="w"> </span><span class="s">"image"</span><span class="p">);</span>
 
+<span class="w">    </span><span class="n">imageBlock</span><span class="p">.</span><span class="n">train</span><span class="p">();</span>
 <span class="w">    </span><span class="n">optimizer</span><span class="p">.</span><span class="n">zeroGrad</span><span class="p">();</span>
-<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">prediction</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">imageBlock</span><span class="p">(</span><span class="n">image</span><span class="p">,</span><span class="w"> </span><span class="nb">true</span><span class="p">);</span>
-<span class="w">    </span><span class="n">prediction</span><span class="p">.</span><span class="n">pow</span><span class="p">(</span><span class="mi">2</span><span class="p">).</span><span class="n">backward</span><span class="p">();</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">prediction</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">imageBlock</span><span class="p">(</span><span class="n">image</span><span class="p">);</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="n">target</span><span class="p">(</span><span class="n">prediction</span><span class="p">.</span><span class="n">shape</span><span class="p">(),</span><span class="w"> </span><span class="nb">false</span><span class="p">);</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="n">weight</span><span class="p">(</span><span class="mf">0.5</span><span class="p">,</span><span class="w"> </span><span class="nb">false</span><span class="p">,</span><span class="w"> </span><span class="s">"MAE weight"</span><span class="p">);</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">squaredError</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">criterion</span><span class="o">::</span><span class="n">meanSquaredError</span><span class="p">(</span><span class="n">prediction</span><span class="p">,</span><span class="w"> </span><span class="n">target</span><span class="p">);</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">absoluteError</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">criterion</span><span class="o">::</span><span class="n">meanAbsoluteError</span><span class="p">(</span><span class="n">prediction</span><span class="p">,</span><span class="w"> </span><span class="n">target</span><span class="p">);</span>
+<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">objective</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">squaredError</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">absoluteError</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">weight</span><span class="p">;</span>
+<span class="w">    </span><span class="n">objective</span><span class="p">.</span><span class="n">backward</span><span class="p">();</span>
 <span class="w">    </span><span class="n">optimizer</span><span class="p">.</span><span class="n">step</span><span class="p">();</span>
 
+<span class="w">    </span><span class="n">imageBlock</span><span class="p">.</span><span class="n">infer</span><span class="p">();</span>
 <span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">"Image output"</span><span class="p">;</span>
-<span class="w">    </span><span class="n">printShape</span><span class="p">(</span><span class="n">imageBlock</span><span class="p">(</span><span class="n">image</span><span class="p">,</span><span class="w"> </span><span class="nb">false</span><span class="p">));</span>
+<span class="w">    </span><span class="n">printShape</span><span class="p">(</span><span class="n">imageBlock</span><span class="p">(</span><span class="n">image</span><span class="p">));</span>
 <span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">"Image parameter tensors "</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">imageBlock</span><span class="p">.</span><span class="n">parameters</span><span class="p">().</span><span class="n">size</span><span class="p">()</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">'\n'</span><span class="p">;</span>
 
 <span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">MultiheadAttention</span><span class="w"> </span><span class="n">attention</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="nb">true</span><span class="p">);</span>
 <span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="n">tokens</span><span class="p">({</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">},</span><span class="w"> </span><span class="nb">false</span><span class="p">);</span>
 <span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">"Attention output"</span><span class="p">;</span>
-<span class="w">    </span><span class="n">printShape</span><span class="p">(</span><span class="n">attention</span><span class="p">(</span><span class="n">tokens</span><span class="p">,</span><span class="w"> </span><span class="nb">false</span><span class="p">));</span>
+<span class="w">    </span><span class="n">attention</span><span class="p">.</span><span class="n">infer</span><span class="p">();</span>
+<span class="w">    </span><span class="n">printShape</span><span class="p">(</span><span class="n">attention</span><span class="p">(</span><span class="n">tokens</span><span class="p">));</span>
 <span class="p">}</span>
 </code></pre></div>
 <div class="highlight"><pre><span></span><code>Image output 1 2 3 3
 Image parameter tensors 4
 Attention output 1 3 4
 </code></pre></div>
-<p>The attention layer takes batch-first tensors. Passing one tensor uses it as the input for all three projections. Call <code>attention.forward({query, key, value}, train)</code> for cross-attention, where key and value have the same token count and query may have a different count. Set the constructor's third argument to <code>true</code> for causal attention and provide equal query and key lengths. Each query then sees its own position and earlier positions.</p>
+<p>The attention layer takes batch-first tensors. Passing one tensor uses it as the input for all three projections. Call <code>attention.forward({query, key, value})</code> for cross-attention, where key and value have the same token count and query may have a different count. Set the constructor's third argument to <code>true</code> for causal attention and provide equal query and key lengths. Each query then sees its own position and earlier positions.</p>
+<h3 id="choose-a-loss">Choose a loss<a class="headerlink" href="#choose-a-loss" title="Permanent link">&para;</a></h3>
+<p>The example combines mean squared error with half the mean absolute error against a zero target. For a real training batch, pass the expected values in a tensor with the same shape as the prediction.</p>
+<p><img alt="The prediction feeds MSE and MAE. Backward gives their derivatives weights of one and one half, then adds both contributions before continuing through the model." src="../../diagrams/criterion-loss-chain.svg" /></p>
+<p>For classification, return logits from the final <code>Linear</code> layer and train with <code>rash::nn::criterion::crossEntropy(logits, classIndices)</code>. Use one zero-based class index per row. Call <code>loss.backward()</code> before stepping the optimizer. Apply <code>rash::nn::Softmax</code> when you need probabilities for reporting. For binary or multilabel classification, use <code>rash::nn::criterion::binaryCrossEntropyWithLogits(logits, targets)</code> with one target in <code>[0, 1]</code> for each logit. See the <a href="../../api/#loss-functions">loss API</a>.</p>
+<h3 id="report-classification-metrics">Report classification metrics<a class="headerlink" href="#report-classification-metrics" title="Permanent link">&para;</a></h3>
+<p>Call <code>rash::metrics::accuracy(predictions, labels)</code> when you already have all the predicted class indices. To evaluate one batch at a time, create a <code>rash::metrics::ConfusionMatrix</code> with the number of classes. Feed each batch's flat logits and labels to <code>updateConfusionMatrixFromScores</code>, then call <code>accuracy(matrix)</code> or <code>macroF1(matrix)</code> after the last batch. To report loss, pass each batch's mean and sample count to <code>addBatchLoss</code> and read it with <code>meanLoss</code>. A smaller final batch contributes only its actual number of samples. See the <a href="../../api/#classification-metrics">metrics API</a>.</p>
+<h3 id="save-a-trained-model">Save a trained model<a class="headerlink" href="#save-a-trained-model" title="Permanent link">&para;</a></h3>
+<p>Use <code>rash::nn::saveModel(imageBlock, "image-block.rash")</code> after training. To evaluate later, construct another <code>ImageBlock</code> and call <code>rash::nn::loadModel(restored, "image-block.rash")</code> before setting <code>restored.infer()</code> and calling <code>restored(image)</code>. This restores the convolution parameters and BatchNorm's running statistics together. Follow the <a href="../10-checkpoints-and-metrics/">checkpoint and batch evaluation lesson</a> for a complete program.</p>
 
 
 
@@ -1489,13 +1675,13 @@ Attention output 1 3 4
         
         
           
-          <a href="../../architecture/" class="md-footer__link md-footer__link--next" aria-label="Next: Architecture">
+          <a href="../09-losses/" class="md-footer__link md-footer__link--next" aria-label="Next: Choose and combine loss functions">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Architecture
+                Choose and combine loss functions
               </div>
             </div>
             <div class="md-footer__button md-icon">

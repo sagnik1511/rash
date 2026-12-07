@@ -410,6 +410,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#train-save-and-evaluate-a-classifier" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Train, save, and evaluate a classifier
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#run-tests-in-docker" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -705,6 +716,60 @@
     
   
   Build with neural network layers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/09-losses/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Choose and combine loss functions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/10-checkpoints-and-metrics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Restore a model and evaluate it in batches
 
     
   </span>
@@ -1573,6 +1638,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#train-save-and-evaluate-a-classifier" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Train, save, and evaluate a classifier
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#run-tests-in-docker" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1648,7 +1724,7 @@
 <div class="highlight"><pre><span></span><code>make<span class="w"> </span>tests/aSimpleANNNetwork.cpp
 <span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>./build/bin/aSimpleANNNetwork<span class="w"> </span><span class="m">20000</span>
 </code></pre></div>
-<p>Pass a different <code>.cpp</code> path as the first argument to compile it. Use <code>OUTPUT</code> to choose the executable path. Plain <code>make</code> builds the ANN, and the Makefile uses C++20 by default. To compile and train with C++17, change <code>CXX_STANDARD ?= 20</code> to <code>CXX_STANDARD ?= 17</code> in the root Makefile and run the same commands. You can also pass <code>CXX_STANDARD=17</code> for a single build. Use <code>CXX</code> or <code>CXXFLAGS</code> to reuse a compiler and extra flags across builds.</p>
+<p>Pass a different <code>.cpp</code> path as the first argument to compile it. Use <code>OUTPUT</code> to choose the executable path. Plain <code>make</code> builds the ANN. With a source argument, <code>make compile path/to/example.cpp</code> builds that source directly. The Makefile uses C++20 by default. To compile and train with C++17, change <code>CXX_STANDARD ?= 20</code> to <code>CXX_STANDARD ?= 17</code> in the root Makefile and run the same commands. You can also pass <code>CXX_STANDARD=17</code> for a single build. Use <code>CXX</code> or <code>CXXFLAGS</code> to reuse a compiler and extra flags across builds.</p>
 <h3 id="control-executable-size">Control executable size<a class="headerlink" href="#control-executable-size" title="Permanent link">&para;</a></h3>
 <p>The normal build commands use compact linking on supported macOS, Linux, and Windows UCRT64 toolchains. For a build that preserves linker symbols, opt out with <code>SMALL=0</code> or <code>-DRASH_SMALL_BINARIES=OFF</code>.</p>
 <div class="highlight"><pre><span></span><code>make<span class="w"> </span>tests/aSimpleANNNetwork.cpp<span class="w"> </span><span class="nv">SMALL</span><span class="o">=</span><span class="m">0</span><span class="w"> </span><span class="nv">OUTPUT</span><span class="o">=</span>build/bin/ann-symbols
@@ -1710,7 +1786,58 @@ cmake<span class="w"> </span>--build<span class="w"> </span>build/cpp17<span cla
 <span class="p">}</span>
 </code></pre></div>
 <p>Use <code>requiresGrad = false</code> for inference inputs and constants that do not need gradients. Inference skips backward graph recording when all operands have gradients disabled. Each backward pass consumes its recorded graph. To train again, clear parameter gradients, build a fresh graph, call backward, and then update the parameters. See the <a href="../architecture/#gradient-contract">gradient contract</a>.</p>
+<p>For training, see the <a href="../api/#loss-functions">loss functions</a> and <a href="../api/#save-and-load-a-checkpoint">model checkpoints</a>. The focused <a href="../api/#classification-metrics">classification metrics headers</a> compile with the standard library alone.</p>
 <p>For file-only programs, the built-in <a href="../api/#file-readers">file-reader headers</a> and <code>rash/dataLoader.hpp</code> compile with the standard library alone. See the <a href="../tutorials/07-dataset-files/">dataset tutorial</a> for connecting an on-disk dataset to batches and enabling JPEG or PNG.</p>
+<h2 id="train-save-and-evaluate-a-classifier">Train, save, and evaluate a classifier<a class="headerlink" href="#train-save-and-evaluate-a-classifier" title="Permanent link">&para;</a></h2>
+<p>This example fits a two-class <code>Linear</code> model on four rows, saves its learned state, and reloads it into a fresh model. It reports accuracy on those same four rows. Use held-out data to measure how a model generalizes.</p>
+<p>Save this as <code>build/quickstart_classifier.cpp</code> from the repository root.</p>
+<div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;iostream&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
+
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/rash.hpp"</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="n">input</span><span class="p">({</span><span class="mf">-2.0</span><span class="p">,</span><span class="w"> </span><span class="mf">-1.0</span><span class="p">,</span><span class="w"> </span><span class="mf">1.0</span><span class="p">,</span><span class="w"> </span><span class="mf">2.0</span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">},</span><span class="w"> </span><span class="nb">false</span><span class="p">,</span><span class="w"> </span><span class="s">"input"</span><span class="p">);</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">labels</span><span class="p">{</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">};</span>
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">Linear</span><span class="w"> </span><span class="n">model</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">);</span>
+<span class="w">    </span><span class="n">model</span><span class="p">.</span><span class="n">weight</span><span class="p">().</span><span class="n">updateData</span><span class="p">(</span><span class="n">rash</span><span class="o">::</span><span class="n">TensorMeta</span><span class="p">({</span><span class="mf">0.0</span><span class="p">,</span><span class="w"> </span><span class="mf">0.0</span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">}));</span>
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">SGD</span><span class="w"> </span><span class="n">optimizer</span><span class="p">(</span><span class="n">model</span><span class="p">.</span><span class="n">parameters</span><span class="p">(),</span><span class="w"> </span><span class="mf">0.1</span><span class="p">);</span>
+
+<span class="w">    </span><span class="n">model</span><span class="p">.</span><span class="n">train</span><span class="p">();</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">step</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">step</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">20</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">step</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">optimizer</span><span class="p">.</span><span class="n">zeroGrad</span><span class="p">();</span>
+<span class="w">        </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">logits</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">model</span><span class="p">(</span><span class="n">input</span><span class="p">);</span>
+<span class="w">        </span><span class="k">auto</span><span class="w"> </span><span class="n">loss</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">criterion</span><span class="o">::</span><span class="n">crossEntropy</span><span class="p">(</span><span class="n">logits</span><span class="p">,</span><span class="w"> </span><span class="n">labels</span><span class="p">);</span>
+<span class="w">        </span><span class="n">loss</span><span class="p">.</span><span class="n">backward</span><span class="p">();</span>
+<span class="w">        </span><span class="n">optimizer</span><span class="p">.</span><span class="n">step</span><span class="p">();</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="n">model</span><span class="p">.</span><span class="n">infer</span><span class="p">();</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">trained</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">model</span><span class="p">(</span><span class="n">input</span><span class="p">).</span><span class="n">fetchData</span><span class="p">();</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">checkpoint</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"build/quickstart_classifier.rash"</span><span class="p">;</span>
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">saveModel</span><span class="p">(</span><span class="n">model</span><span class="p">,</span><span class="w"> </span><span class="n">checkpoint</span><span class="p">);</span>
+
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">Linear</span><span class="w"> </span><span class="n">restored</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">);</span>
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">loadModel</span><span class="p">(</span><span class="n">restored</span><span class="p">,</span><span class="w"> </span><span class="n">checkpoint</span><span class="p">);</span>
+<span class="w">    </span><span class="n">restored</span><span class="p">.</span><span class="n">infer</span><span class="p">();</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">scores</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">restored</span><span class="p">(</span><span class="n">input</span><span class="p">).</span><span class="n">fetchData</span><span class="p">();</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">predictions</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">metrics</span><span class="o">::</span><span class="n">predictClasses</span><span class="p">(</span><span class="n">scores</span><span class="p">.</span><span class="n">rawData</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">);</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">counts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">metrics</span><span class="o">::</span><span class="n">confusionMatrix</span><span class="p">(</span><span class="n">predictions</span><span class="p">,</span><span class="w"> </span><span class="n">labels</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">);</span>
+
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">"Restored logits match "</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">boolalpha</span>
+<span class="w">              </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="p">(</span><span class="n">trained</span><span class="p">.</span><span class="n">rawData</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">scores</span><span class="p">.</span><span class="n">rawData</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">'\n'</span><span class="p">;</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">metrics</span><span class="o">::</span><span class="n">correctCount</span><span class="p">(</span><span class="n">counts</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">'/'</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">counts</span><span class="p">.</span><span class="n">samples</span><span class="p">()</span>
+<span class="w">              </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">" correct</span><span class="se">\n</span><span class="s">"</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>build
+make<span class="w"> </span>build/quickstart_classifier.cpp
+<span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>./build/bin/quickstart_classifier
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>Restored logits match true
+4/4 correct
+</code></pre></div>
+<p>The model returns raw logits. Training passes them to cross-entropy and records a graph for <code>backward()</code>. Call <code>infer()</code> before evaluation so subsequent model calls skip recording a graph. Class prediction takes the highest score in each row. For larger datasets, see the <a href="../tutorials/06-batching/">batching tutorial</a> and <a href="../tutorials/07-dataset-files/">file readers</a>. For weighted objectives, follow the <a href="../tutorials/09-losses/">loss tutorial</a>. For checkpointing BatchNorm and reporting metrics across partial batches, follow the <a href="../tutorials/10-checkpoints-and-metrics/">model evaluation tutorial</a>.</p>
 <h2 id="run-tests-in-docker">Run tests in Docker<a class="headerlink" href="#run-tests-in-docker" title="Permanent link">&para;</a></h2>
 <p>The optional Ubuntu image builds RASH and the tests in C++17 mode by default. It runs CTest when started.</p>
 <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>build<span class="w"> </span>-t<span class="w"> </span>rash-test<span class="w"> </span>.

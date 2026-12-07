@@ -574,6 +574,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/09-losses/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Choose and combine loss functions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/10-checkpoints-and-metrics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Restore a model and evaluate it in batches
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -1479,7 +1533,7 @@
 <p>Add optional FFmpeg decoding for MP3 and M4A (AAC or ALAC) with the same interleaved audio layout as WAV. See the <a href="../../tutorials/07-dataset-files/#read-mp3-and-m4a">MP3 and M4A tutorial</a>.</p>
 </li>
 <li>
-<p>Add <code>TensorDataLoader</code> to stack <code>TensorMeta</code> samples into one gradient-free tensor per batch. The new leading batch axis preserves existing sample dimensions and order.</p>
+<p>Add <code>TensorDataLoader</code> for <code>TensorMeta</code> samples and <code>TensorDataLoaderFor&lt;rash::Tensor&gt;</code> for existing tensors. Both return a gradient-free <code>Tensor</code> directly from <code>next()</code>, with a leading batch axis and zero rows at EOF. See the <a href="../../api/#tensordataloader">tensor batching API</a>.</p>
 </li>
 <li>
 <p>Add arbitrary-axis and multi-axis slicing on <code>Tensor</code> and <code>TensorMeta</code>, and differentiable <code>Tensor::permute()</code>. See the <a href="../../tutorials/01-tensors/#slice-and-reorder-axes">axis tutorial</a>.</p>
@@ -1505,6 +1559,33 @@
 <li>
 <p>Move the activation and optimizer headers into their own folders under <code>rash/nn/</code>. Their types remain available through <code>rash::nn</code> and <code>rash/nn.hpp</code>.</p>
 </li>
+<li>
+<p>Add <a href="../../tutorials/07-dataset-files/#read-text-images-and-audio">area image resize</a> and <a href="../../tutorials/01-tensors/#reshape-without-reordering">differentiable reshape</a>.</p>
+</li>
+<li>
+<p>Add <code>rash::nn::criterion</code> with mean squared error, mean absolute error, binary cross-entropy with logits, and multiclass cross-entropy. See the <a href="../../tutorials/09-losses/">loss tutorial</a> and <a href="../../api/#loss-functions">API</a>.</p>
+</li>
+<li>
+<p>Reuse the saved derivative buffer during loss backward and accumulate scaled contributions directly into existing prediction gradients. Weighted and combined losses share this path. See the <a href="../../architecture/#backward-through-combined-losses">backward diagram</a> and <a href="../../performance/#loss-backward">benchmark</a>.</p>
+</li>
+<li>
+<p>Add standalone functions in <code>rash::metrics</code> for accuracy, confusion counts, precision, recall, F1, macro F1, and sample-weighted mean loss. A confusion matrix supports streaming classification across batches. See the <a href="../../api/#classification-metrics">metrics API</a>.</p>
+</li>
+<li>
+<p>Add model checkpoints for registered parameters and persistent buffers, including BatchNorm statistics. See the <a href="../../tutorials/10-checkpoints-and-metrics/">checkpoint and batch evaluation tutorial</a>.</p>
+</li>
+<li>
+<p>Let positional Makefile builds find a source-local <code>vendor/stb/stb_image.h</code>. With a source argument, <code>make compile</code> builds the requested source directly. See the <a href="../../quickstart/#compile-one-source-file">Quickstart</a>.</p>
+</li>
+<li>
+<p>Add a <a href="../../api/#network-and-linear">direct tensor forward callback</a> for single-input networks, including batches from <code>TensorDataLoader</code>.</p>
+</li>
+<li>
+<p>Add persistent <code>train()</code> and <code>infer()</code> modes so models can receive batches without a mode argument on every call. Registered child layers inherit the mode. See the <a href="../../api/#network-and-linear">Network API</a>.</p>
+</li>
+<li>
+<p>Reduce temporary work in batched matmul, storage-order-preserving permutations, and reshape backward. Public APIs and tensor ownership contracts are unchanged.</p>
+</li>
 </ul>
 <h2 id="verification">Verification<a class="headerlink" href="#verification" title="Permanent link">&para;</a></h2>
 <p>All fifteen CTest entries passed locally on macOS with Apple Clang in C++17 mode and GCC 14 in C++20 mode. The loader and all four file-reader suites passed under AddressSanitizer and UndefinedBehaviorSanitizer. The CSV and PNG tutorial examples ran in both language modes, and the strict Zensical build passed. The optional adapter was also exercised locally with PNG and JPEG fixtures. Linux, Windows, and Docker verification remain in CI.</p>
@@ -1516,6 +1597,18 @@
 <p>With the dataset transforms added, all sixteen CTest entries passed locally in C++17 and C++20. The image, audio, and text suites passed AddressSanitizer and UndefinedBehaviorSanitizer. The real-file augmentation tutorial ran in evaluation and training modes in both C++ versions. The strict Zensical build passed.</p>
 <p>After the CSV and text reader optimizations, the CSV, text, and DataLoader suites passed with Apple Clang in C++17 and C++20. The CSV and text suites passed under AddressSanitizer and UndefinedBehaviorSanitizer. CSV batching and column selection tutorial examples ran in both language modes.</p>
 <p>After adding the layers, all sixteen default CTest entries passed on macOS with Apple Clang in C++17 and GCC 14 in C++20. The layer suite passed AddressSanitizer and UndefinedBehaviorSanitizer, the layer tutorial ran in both modes, and the strict Zensical build passed.</p>
+<p>The area resize, reshape, and cross-entropy tests passed in C++17 and C++20 and under AddressSanitizer and UndefinedBehaviorSanitizer. The cats-versus-dogs experiment reproduced its earlier checkpoint and predictions.</p>
+<p>With classification metrics added, all seventeen default CTest entries passed on macOS in C++17 and C++20. The metrics suite passed AddressSanitizer and UndefinedBehaviorSanitizer. The documentation example built and ran without linking the tensor library or OpenBLAS.</p>
+<p>After the checkpoint change, all eighteen default tests passed on macOS in Apple Clang C++17 and GCC 14 C++20. The checkpoint suite passed AddressSanitizer and UndefinedBehaviorSanitizer. The cat/dog experiment reloaded identical parameters and reproduced every saved test prediction.</p>
+<p>With standalone metrics, all eighteen default tests passed locally in C++17 and C++20, and the metrics suite passed AddressSanitizer and UndefinedBehaviorSanitizer. The metrics example ran in both modes without OpenBLAS, and the strict Zensical build passed. Retraining the cat/dog experiment reproduced its checkpoint, summary, and all 150 test predictions byte for byte.</p>
+<p>The criterion API passed all eighteen default CTest entries in C++17 and C++20. The layer suite passed AddressSanitizer and UndefinedBehaviorSanitizer. The loss and layer examples ran in both language modes, and the strict Zensical build passed. The cat/dog checkpoint reproduced all 150 test predictions through the new cross-entropy entry point.</p>
+<p>The shared loss backward callback passed all eighteen CTest entries in C++17 and C++20. The sanitizer run covered weighted and repeated loss terms, a shared prediction, and accumulation into a gradient from an earlier graph.</p>
+<p>The reshape, dataset augmentation, weighted-loss, and checkpoint evaluation tutorial programs matched their expected output in C++17 and C++20.</p>
+<p>The direct tensor callback passed all eighteen CTest entries in C++17 and C++20. The updated network tutorials ran in both modes, and the existing cat/dog checkpoint reproduced all 150 saved predictions.</p>
+<p>The Tensor and TensorMeta loader paths passed all eighteen CTest entries in C++17 and C++20. The loader suite passed AddressSanitizer and UndefinedBehaviorSanitizer. The tensor batching tutorial matched its expected output in both language modes.</p>
+<p>The direct tensor return from <code>next()</code> passed the full C++17 and C++20 suites. The loader tests cover zero-row EOF, partial batches, and valid batches with empty sample axes. The updated tensor and audio batching examples ran in both modes.</p>
+<p>The persistent mode API passed the C++17 and C++20 CTest suites and the network sanitizer run. The updated tutorials reproduced their expected outputs in both modes. The cat/dog checkpoint reproduced all 150 saved predictions.</p>
+<p>The tensor layout optimization pass passed all eighteen CTest entries in C++17 and C++20. The tensor and tensor metadata tests and the tensor regression suite passed AddressSanitizer and UndefinedBehaviorSanitizer.</p>
 
 
 

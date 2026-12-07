@@ -576,6 +576,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/09-losses/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Choose and combine loss functions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/10-checkpoints-and-metrics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Restore a model and evaluate it in batches
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -827,6 +881,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#save-and-load-a-checkpoint" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Save and load a checkpoint
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#convolution-attention-batchnorm-and-dropout" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -839,6 +904,45 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#loss-functions" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Loss functions
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Loss functions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#cross-entropy-loss" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Cross-entropy loss
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#classification-metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Classification metrics
+      </span>
+    </span>
+  </a>
   
 </li>
       
@@ -1725,6 +1829,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#save-and-load-a-checkpoint" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Save and load a checkpoint
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#convolution-attention-batchnorm-and-dropout" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1737,6 +1852,45 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#loss-functions" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Loss functions
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Loss functions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#cross-entropy-loss" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Cross-entropy loss
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#classification-metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Classification metrics
+      </span>
+    </span>
+  </a>
   
 </li>
       
@@ -1807,8 +1961,8 @@
 </tr>
 <tr>
 <td>Read shape or storage</td>
-<td><code>shape()</code>, <code>fetchData()</code>, <code>fetchGrad()</code></td>
-<td>Data and gradient reads return copies. Reading a gradient before accumulation returns a zero-filled snapshot.</td>
+<td><code>shape()</code>, <code>size(axis)</code>, <code>fetchData()</code>, <code>fetchGrad()</code></td>
+<td><code>size(axis)</code> reads one axis length and accepts negative axes. Data and gradient reads return copies. Reading a gradient before accumulation returns a zero-filled snapshot.</td>
 </tr>
 <tr>
 <td>Apply elementwise operations</td>
@@ -1826,8 +1980,8 @@
 <td>Matmul supports vectors, matrices, and batches. <code>T()</code> reverses axes and creates a new value.</td>
 </tr>
 <tr>
-<td>Slice or reorder axes</td>
-<td><code>slice(axis, start, stop, step = 1)</code>, <code>slice(ranges)</code>, <code>permute(order)</code></td>
+<td>Change layout</td>
+<td><code>slice(axis, start, stop, step = 1)</code>, <code>slice(ranges)</code>, <code>permute(order)</code>, <code>reshape(shape)</code></td>
 <td>Return a new contiguous tensor and record backward when enabled. See <a href="#slicing-and-axis-order">slicing and axis order</a>.</td>
 </tr>
 <tr>
@@ -1844,6 +1998,7 @@
 <li><code>x.slice(axis, start, stop, step = 1)</code> selects a range on one axis. The start is included and the stop is excluded. Negative axes and indices count from the end. Bounds are clipped to the axis. A negative step walks backward, and zero throws <code>std::invalid_argument</code>. Use <code>std::nullopt</code> for either bound to extend to that edge in the direction of the step.</li>
 <li><code>x.slice({{start, stop, step}, ...})</code> selects ranges on successive axes starting with axis zero. An empty range <code>{}</code> selects the whole axis, as do omitted trailing ranges. Slicing preserves the rank and keeps axes of length one or zero.</li>
 <li><code>x.permute(order)</code> lists the original axis for each output axis. Each input axis must appear exactly once. Negative axes count from the end. For image batches, <code>x.permute({0, 2, 3, 1})</code> converts <code>N × C × H × W</code> to <code>N × H × W × C</code>.</li>
+<li><code>x.reshape({rows, features})</code> keeps the elements in row-major order, returns owning storage, and restores the input shape in backward. Provide explicit nonnegative dimensions with the same element count. An empty shape represents a single scalar element.</li>
 </ul>
 <p>Both operations create owning results. For <code>Tensor</code>, slicing scatters gradients back into the selected input positions and permutation applies the inverse axis order in backward. <code>T()</code> reverses the order of all axes.</p>
 <p><a href="../tutorials/01-tensors/#slice-and-reorder-axes">See slicing and permutation in forward and backward</a></p>
@@ -2041,7 +2196,7 @@
 </tr>
 <tr>
 <td>Transform layout</td>
-<td><code>slice(axis, start, stop, step = 1)</code>, <code>slice(ranges)</code>, <code>permute(order)</code>, <code>transpose(dim1 = -1, dim2 = -2)</code>, <code>T()</code>, <code>squeeze(dim = 0)</code>, <code>unsqueeze(dim = 0)</code></td>
+<td><code>slice(axis, start, stop, step = 1)</code>, <code>slice(ranges)</code>, <code>permute(order)</code>, <code>reshape(shape)</code>, <code>transpose(dim1 = -1, dim2 = -2)</code>, <code>T()</code>, <code>squeeze(dim = 0)</code>, <code>unsqueeze(dim = 0)</code></td>
 </tr>
 <tr>
 <td>Reduce for reporting</td>
@@ -2114,9 +2269,31 @@
 <p><code>next()</code> owns only the batch it is building and transfers that batch to the caller. A zero or negative batch size throws <code>std::invalid_argument</code>. If fetching throws, the loader keeps the same batch position. The reader should signal actual exhaustion with <code>std::nullopt</code> and raise errors separately. A retry fetches that batch again, so callbacks with side effects should account for repeated reads.</p>
 <p>See the <a href="../tutorials/06-batching/">batching tutorial</a> for converting samples to inputs and targets.</p>
 <h3 id="tensordataloader">TensorDataLoader<a class="headerlink" href="#tensordataloader" title="Permanent link">&para;</a></h3>
-<p>Include <code>rash/tensorDataLoader.hpp</code> or <code>rash/rash.hpp</code>. Derive from <code>rash::TensorDataLoader</code>, pass the batch size to its constructor, and implement <code>std::optional&lt;rash::TensorMeta&gt; fetch_item(int index)</code>. Return <code>std::nullopt</code> at EOF. <code>next()</code> returns <code>std::optional&lt;rash::Tensor&gt;</code> with gradient tracking disabled.</p>
-<p>The first axis is the number of samples actually read. For example, audio samples with shape <code>{frames, channels}</code> yield <code>{batch, frames, channels}</code>, and images with shape <code>{channels, height, width}</code> yield <code>{batch, channels, height, width}</code>. Sample shapes must match within a batch. Shape or read errors leave the batch position unchanged. Use <code>setBatchSize()</code> and <code>reset()</code> as with <code>DataLoader</code>.</p>
-<p>See the <a href="../tutorials/07-dataset-files/#batch-audio-as-tensors">audio batch example</a> for converting a decoded clip into a <code>TensorMeta</code> sample.</p>
+<p>Include <code>rash/tensorDataLoader.hpp</code> or <code>rash/rash.hpp</code>. Pass the batch size to the base constructor and choose the base that matches what <code>fetch_item</code> returns.</p>
+<table>
+<thead>
+<tr>
+<th>Dataset produces</th>
+<th>Base class</th>
+<th><code>fetch_item(int index)</code> return type</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>TensorMeta</code> samples, such as decoded pixels or audio</td>
+<td><code>rash::TensorDataLoader</code></td>
+<td><code>std::optional&lt;rash::TensorMeta&gt;</code></td>
+</tr>
+<tr>
+<td>Existing <code>Tensor</code> samples</td>
+<td><code>rash::TensorDataLoaderFor&lt;rash::Tensor&gt;</code></td>
+<td><code>std::optional&lt;rash::Tensor&gt;</code></td>
+</tr>
+</tbody>
+</table>
+<p>Return <code>std::nullopt</code> from <code>fetch_item()</code> when the dataset ends. <code>next()</code> returns one owning <code>Tensor</code> with gradient tracking disabled. At EOF it returns a tensor of shape <code>{0}</code>. Check <code>batch.size(0) == 0</code> before passing the batch to <code>model(batch)</code>.</p>
+<p>The first axis is the number of samples actually read. A nonempty batch can still have an empty sample axis, such as <code>{2, 0, 2}</code>. For example, audio samples with shape <code>{frames, channels}</code> yield <code>{batch, frames, channels}</code>, and images with shape <code>{channels, height, width}</code> yield <code>{batch, channels, height, width}</code>. Sample shapes must match within a batch. Shape or read errors leave the batch position unchanged. Use <code>setBatchSize()</code> and <code>reset()</code> as with <code>DataLoader</code>.</p>
+<p>See the <a href="../tutorials/07-dataset-files/#batch-audio-as-tensors">audio batch example</a> for metadata samples and <a href="../tutorials/06-batching/#batch-existing-tensors">batch existing tensors</a> for tensor samples.</p>
 <h2 id="file-readers">File readers<a class="headerlink" href="#file-readers" title="Permanent link">&para;</a></h2>
 <p>These file readers live in <code>rash::data</code>. Include a narrow header to use one independently, or use <code>rash/rash.hpp</code> to combine built-in readers with tensors and layers.</p>
 <table>
@@ -2174,7 +2351,7 @@
 <tr>
 <td>Image</td>
 <td><code>resizeImage(image, height, width, method = Bilinear)</code></td>
-<td>Resamples pixel centers. Choose <code>ImageInterpolation::Nearest</code> for masks or discrete values.</td>
+<td>Nearest and Bilinear resample pixel centers. <code>ImageInterpolation::Area</code> averages source pixels by their overlap with each destination pixel. Area is available for resize.</td>
 </tr>
 <tr>
 <td>Image</td>
@@ -2220,7 +2397,8 @@
 </table>
 <p>Images stay in <code>C × H × W</code> order. Audio stays interleaved as <code>{frames, channels}</code>. Configure augmentation inside the dataset so the same reader can supply training and evaluation samples. <a href="../tutorials/07-dataset-files/#prepare-and-augment-samples">Runnable preprocessing and augmentation example</a> · <a href="../tutorials/07-dataset-files/#image-transforms">Image examples</a> · <a href="../tutorials/07-dataset-files/#audio-transforms">Audio waveforms</a> · <a href="../tutorials/07-dataset-files/#text-transforms">Text examples</a></p>
 <h2 id="network-and-linear">Network and Linear<a class="headerlink" href="#network-and-linear" title="Permanent link">&para;</a></h2>
-<p>Derive from <code>rash::nn::Network</code> and define <code>Tensor forwardImpl(Inputs inputs, bool train)</code>. <code>Inputs</code> is a <code>std::initializer_list&lt;Tensor&gt;</code>. Use ordinary tensor operations in the body, and pass <code>train</code> to child layers. A single-input layer can be called as <code>layer(input, train)</code>.</p>
+<p>Derive from <code>rash::nn::Network</code>. For a single input, override <code>Tensor forwardImpl(const Tensor&amp; input, bool train)</code> and call the model as <code>model(input)</code> or <code>model.forward(input)</code>. The callback receives the supplied tensor by reference, including the entire batch from <code>TensorDataLoader</code>.</p>
+<p>For multiple inputs, override <code>Tensor forwardImpl(Inputs inputs, bool train)</code> and call <code>model.forward({first, second})</code>. <code>Inputs</code> is a <code>std::initializer_list&lt;Tensor&gt;</code>. Existing list-based callbacks can still receive one tensor through either calling form.</p>
 <table>
 <thead>
 <tr>
@@ -2230,16 +2408,28 @@
 </thead>
 <tbody>
 <tr>
-<td><code>model.forward({inputs}, true)</code></td>
-<td>Runs the forward pass and records operations that require gradients. Call <code>loss.backward()</code> explicitly to accumulate them.</td>
+<td><code>model.train()</code></td>
+<td>Sets training mode for subsequent calls on the model and its registered descendants. New networks start in training mode. Call <code>loss.backward()</code> to accumulate gradients.</td>
 </tr>
 <tr>
-<td><code>model.forward({inputs}, false)</code></td>
-<td>Runs inference with gradient recording disabled for the call and its child calls, then restores the caller's recording mode.</td>
+<td><code>model.infer()</code></td>
+<td>Sets inference mode for subsequent calls on the model and its registered descendants. Forward skips recording, BatchNorm uses running statistics, and Dropout passes activations through.</td>
+</tr>
+<tr>
+<td><code>model(input)</code>, <code>model.forward(input)</code>, <code>model.forward({first, second})</code></td>
+<td>Runs forward in the stored mode.</td>
+</tr>
+<tr>
+<td><code>model.forward(input, true)</code>, <code>model(input, false)</code></td>
+<td>Supplies the mode for a single call while preserving the stored mode. A callback can pass its <code>train</code> argument to children when it needs to forward that explicit override.</td>
 </tr>
 <tr>
 <td><code>addModule&lt;Layer&gt;(name, args...)</code></td>
 <td>In a subclass, constructs and owns a child layer and returns a reference to it. Reusing that reference in forward shares the layer's parameters.</td>
+</tr>
+<tr>
+<td><code>registerBuffer(name, tensor)</code></td>
+<td>In a subclass, registers an initialized, untracked tensor as persistent model state. Buffers stay out of <code>parameters()</code>.</td>
 </tr>
 <tr>
 <td><code>registerParameter(name, tensor)</code></td>
@@ -2249,10 +2439,26 @@
 <td><code>parameters()</code>, <code>namedParameters()</code></td>
 <td>Collect trainable handles recursively in registration order. Shared tensors appear once, and names use the first registered path, such as <code>hidden.weight</code>.</td>
 </tr>
+<tr>
+<td><code>namedState()</code></td>
+<td>Returns registered parameters and persistent buffers recursively as entries with <code>name</code>, <code>tensor</code>, and <code>buffer</code> fields. The tensor is a shared handle, and shared state appears once under its first registered path.</td>
+</tr>
 </tbody>
 </table>
 <p><code>rash::nn::Linear(inFeatures, outFeatures)</code> applies <code>input × weight + bias</code> over the last axis. It accepts one input of shape <code>{..., inFeatures}</code> and returns <code>{..., outFeatures}</code>. The layer initializes weights uniformly within ±1/√inFeatures and biases to zero. Pass a seeded random engine as the third constructor argument to set the draw sequence. <code>weight()</code> and <code>bias()</code> return shared tensor handles for inspection or initialization.</p>
 <p>See the <a href="../tutorials/04-training/">training tutorial</a> for a complete subclass and both forward modes.</p>
+<h3 id="save-and-load-a-checkpoint">Save and load a checkpoint<a class="headerlink" href="#save-and-load-a-checkpoint" title="Permanent link">&para;</a></h3>
+<p>Include <code>rash/nn/checkpoint.hpp</code> or <code>rash/nn.hpp</code>. Save a constructed network with <code>rash::nn::saveModel(model, path)</code>. Then use <code>rash::nn::loadModel(model, path)</code> on a separately constructed model with the same architecture and configuration.</p>
+<div class="highlight"><pre><span></span><code><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">Linear</span><span class="w"> </span><span class="nf">trained</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+<span class="c1">// Train or initialize the model.</span>
+<span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">saveModel</span><span class="p">(</span><span class="n">trained</span><span class="p">,</span><span class="w"> </span><span class="s">"model.rash"</span><span class="p">);</span>
+
+<span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">Linear</span><span class="w"> </span><span class="nf">restored</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+<span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">loadModel</span><span class="p">(</span><span class="n">restored</span><span class="p">,</span><span class="w"> </span><span class="s">"model.rash"</span><span class="p">);</span>
+</code></pre></div>
+<p>Checkpoints store named parameters and persistent buffers, including BatchNorm running statistics. Names are matched independently of registration order. Shared tensors are stored once under their first registered name. <code>namedState()</code> lists registered state with shared handles.</p>
+<p>Loading checks the file version, names, entry kinds, shapes, and element counts before updating the model. It preserves existing tensor handles and clears their gradients. Load before a new forward pass and select the model mode with <code>train()</code> or <code>infer()</code>. Construct the layer architecture separately and recreate the optimizer as needed. Checkpoints store model values rather than optimizer history, random generator state, or the recorded graph.</p>
+<p>Saving writes to a temporary sibling location before renaming the finished file. The binary format is versioned and stores double values as little-endian IEEE 754 binary64.</p>
 <h3 id="convolution-attention-batchnorm-and-dropout">Convolution, attention, BatchNorm, and Dropout<a class="headerlink" href="#convolution-attention-batchnorm-and-dropout" title="Permanent link">&para;</a></h3>
 <p>Include <code>rash/nn.hpp</code> for layers, activations, and optimizers in <code>rash::nn</code>. The full <code>rash/rash.hpp</code> include also provides them. The four newer layers use the <code>rash::nn::</code> prefix and the same call convention as <code>Linear</code>. Use a family header for a narrow include.</p>
 <table>
@@ -2318,6 +2524,80 @@
 <p>BatchNorm exposes trainable <code>weight()</code> and <code>bias()</code> handles and copies of its statistics through <code>runningMean()</code> and <code>runningVariance()</code>. Training uses population variance for normalization and updates the running variance with the unbiased estimate when a channel has more than one observation. A single observation contributes variance zero. The update weights the new estimate by <code>momentum</code>. Running statistics are outside the optimizer's parameter list.</p>
 <p>Dropout accepts probabilities from zero through one. Zero preserves the input and one produces zeros with zero input gradients during training. A seeded layer owns its random engine. Evaluation consumes no random draws.</p>
 <p>See the <a href="../tutorials/08-layers/">layer tutorial</a> for a convolution block and an attention example.</p>
+<h2 id="loss-functions">Loss functions<a class="headerlink" href="#loss-functions" title="Permanent link">&para;</a></h2>
+<p>Include <code>rash/nn/criterion.hpp</code>, <code>rash/nn.hpp</code>, or <code>rash/rash.hpp</code>. Each function in <code>rash::nn::criterion</code> returns one scalar mean. Call <code>backward()</code> on the loss to differentiate the prediction or logits. Tensor targets are treated as fixed data, even if they track gradients elsewhere.</p>
+<table>
+<thead>
+<tr>
+<th>Function</th>
+<th>Use</th>
+<th>Inputs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>meanSquaredError(prediction, target)</code></td>
+<td>Regression with a squared penalty</td>
+<td>Nonempty tensors of identical shape</td>
+</tr>
+<tr>
+<td><code>meanAbsoluteError(prediction, target)</code></td>
+<td>Regression with an absolute penalty</td>
+<td>Nonempty tensors of identical shape. An exact match has a zero gradient</td>
+</tr>
+<tr>
+<td><code>binaryCrossEntropyWithLogits(logits, target)</code></td>
+<td>Binary or multilabel classification</td>
+<td>Nonempty tensors of identical shape. Each target is a probability in <code>[0, 1]</code></td>
+</tr>
+<tr>
+<td><code>crossEntropy(logits, labels)</code></td>
+<td>Multiclass classification</td>
+<td>Nonempty logits with classes along the last axis. Supply one zero-based class index per row in row-major order</td>
+</tr>
+</tbody>
+</table>
+<p>The pointwise losses average over every element. Multiclass cross-entropy averages over rows. The cross-entropy functions take finite raw logits and compute the loss directly using numerically stable formulas. Apply Softmax or Sigmoid separately when you need probabilities for reporting. Inference with gradient recording disabled skips building a graph and saving derivatives.</p>
+<p>You can scale or add losses with tensor arithmetic and call <code>backward()</code> on the combined objective. Each loss multiplies its saved derivative by the scalar gradient from that objective. When losses share a prediction tensor, their contributions are added before the model propagates the gradient. The loss callback can transfer its derivative buffer when the prediction has no gradient buffer yet, or scale and add directly into an existing gradient. See the <a href="../architecture/#backward-through-combined-losses">combined-loss flow</a> and <a href="../performance/#loss-backward">buffer flow</a>.</p>
+<h3 id="cross-entropy-loss">Cross-entropy loss<a class="headerlink" href="#cross-entropy-loss" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/nn/criterion.hpp"</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="n">logits</span><span class="p">({</span><span class="mf">2.0</span><span class="p">,</span><span class="w"> </span><span class="mf">-1.0</span><span class="p">,</span><span class="w"> </span><span class="mf">0.0</span><span class="p">,</span><span class="w"> </span><span class="mf">1.0</span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">},</span><span class="w"> </span><span class="nb">true</span><span class="p">,</span><span class="w"> </span><span class="s">"logits"</span><span class="p">);</span>
+<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">loss</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">criterion</span><span class="o">::</span><span class="n">crossEntropy</span><span class="p">(</span><span class="n">logits</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">});</span>
+<span class="w">    </span><span class="n">loss</span><span class="p">.</span><span class="n">backward</span><span class="p">();</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">logits</span><span class="p">.</span><span class="n">impl</span><span class="o">-&gt;</span><span class="n">hasGradient</span><span class="p">()</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Existing code can still use <code>rash::nn::crossEntropy</code> via <code>rash/nn.hpp</code> or <code>rash/nn/losses/cross_entropy.hpp</code>.</p>
+<h2 id="classification-metrics">Classification metrics<a class="headerlink" href="#classification-metrics" title="Permanent link">&para;</a></h2>
+<p>Use the standalone functions in <code>rash::metrics</code> with standard vectors. Include <code>rash/metrics/classification.hpp</code> for classification and <code>rash/metrics/mean_loss.hpp</code> for loss reporting. The <code>rash/rash.hpp</code> umbrella includes both.</p>
+<div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/metrics/classification.hpp"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/metrics/mean_loss.hpp"</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">namespace</span><span class="w"> </span><span class="nn">m</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nn">rash</span><span class="o">::</span><span class="nn">metrics</span><span class="p">;</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">predictions</span><span class="p">{</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">};</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">labels</span><span class="p">{</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">};</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">accuracy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">m</span><span class="o">::</span><span class="n">accuracy</span><span class="p">(</span><span class="n">predictions</span><span class="p">,</span><span class="w"> </span><span class="n">labels</span><span class="p">);</span>
+
+<span class="w">    </span><span class="n">m</span><span class="o">::</span><span class="n">ConfusionMatrix</span><span class="w"> </span><span class="nf">matrix</span><span class="p">(</span><span class="mi">2</span><span class="p">);</span>
+<span class="w">    </span><span class="n">m</span><span class="o">::</span><span class="n">updateConfusionMatrix</span><span class="p">(</span><span class="n">matrix</span><span class="p">,</span><span class="w"> </span><span class="n">predictions</span><span class="p">,</span><span class="w"> </span><span class="n">labels</span><span class="p">);</span>
+<span class="w">    </span><span class="n">m</span><span class="o">::</span><span class="n">updateConfusionMatrixFromScores</span><span class="p">(</span><span class="n">matrix</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="mf">3.0</span><span class="p">,</span><span class="w"> </span><span class="mf">1.0</span><span class="p">,</span><span class="w"> </span><span class="mf">0.0</span><span class="p">,</span><span class="w"> </span><span class="mf">2.0</span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">});</span>
+
+<span class="w">    </span><span class="n">m</span><span class="o">::</span><span class="n">MeanLossState</span><span class="w"> </span><span class="n">loss</span><span class="p">;</span>
+<span class="w">    </span><span class="n">m</span><span class="o">::</span><span class="n">addBatchLoss</span><span class="p">(</span><span class="n">loss</span><span class="p">,</span><span class="w"> </span><span class="mf">0.25</span><span class="p">,</span><span class="w"> </span><span class="n">labels</span><span class="p">.</span><span class="n">size</span><span class="p">());</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">accuracy</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mf">2.0</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">3.0</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">m</span><span class="o">::</span><span class="n">correctCount</span><span class="p">(</span><span class="n">matrix</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">4</span><span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">           </span><span class="n">m</span><span class="o">::</span><span class="n">meanLoss</span><span class="p">(</span><span class="n">loss</span><span class="p">).</span><span class="n">value</span><span class="p">()</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mf">0.25</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<ul>
+<li><code>accuracy(predictions, labels)</code> compares equally sized vectors of nonnegative class indices directly. <code>confusionMatrix(predictions, labels, classes)</code> builds counts for a fixed number of classes. Update an existing matrix across batches with <code>updateConfusionMatrix</code> or <code>updateConfusionMatrixFromScores</code>.</li>
+<li>Supply finite, flat row-major scores with one score per class in each row, such as <code>logits.impl-&gt;data_.rawData</code>. Both <code>predictClasses(scores, classes)</code> and the score-based update choose the lowest class index on ties.</li>
+<li><code>accuracy(matrix)</code>, <code>precision(matrix, label)</code>, <code>recall(matrix, label)</code>, <code>f1(matrix, label)</code>, and <code>macroF1(matrix)</code> operate on the same counts. A zero denominator yields zero. Macro F1 averages over all configured classes, including absent classes.</li>
+<li>Read one cell with <code>confusionCount(matrix, actual, predicted)</code> or the total number of correct predictions with <code>correctCount(matrix)</code>. Use <code>matrix.samples()</code> for the total number of predictions and <code>matrix.counts()</code> for all counts in row-major order with actual classes as rows. This storage is also available to custom metric functions. Use <code>resetConfusionMatrix(matrix)</code> before another pass.</li>
+<li><code>addBatchLoss(loss, batchMean, sampleCount)</code> accumulates a sample-weighted mean independently of classification. <code>meanLoss(loss)</code> returns <code>std::nullopt</code> until samples have been recorded. Assign <code>loss = {}</code> to reset it.</li>
+</ul>
 <h2 id="optimizers">Optimizers<a class="headerlink" href="#optimizers" title="Permanent link">&para;</a></h2>
 <p>Include <code>rash/nn/optimizers/optimizer.hpp</code> for SGD and Adam, or use <code>rash/nn.hpp</code>. Construct an optimizer once with an initializer list or vector of trainable tensor handles, such as <code>model.parameters()</code>. Each handle shares the parameter storage with your model. Listing two handles to the same tensor registers it once.</p>
 <table>

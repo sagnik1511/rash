@@ -249,6 +249,23 @@
         
       
       
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
       <a href="" class="md-nav__link md-nav__link--active">
         
   
@@ -264,6 +281,48 @@
   
 
       </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-you-can-build" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What you can build
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#find-a-guide" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Find a guide
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
       
     </li>
   
@@ -572,6 +631,60 @@
     
   
   Build with neural network layers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tutorials/09-losses/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Choose and combine loss functions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tutorials/10-checkpoints-and-metrics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Restore a model and evaluate it in batches
 
     
   </span>
@@ -1333,6 +1446,11 @@
                       
                     
                     
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
                   
                   <div class="md-sidebar__inner">
                     
@@ -1344,6 +1462,36 @@
   
     
   
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-you-can-build" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What you can build
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#find-a-guide" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Find a guide
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
   
 </nav>
                   </div>
@@ -1377,6 +1525,39 @@
 </div>
 
 <p><strong>RASH</strong> stands for <strong>Robust Algebraic System for Hypercomputing</strong>. It is a high-performance C++ tensor and autograd library for scientific computing. It combines contiguous CPU tensors, OpenBLAS-backed matrix multiplication, and a small reverse-mode differentiation engine.</p>
+<h2 id="what-you-can-build">What you can build<a class="headerlink" href="#what-you-can-build" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Where to start</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Tensors and autograd</strong> with slicing, permutation, and differentiable reshape</td>
+<td><a href="tutorials/01-tensors/#reshape-without-reordering">Tensor shapes</a> and <a href="tutorials/02-autograd/">gradient flow</a></td>
+</tr>
+<tr>
+<td><strong>Data pipelines</strong> that batch tensors from CSV, text, images, and audio. PNG and JPEG use the optional image adapter. MP3 and M4A use the optional FFmpeg adapter</td>
+<td><a href="tutorials/07-dataset-files/">Dataset files and transforms</a></td>
+</tr>
+<tr>
+<td><strong>Neural networks</strong> with Linear, Conv2d, multi-head attention, BatchNorm, and Dropout</td>
+<td><a href="tutorials/08-layers/">Network layers</a></td>
+</tr>
+<tr>
+<td><strong>Training and evaluation</strong> with SGD or Adam, weighted losses in <code>rash::nn::criterion</code>, and standalone classification metrics</td>
+<td><a href="tutorials/09-losses/">Combine losses</a> and <a href="tutorials/10-checkpoints-and-metrics/">evaluate a model</a></td>
+</tr>
+<tr>
+<td><strong>Model checkpoints</strong> that restore named parameters and persistent buffers such as BatchNorm's running statistics</td>
+<td><a href="tutorials/10-checkpoints-and-metrics/#train-and-save-the-model">Restore a trained model</a></td>
+</tr>
+</tbody>
+</table>
+<p>See the <a href="releases/0.0.0.18/">pending 0.0.0.18 release</a> for the working-tree changes and verification record.</p>
+<h2 id="find-a-guide">Find a guide<a class="headerlink" href="#find-a-guide" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
@@ -1398,7 +1579,7 @@
 <td><a href="architecture/">Architecture</a></td>
 </tr>
 <tr>
-<td>Look up tensor and activation methods</td>
+<td>Look up public APIs</td>
 <td><a href="api/">API reference</a></td>
 </tr>
 <tr>

@@ -108,4 +108,10 @@
       <url>
         <loc>https://sagnik1511.github.io/rash/tutorials/08-layers/</loc>
       </url>
+      <url>
+        <loc>https://sagnik1511.github.io/rash/tutorials/09-losses/</loc>
+      </url>
+      <url>
+        <loc>https://sagnik1511.github.io/rash/tutorials/10-checkpoints-and-metrics/</loc>
+      </url>
 </urlset>

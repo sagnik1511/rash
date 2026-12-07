@@ -17,7 +17,7 @@
       
       
       
-        <link rel="prev" href="../tutorials/08-layers/">
+        <link rel="prev" href="../tutorials/10-checkpoints-and-metrics/">
       
       
         <link rel="next" href="../api/">
@@ -576,6 +576,60 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/09-losses/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Choose and combine loss functions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/10-checkpoints-and-metrics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Restore a model and evaluate it in batches
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -699,6 +753,17 @@
   
     <nav class="md-nav" aria-label="Reverse-mode autograd">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#backward-through-combined-losses" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Backward through combined losses
+      </span>
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#gradient-contract" class="md-nav__link">
@@ -1514,6 +1579,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#backward-through-combined-losses" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Backward through combined losses
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#gradient-contract" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1580,7 +1656,19 @@
 </tr>
 <tr>
 <td><code>rash/nn/network.hpp</code>, <code>rash/nn/linear.hpp</code></td>
-<td>Named child layers, parameter discovery, and forward modes.</td>
+<td>Named child layers, parameters and buffers, and forward modes.</td>
+</tr>
+<tr>
+<td><code>rash/nn/checkpoint.hpp</code></td>
+<td><a href="../api/#save-and-load-a-checkpoint">Model persistence</a> for registered parameters and buffers.</td>
+</tr>
+<tr>
+<td><code>rash/nn/criterion.hpp</code></td>
+<td><a href="../api/#loss-functions">Differentiable loss functions</a> and accumulation into prediction gradients.</td>
+</tr>
+<tr>
+<td><code>rash/metrics/</code></td>
+<td><a href="../api/#classification-metrics">Standalone evaluation functions</a> for classification and sample-weighted loss reporting.</td>
 </tr>
 <tr>
 <td><code>rash/nn/activations/activation.hpp</code></td>
@@ -1593,7 +1681,7 @@
 </tbody>
 </table>
 <h3 id="storage-and-shape">Storage and shape<a class="headerlink" href="#storage-and-shape" title="Permanent link">&para;</a></h3>
-<p><code>Tensor</code> copies share the same <code>TensorImpl</code>. For example, calling <code>updateData()</code> through one copy updates the value seen through its aliases. <code>TensorMeta</code> owns its shape and contiguous <code>std::vector&lt;double&gt;</code> payload. Copying it duplicates the payload. Moving it transfers the buffer. <code>fetchData()</code> and <code>fetchGrad()</code> return owning snapshots.</p>
+<p><code>Tensor</code> copies share the same <code>TensorImpl</code>. For example, calling <code>updateData()</code> through one copy updates the value seen through its aliases. <code>TensorMeta</code> owns its shape and contiguous <code>std::vector&lt;double&gt;</code> payload. Copying it duplicates the payload. Moving it transfers the buffer. <code>fetchData()</code> and <code>fetchGrad()</code> return owning snapshots. Reshape preserves flat element order, so its backward callback can add values directly to an existing input gradient.</p>
 <p>Elementwise operations align shapes from the trailing axis. A singleton axis can expand to match its partner. For example, <code>{2, 1, 3} + {1, 4, 3}</code> produces <code>{2, 4, 3}</code>. The forward pass reuses offsets for broadcast positions. Backward sums the contributions on expanded axes back into each operand's original shape. <a href="../tutorials/01-tensors/#see-the-broadcast-and-matrix-multiply">Broadcasting and its gradient</a></p>
 <p>Matrix multiplication has distinct rules for the matrix axes and the leading batch axes:</p>
 <table>
@@ -1633,14 +1721,19 @@
 </tbody>
 </table>
 <p><img alt="Two left matrices and three right matrices broadcast their singleton batch axes to produce six matrix products." src="../diagrams/tensor-batched-matmul.svg" /></p>
-<p>Regular 2D matmul dispatches directly to row-major <code>cblas_dgemm</code>. Batched matmul computes offsets into the two input buffers and calls GEMM for each batch. In backward, the matrix products for the two input gradients pass transpose flags to BLAS. An explicit transpose or permutation still creates an owning output. At the metadata level, <code>transpose()</code> swaps two axes and <code>T()</code> reverses the axes. <a href="../tutorials/01-tensors/#slice-and-reorder-axes">Slice and permutation diagrams</a></p>
+<p>Regular 2D matmul dispatches directly to row-major <code>cblas_dgemm</code>. Batched matmul broadcasts the batch axes directly from the two shapes, computes offsets into the input buffers, and calls GEMM for each batch. In backward, the matrix products for the two input gradients pass transpose flags to BLAS. An explicit transpose or permutation creates an owning output. If a permutation preserves storage order, it copies the contiguous values without walking element coordinates. At the metadata level, <code>transpose()</code> swaps two axes and <code>T()</code> reverses the axes. <a href="../tutorials/01-tensors/#slice-and-reorder-axes">Slice and permutation diagrams</a></p>
 <h2 id="network-forward-modes">Network forward modes<a class="headerlink" href="#network-forward-modes" title="Permanent link">&para;</a></h2>
 <p>A network owns its child layers. Trainable layers own their parameter tensors and expose them through recursive registration. Intermediate tensors belong to each forward call and its autograd graph. The training loop builds a fresh graph, calls <code>loss.backward()</code>, and updates the registered parameters.</p>
+<p>A single-input module receives the batch tensor by reference through <code>forwardImpl(const Tensor&amp;, bool)</code>. Multi-input modules use the list callback, for example when attention receives separate query, key, and value tensors.</p>
+<p><code>model.train()</code> and <code>model.infer()</code> set the mode for the model and all registered descendants. A child added later inherits the parent's mode. Each forward call uses that mode unless it is supplied explicitly.</p>
 <p>An inference call scopes gradient recording to the current thread for the duration of forward. Standard tensor operations and activations skip graph construction inside that scope, including nested child calls. A layer's parameter handles retain their gradient-tracking flags for later training calls.</p>
 <h2 id="reverse-mode-autograd">Reverse-mode autograd<a class="headerlink" href="#reverse-mode-autograd" title="Permanent link">&para;</a></h2>
 <p>A differentiable result holds the operands its callback may need. Graph edges point from result to operand, including constant operands when their values matter. The callback receives its result node by reference, which avoids the former cycle where the callback kept its own result alive.</p>
 <p><img alt="Backward flow for a shared intermediate. Left and right each contribute one to the gradient of s. The callback for s runs once, with both contributions present, and its repeated x input adds two contributions to x." src="../diagrams/backward.svg" /></p>
 <p>The diagram shows <code>s = x + x</code> and <code>loss = (s + a) + (s + b)</code> with constant <code>a</code> and <code>b</code>. Backward counts how many downstream edges are still pending for each reachable gradient-tracked node. Both branches add to the gradient of <code>s</code> before its callback runs. Its two edges to <code>x</code> are counted separately, so <code>x</code> receives a gradient of 4. The pass then releases graph edges and callbacks for the traversed nodes.</p>
+<h3 id="backward-through-combined-losses">Backward through combined losses<a class="headerlink" href="#backward-through-combined-losses" title="Permanent link">&para;</a></h3>
+<p><img alt="Forward splits a shared prediction into MSE and MAE, then forms MSE plus half MAE. Backward weights their derivatives by one and one half and adds both into the shared prediction gradient before continuing through the model." src="../diagrams/criterion-loss-chain.svg" /></p>
+<p>Each loss callback scales its derivative by the gradient it receives from the objective. The prediction's callback waits for both contributions, then sends their sum through the model. See the <a href="../api/#loss-functions">loss API</a> and the <a href="../performance/#loss-backward">gradient buffer flow</a>.</p>
 <h3 id="gradient-contract">Gradient contract<a class="headerlink" href="#gradient-contract" title="Permanent link">&para;</a></h3>
 <ul>
 <li><code>backward()</code> seeds every element of the root with 1. For a tensor-valued root, the resulting gradients are the derivatives of the sum of its elements.</li>
@@ -1685,7 +1778,7 @@
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../tutorials/08-layers/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Build with neural network layers">
+          <a href="../tutorials/10-checkpoints-and-metrics/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Restore a model and evaluate it in batches">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -1695,7 +1788,7 @@
                 Previous
               </span>
               <div class="md-ellipsis">
-                Build with neural network layers
+                Restore a model and evaluate it in batches
               </div>
             </div>
           </a>
