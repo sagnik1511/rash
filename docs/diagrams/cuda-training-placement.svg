@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 388" role="img" aria-labelledby="title summary">
+  <title id="title">CPU and GPU responsibilities in a RASH training step</title>
+  <desc id="summary">The CPU prepares each batch and holds tensor shapes and the autograd graph. The model is uploaded once and batches are uploaded as needed. The GPU keeps weights, activations, and gradients through forward, loss, backward, and SGD. Fetching or detaching returns a host snapshot.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 8 4 0 8Z" fill="#365471"/>
+    </marker>
+    <style>
+      text { fill:#18304c; font:16px system-ui,sans-serif; }
+      .heading { font-size:20px; font-weight:700; }
+      .label { font-weight:650; }
+      .detail { font-size:14px; fill:#365471; }
+      .track { fill:none; stroke:#365471; stroke-width:2; marker-end:url(#arrow); }
+    </style>
+  </defs>
+  <rect x="1" y="1" width="778" height="386" rx="14" fill="#f8fafc" stroke="#dae4ed"/>
+
+  <rect x="22" y="20" width="282" height="337" rx="12" fill="#eaf1fa" stroke="#a8bdd5"/>
+  <text x="38" y="52" class="heading">CPU · Host memory</text>
+  <g fill="#fff" stroke="#a8bdd5">
+    <rect x="38" y="68" width="250" height="57" rx="7"/>
+    <rect x="38" y="135" width="250" height="57" rx="7"/>
+    <rect x="38" y="202" width="250" height="64" rx="7"/>
+    <rect x="38" y="276" width="250" height="57" rx="7"/>
+  </g>
+  <text x="51" y="91" class="label">Registered model state</text>
+  <text x="51" y="111" class="detail">Weights and buffers before transfer</text>
+  <text x="51" y="158" class="label">Prepare the batch</text>
+  <text x="51" y="178" class="detail">DataLoader, inputs, and targets</text>
+  <text x="51" y="225" class="label">Schedule backward</text>
+  <text x="51" y="245" class="detail">Shapes, graph edges, and callbacks</text>
+  <text x="51" y="299" class="label">Read a result when needed</text>
+  <text x="51" y="319" class="detail">Loss logging or CPU metrics</text>
+
+  <rect x="466" y="20" width="292" height="337" rx="12" fill="#e5f3ef" stroke="#92c0b7"/>
+  <text x="482" y="52" class="heading">GPU · Device memory</text>
+  <g fill="#fff" stroke="#92c0b7">
+    <rect x="482" y="68" width="260" height="57" rx="7"/>
+    <rect x="482" y="135" width="260" height="57" rx="7"/>
+    <rect x="482" y="202" width="260" height="131" rx="7"/>
+  </g>
+  <text x="495" y="91" class="label">Parameters and buffers</text>
+  <text x="495" y="111" class="detail">Stay here between batches</text>
+  <text x="495" y="158" class="label">Inputs and targets</text>
+  <text x="495" y="178" class="detail">Stay here through the step</text>
+  <text x="495" y="226" class="label">Forward → loss → backward</text>
+  <text x="495" y="248" class="label">→ SGD update</text>
+  <text x="495" y="274" class="detail">Activations and gradients stay</text>
+  <text x="495" y="294" class="detail">in device memory. SGD updates</text>
+  <text x="495" y="314" class="detail">the resident parameters.</text>
+
+  <g text-anchor="middle" class="detail">
+    <text x="385" y="89">Model upload</text>
+    <text x="385" y="156">Batch upload</text>
+    <text x="385" y="222">Enqueue kernels</text>
+    <text x="385" y="290">Host snapshot</text>
+  </g>
+  <path class="track" d="M288 100H482"/>
+  <path class="track" d="M288 167H482"/>
+  <path class="track" d="M288 233H482" stroke-dasharray="5 4"/>
+  <path class="track" d="M482 302H288"/>
+  <text x="390" y="377" text-anchor="middle" class="detail">Solid arrows copy data. The dashed arrow submits work.</text>
+</svg>
