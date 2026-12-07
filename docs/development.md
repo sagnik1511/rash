@@ -27,7 +27,7 @@ Every test source directly includes at least one public RASH header. Use the nar
 | Training losses | `layerTests` checks scalar values, backward scaling, shared predictions in combined objectives, finite differences, fixed targets, stable logits, and invalid inputs. |
 | Classification evaluation | `metricsTests` checks batch aggregation, confusion orientation, class ties, optional loss, and invalid input. |
 | Data loading | `dataLoaderTests` checks lazy reads, partial batches, resizing, exhaustion, and retry behavior, as well as stacked tensor shapes and values, partial tensor batches, and mismatched sample shapes. The CSV, image, audio, and text suites decode real fixture files and check values and errors. |
-| Network modules and forward modes | `networkTests` checks parameter ownership and inference scope. `layerTests` checks convolution, attention, batch normalization, dropout, and numerical gradients. `checkpointTests` checks persistence and invalid file handling. |
+| Network modules and forward modes | `networkTests` checks parameter ownership and inference scope. `layerTests` checks convolution, attention, normalization, dropout, pooling, shape transforms, embedding lookup, and recurrent values, state gradients, and graph lifetimes. `checkpointTests` checks persistence and invalid file handling. |
 | Headers and build integration | `headerLink`. It includes public headers in separate source files and links both into one executable. |
 | Memory or throughput | Use a matched before/after workload and report the compiler, BLAS thread count, tensor shapes, and metric. See [Performance](performance.md). |
 | Documentation | Build the Zensical site in strict mode and check the changed guide links and diagrams. |

@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -71,6 +72,387 @@ void convolutionDerivative() {
     Tensor input({1, 0, -1, 2, 0.5, 4, -3, 2}, {1, 2, 2, 2}, true, "image");
     checkInputDerivative(input, TensorMeta({0.5, -0.1, 0.6, 0.7, -0.8, 0.9}, {1, 2, 3, 1}),
                          [&](const Tensor& value, bool train) { return conv(value, train); });
+}
+
+void convolution1d() {
+    rash::nn::Conv1d layer(1, 1, 2, 2, 1);
+    layer.weight().updateData(TensorMeta({2, 3}, {1, 1, 2}));
+    layer.bias().updateData(TensorMeta(1.0));
+    Tensor input({1, 2, 3, 4, 5, 6}, {2, 1, 3}, true, "signal");
+    auto output = layer(input);
+    expect(output.fetchData(), {2, 1, 2}, {4, 14, 13, 29});
+    output.backward();
+    expect(input.fetchGrad(), {2, 1, 3}, {3, 2, 3, 3, 2, 3});
+    expect(layer.weight().fetchGrad(), {1, 1, 2}, {7, 14});
+    expect(layer.bias().fetchGrad(), {1}, {4});
+    require(!layer(input, false).impl->requiresGrad, "Conv1d inference recorded gradients");
+    expectError<std::invalid_argument>([&] { layer(Tensor({1, 1, 4, 4})); }, "Conv1d accepted incorrect rank");
+    expectError<std::invalid_argument>([&] { layer(Tensor({1, 2, 3})); }, "Conv1d accepted incorrect channels");
+    expectError<std::invalid_argument>([] { rash::nn::Conv1d bad(1, 1, 2, 0); }, "Conv1d accepted zero stride");
+}
+
+void recurrentValues() {
+    const Tensor sequence({0.2, 0.3}, {1, 2, 1}, false, "sequence");
+    const Tensor initial({0.4}, {1, 1}, false, "initial");
+    rash::nn::Rnn rnn(1, 1);
+    rnn.inputWeight().updateData(TensorMeta({2.0}, {1, 1}));
+    rnn.hiddenWeight().updateData(TensorMeta({0.5}, {1, 1}));
+    const double first = std::tanh(0.6);
+    expect(rnn.forward({sequence, initial}).fetchData(), {1, 2, 1}, {first, std::tanh(0.6 + 0.5 * first)});
+
+    rash::nn::Lstm lstm(1, 1);
+    lstm.inputWeight().updateData(TensorMeta({0, 0, 1, 0}, {1, 4}));
+    lstm.hiddenWeight().updateData(TensorMeta({1, 4}));
+    const double c1 = 0.5 * 0.4 + 0.5 * std::tanh(0.2);
+    const double c2 = 0.5 * c1 + 0.5 * std::tanh(0.3);
+    const auto state = lstm.forwardWithState(sequence, initial, initial);
+    expect(state.sequence.fetchData(), {1, 2, 1}, {0.5 * std::tanh(c1), 0.5 * std::tanh(c2)});
+    expect(state.hidden.fetchData(), {1, 1}, {0.5 * std::tanh(c2)});
+    expect(state.cell.fetchData(), {1, 1}, {c2});
+    lstm.infer();
+    const auto begin = lstm.forwardWithState(sequence.slice(1, 0, 1), initial, initial);
+    const auto end = lstm.forwardWithState(sequence.slice(1, 1, 2), begin.hidden, begin.cell);
+    expect(end.hidden.fetchData(), {1, 1}, {0.5 * std::tanh(c2)});
+    expect(end.cell.fetchData(), {1, 1}, {c2});
+    require(!end.cell.impl->requiresGrad && end.cell.impl->prev.empty(), "Lstm recorded inference");
+
+    rash::nn::Gru gru(1, 1);
+    gru.inputWeight().updateData(TensorMeta({0, 0, 1}, {1, 3}));
+    gru.hiddenWeight().updateData(TensorMeta({0, 0, 0.5}, {1, 3}));
+    gru.hiddenBias().updateData(TensorMeta({0, 0, 0.2}, {3}));
+    const double h1 = 0.5 * std::tanh(0.2 + 0.5 * (0.5 * 0.4 + 0.2)) + 0.5 * 0.4;
+    const double h2 = 0.5 * std::tanh(0.3 + 0.5 * (0.5 * h1 + 0.2)) + 0.5 * h1;
+    expect(gru.forward({sequence, initial}).fetchData(), {1, 2, 1}, {h1, h2});
+    expectError<std::invalid_argument>([&] { gru.forward({sequence, initial, initial}); }, "Gru accepted a cell state");
+    expectError<std::invalid_argument>([&] { rnn.forward({sequence, Tensor({2, 1})}); }, "Rnn accepted mismatched batch size");
+    expectError<std::invalid_argument>([&] { lstm(Tensor({1, 0, 1})); }, "Lstm accepted zero steps");
+    expectError<std::invalid_argument>([] { rash::nn::Rnn invalid(0, 1); }, "Rnn accepted zero features");
+}
+
+template <typename Objective>
+void recurrentFiniteDifferences(Objective objective, const std::vector<Tensor>& leaves) {
+    objective(true).backward();
+    for (auto leaf : leaves) {
+        const auto gradient = leaf.fetchGrad();
+        auto values = leaf.fetchData();
+        constexpr double step = 1e-5;
+        for (std::size_t i = 0; i < values.rawData.size(); ++i) {
+            const double original = values.rawData[i];
+            values.rawData[i] = original + step;
+            leaf.updateData(values);
+            const auto plus = static_cast<double>(objective(false).fetchData().sum());
+            values.rawData[i] = original - step;
+            leaf.updateData(values);
+            const auto minus = static_cast<double>(objective(false).fetchData().sum());
+            values.rawData[i] = original;
+            expectNear(gradient.rawData[i], (plus - minus) / (2 * step), "Recurrent derivative", 1e-6);
+        }
+        leaf.updateData(std::move(values));
+        leaf.zeroGrad();
+    }
+}
+
+void recurrentDerivatives() {
+    rash::detail::defaultRandomEngine().seed(157);
+    const Tensor input({0.1, 0.2, 0.3, 0, -0.1, 0.2, 0.4, 0.5, -0.4, 0.8, 0.2, -0.2}, {2, 3, 2}, true, "x");
+    const Tensor initial({-0.2, 0.3, 0.4, -0.3}, {2, 2}, true, "h");
+    const Tensor cell({0.3, -0.4, -0.2, 0.1}, {2, 2}, true, "c");
+    const Tensor weights({0, -0.2, 0.3, -0.4, 0.1, 0.2, -0.3, 0.4, -0.5, 0.6, 0.7, -0.8}, {2, 3, 2}, false, "w");
+    rash::nn::Rnn rnn(2, 2);
+    rash::nn::Gru gru(2, 2);
+    for (auto* layer : std::vector<rash::nn::Network*>{&rnn, &gru}) {
+        auto leaves = layer->parameters();
+        leaves.insert(leaves.end(), {input, initial});
+        recurrentFiniteDifferences([&](bool train) { return layer->forward({input, initial}, train) * weights; }, leaves);
+    }
+
+    rash::nn::Lstm lstm(2, 2);
+    auto leaves = lstm.parameters();
+    leaves.insert(leaves.end(), {input, initial, cell});
+    const Tensor scale(0.3, false, "state weight");
+    recurrentFiniteDifferences([&](bool train) {
+        if (train) lstm.train();
+        else lstm.infer();
+        const auto result = lstm.forwardWithState(input, initial, cell);
+        return result.sequence * weights +
+               (result.hidden + result.cell).reshape({2, 1, 2}) * scale;
+    }, leaves);
+}
+
+void recurrentTiles() {
+    rash::nn::Rnn layer(1, 1);
+    layer.inputWeight().updateData(TensorMeta({2.0}, {1, 1}));
+    layer.hiddenWeight().updateData(TensorMeta({1, 1}));
+    std::vector<double> samples(38), expected(38), derivative(38);
+    for (std::size_t i = 0; i < samples.size(); ++i) {
+        samples[i] = static_cast<double>(i) / 38.0 - 0.5;
+        expected[i] = std::tanh(2.0 * samples[i]);
+        derivative[i] = 2.0 * (1.0 - expected[i] * expected[i]);
+    }
+    Tensor input(samples, {2, 19, 1}, true, "tiled");
+    auto output = layer(input);
+    expect(output.fetchData(), {2, 19, 1}, expected);
+    output.backward();
+    expect(input.fetchGrad(), {2, 19, 1}, derivative);
+}
+
+void recurrentLifetime() {
+    rash::nn::Gru layer(2, 3);
+    const Tensor input({1, 4, 2}, true);
+    std::weak_ptr<rash::TensorImpl> abandoned;
+    {
+        auto output = layer(input);
+        abandoned = output.impl;
+    }
+    require(abandoned.expired(), "Abandoned recurrence retained its output");
+    auto trained = layer(input);
+    trained.backward();
+    require(trained.impl->prev.empty() && !trained.impl->_backward, "Backward retained recurrent tape");
+    const auto evaluated = layer(input, false);
+    require(evaluated.impl->prev.empty() && !evaluated.impl->requiresGrad, "Gru inference recorded gradients");
+    expect(layer(Tensor({0, 4, 2}), false).fetchData(), {0, 4, 3}, {});
+    require(layer.namedParameters().size() == 4, "Recurrent weights and biases were not registered");
+}
+
+void maxPooling() {
+    rash::nn::MaxPool2d pool(2, 1);
+    Tensor input({0, 9, 0, 1, 1, 1}, {1, 1, 2, 3}, true, "image");
+    auto output = pool(input);
+    expect(output.fetchData(), {1, 1, 1, 2}, {9, 9});
+    output.backward();
+    expect(input.fetchGrad(), {1, 1, 2, 3}, {0, 2, 0, 0, 0, 0});
+
+    Tensor tied({-2, -2, -3, -4}, {1, 1, 2, 2}, true, "tied");
+    auto maximum = rash::nn::MaxPool2d(2)(tied);
+    expect(maximum.fetchData(), {1, 1, 1, 1}, {-2});
+    tied.updateData(TensorMeta({-4, -3, -2, -1}, {1, 1, 2, 2}));
+    maximum.backward();
+    expect(tied.fetchGrad(), {1, 1, 2, 2}, {1, 0, 0, 0});
+
+    rash::nn::MaxPool2d padded(2, 1, 1);
+    padded.infer();
+    const auto negative = padded(Tensor({-3.0}, {1, 1, 1, 1}, true, "negative"));
+    expect(negative.fetchData(), {1, 1, 2, 2}, {-3, -3, -3, -3});
+    require(!negative.impl->requiresGrad && negative.impl->prev.empty(), "MaxPool2d inference recorded gradients");
+    require(padded.parameters().empty(), "MaxPool2d has learnable parameters");
+}
+
+void averagePooling() {
+    rash::nn::AvgPool2d pool(2, 1, 1);
+    Tensor input({1, 2, 3, 4}, {1, 1, 2, 2}, true, "image");
+    auto output = pool(input);
+    expect(output.fetchData(), {1, 1, 3, 3}, {1, 1.5, 2, 2, 2.5, 3, 3, 3.5, 4});
+    output.backward();
+    expect(input.fetchGrad(), {1, 1, 2, 2}, {2.25, 2.25, 2.25, 2.25});
+    require(pool.parameters().empty(), "AvgPool2d has learnable parameters");
+
+    Tensor empty(std::vector<int>{0, 1, 2, 2}, true);
+    auto emptyOutput = pool(empty);
+    expect(emptyOutput.fetchData(), {0, 1, 3, 3}, {});
+    emptyOutput.backward();
+    expect(empty.fetchGrad(), {0, 1, 2, 2}, {});
+}
+
+void poolingDerivatives() {
+    rash::nn::MaxPool2d maximum({2, 3}, {1, 2}, {0, 1});
+    rash::nn::AvgPool2d average({2, 3}, {1, 2}, {0, 1});
+    Tensor input({1, 2, 3, 6, 5, 4, 6, 5, 4, 1, 2, 3,
+                  -3, -2, -1, -6, -5, -4, 4, 1, 5, 6, 3, 2}, {2, 2, 2, 3}, true, "images");
+    const TensorMeta weights({0.5, -0.2, 1, 0.7, -0.1, 0.6, 0.9, -1.5}, {2, 2, 1, 2});
+    checkInputDerivative(input, weights, [&](const Tensor& value, bool train) { return maximum(value, train); });
+    input.zeroGrad();
+    checkInputDerivative(input, weights, [&](const Tensor& value, bool train) { return average(value, train); });
+}
+
+void invalidPooling() {
+    rash::nn::MaxPool2d pool(2);
+    expectError<std::invalid_argument>([&] { pool(Tensor({1, 2, 2}, false)); }, "Pooling accepted rank three");
+    expectError<std::invalid_argument>([&] { pool(Tensor({1, 1, 1, 2}, false)); }, "Pooling accepted oversized kernel");
+    expectError<std::invalid_argument>([] { rash::nn::AvgPool2d bad(2, 0); }, "Pooling accepted zero stride");
+    expectError<std::invalid_argument>([] { rash::nn::AvgPool2d bad(2, 1, 2); }, "Pooling accepted excessive padding");
+}
+
+void adaptivePooling() {
+    rash::nn::AdaptiveAvgPool2d pool(2);
+    Tensor input({1, 2, 3, 4, 5, 6, 7, 8, 9}, {1, 1, 3, 3}, true, "image");
+    auto output = pool(input);
+    expect(output.fetchData(), {1, 1, 2, 2}, {3, 4, 6, 7});
+    output.backward();
+    expect(input.fetchGrad(), {1, 1, 3, 3}, {0.25, 0.5, 0.25, 0.5, 1, 0.5, 0.25, 0.5, 0.25});
+
+    Tensor pixels({2, 5}, {1, 2, 1, 1}, true, "pixels");
+    rash::nn::AdaptiveAvgPool2d larger({2, 3});
+    auto expanded = larger(pixels);
+    expect(expanded.fetchData(), {1, 2, 2, 3}, {2, 2, 2, 2, 2, 2, 5, 5, 5, 5, 5, 5});
+    expanded.backward();
+    expect(pixels.fetchGrad(), {1, 2, 1, 1}, {6, 6});
+    require(!larger(pixels, false).impl->requiresGrad, "Adaptive pooling recorded inference");
+    expectError<std::invalid_argument>([] { rash::nn::AdaptiveAvgPool2d invalid(0); }, "Pooling accepted empty output size");
+    expectError<std::invalid_argument>([&] { pool(Tensor({1, 1, 0, 2})); }, "Pooling accepted empty spatial input");
+}
+
+void shapeLayers() {
+    rash::nn::Flatten flatten(1, -2);
+    rash::nn::Unflatten unflatten(-2, {2, 2});
+    const std::vector<double> values{1, 2, 3, 4, 5, 6, 7, 8};
+    Tensor input(values, {1, 2, 2, 2}, true, "input");
+    auto flat = flatten(input);
+    expect(flat.fetchData(), {1, 4, 2}, values);
+    auto restored = unflatten(flat);
+    expect(restored.fetchData(), {1, 2, 2, 2}, values);
+    (restored * Tensor(values, {1, 2, 2, 2}, false, "weights")).backward();
+    expect(input.fetchGrad(), {1, 2, 2, 2}, values);
+
+    Tensor scalar({5.0}, {}, true, "scalar");
+    auto scalarFlat = rash::nn::Flatten(0)(scalar);
+    expect(scalarFlat.fetchData(), {1}, {5});
+    scalarFlat.backward();
+    expect(scalar.fetchGrad(), {}, {1});
+
+    const Tensor empty(std::vector<int>{2, 0, 3}, true);
+    auto emptyFlat = rash::nn::Flatten()(empty, false);
+    expect(emptyFlat.fetchData(), {2, 0}, {});
+    require(!emptyFlat.impl->requiresGrad, "Flatten recorded inference");
+    expect(rash::nn::Unflatten(1, {0, 3})(emptyFlat).fetchData(), {2, 0, 3}, {});
+    expectError<std::out_of_range>([&] { rash::nn::Flatten(4)(input); }, "Flatten accepted invalid axis");
+    expectError<std::invalid_argument>([&] { rash::nn::Flatten(2, 1)(input); }, "Flatten accepted reversed dimensions");
+    expectError<std::invalid_argument>([&] { unflatten(input); }, "Unflatten accepted a mismatched product");
+}
+
+void reshapeLayer() {
+    rash::nn::Reshape layer({-1, 2, 2});
+    const std::vector<double> values{1, 2, 3, 4, 5, 6, 7, 8};
+    Tensor input(values, {4, 2}, true, "input");
+    auto output = layer(input);
+    expect(output.fetchData(), {2, 2, 2}, values);
+    (output * Tensor(values, {2, 2, 2}, false, "weights")).backward();
+    expect(input.fetchGrad(), {4, 2}, values);
+    require(layer.parameters().empty(), "Reshape has parameters");
+    require(!layer(input, false).impl->requiresGrad, "Reshape tracked inference");
+    expect(layer(Tensor(std::vector<int>{0, 4})).fetchData(), {0, 2, 2}, {});
+
+    const Tensor scalar(4.0, false, "scalar");
+    expect(rash::nn::Reshape(std::vector<int>{})(scalar).fetchData(), {}, {4.0});
+    expect(rash::nn::Reshape({2, 4})(input).fetchData(), {2, 4}, values);
+    expectError<std::invalid_argument>([&] { layer(Tensor({3, 1})); }, "Reshape accepted nonintegral inference");
+    expectError<std::invalid_argument>([&] { rash::nn::Reshape({2, 5})(input); }, "Reshape accepted mismatched size");
+    expectError<std::invalid_argument>([] { rash::nn::Reshape bad({-1, -1}); }, "Reshape accepted two inferred axes");
+    expectError<std::invalid_argument>([] { rash::nn::Reshape bad({0, -1}); }, "Reshape accepted ambiguous inference");
+    expectError<std::invalid_argument>([] { rash::nn::Reshape bad({1, -2}); }, "Reshape accepted invalid negative axes");
+}
+
+void resizeValues() {
+    Tensor input({1, 2, 3, 4}, {1, 1, 2, 2}, true, "image");
+    rash::nn::Resize2d bilinear({3, 3});
+    auto smooth = bilinear(input);
+    expect(smooth.fetchData(), {1, 1, 3, 3}, {1, 1.5, 2, 2, 2.5, 3, 3, 3.5, 4});
+    smooth.backward();
+    expect(input.fetchGrad(), {1, 1, 2, 2}, {2.25, 2.25, 2.25, 2.25});
+
+    input.zeroGrad();
+    rash::nn::Resize2d nearest({3, 3}, rash::nn::Resize2d::Mode::Nearest);
+    auto discrete = nearest(input);
+    expect(discrete.fetchData(), {1, 1, 3, 3}, {1, 2, 2, 3, 4, 4, 3, 4, 4});
+    discrete.backward();
+    expect(input.fetchGrad(), {1, 1, 2, 2}, {1, 2, 2, 4});
+    nearest.infer();
+    require(!nearest(input).impl->requiresGrad, "Resize2d inference tracked gradients");
+    require(nearest.parameters().empty(), "Resize2d has learnable parameters");
+
+    expect(rash::nn::Resize2d({1, 1})(input).fetchData(), {1, 1, 1, 1}, {2.5});
+    const Tensor empty(std::vector<int>{0, 1, 2, 2}, true);
+    expect(bilinear(empty).fetchData(), {0, 1, 3, 3}, {});
+    expectError<std::invalid_argument>([&] { bilinear(Tensor({1, 0, 2})); }, "Resize2d accepted rank three");
+    expectError<std::invalid_argument>([&] { bilinear(Tensor({1, 1, 0, 2})); }, "Resize2d accepted an empty spatial axis");
+    expectError<std::invalid_argument>([] { rash::nn::Resize2d bad({0, 2}); }, "Resize2d accepted zero output size");
+}
+
+void resizeDerivatives() {
+    Tensor input({1, 2, 3, 0, 1, 2, -2, -1, 3, 2, 1, 0}, {2, 2, 1, 3}, true, "image");
+    const TensorMeta weights({0, -1, 0.1, 3, 4, 0.2, -3, 2, 0.4, 0.5, 2, -4, 0, 1, -0.2, 2}, {2, 2, 2, 2});
+    for (const auto mode : {rash::nn::Resize2d::Mode::Nearest, rash::nn::Resize2d::Mode::Bilinear}) {
+        rash::nn::Resize2d layer({2, 2}, mode);
+        checkInputDerivative(input, weights, [&](const Tensor& value, bool train) { return layer(value, train); });
+        input.zeroGrad();
+    }
+
+    const double infinity = std::numeric_limits<double>::infinity();
+    Tensor identity({2.0, infinity}, {1, 1, 1, 2}, true, "identity");
+    auto same = rash::nn::Resize2d({1, 2})(identity);
+    expect(same.fetchData(), {1, 1, 1, 2}, {2, infinity});
+    same.backward();
+    expect(identity.fetchGrad(), {1, 1, 1, 2}, {1, 1});
+}
+
+void embedding() {
+    rash::nn::Embedding layer(3, 2, 0);
+    const auto initial = layer.weight().fetchData();
+    require(initial.rawData[0] == 0 && initial.rawData[1] == 0, "Embedding padding must start at zero");
+    layer.weight().updateData(TensorMeta({9, 8, 1, 2, 3, 4}, {3, 2}));
+    Tensor tokens({1, 0, 1, 2}, {2, 2}, true, "indices");
+    auto output = layer(tokens);
+    expect(output.fetchData(), {2, 2, 2}, {1, 2, 9, 8, 1, 2, 3, 4});
+    // The lookup saves its forward rows even if the input token tensor is reused.
+    tokens.updateData(TensorMeta({2, 0, 2, 1}, {2, 2}));
+    const Tensor scale({2, 3, 7, 9, -3, 1, 4, -2}, {2, 2, 2}, false, "weights");
+    (output * scale).backward();
+    expect(layer.weight().fetchGrad(), {3, 2}, {0, 0, -1, 4, 4, -2});
+    require(!tokens.impl->hasGradient(), "Embedding tracked discrete indices");
+    require(layer.namedParameters().size() == 1 && layer.namedParameters()[0].first == "weight",
+            "Embedding did not register its weight");
+    expect(layer(Tensor(std::vector<int>{0}), false).fetchData(), {0, 2}, {});
+    expect(layer(Tensor({2.0}, {}, false, "scalar index"), false).fetchData(), {2}, {3, 4});
+    require(!layer(tokens, false).impl->requiresGrad, "Embedding recorded inference");
+    for (double invalid : {-1.0, 3.0, 1.25, std::numeric_limits<double>::quiet_NaN()}) {
+        expectError<std::invalid_argument>([&] { layer(Tensor(invalid, false, "index")); }, "Embedding accepted invalid index");
+    }
+    expectError<std::out_of_range>([] { rash::nn::Embedding invalid(3, 2, -4); }, "Embedding accepted invalid padding index");
+}
+
+void layerNormalization() {
+    constexpr double epsilon = 0.25;
+    rash::nn::LayerNorm layer(2, epsilon);
+    layer.weight().updateData(TensorMeta({2, -1}, {2}));
+    layer.bias().updateData(TensorMeta({1, 3}, {2}));
+    Tensor input({1, 3, 8, 6}, {2, 2}, true, "input");
+    const double a = 1.0 / std::sqrt(1.0 + epsilon);
+    auto output = layer(input);
+    expect(output.fetchData(), {2, 2}, {1 - 2 * a, 3 - a, 1 + 2 * a, 3 + a});
+    const TensorMeta incoming({1, 2, 3, 4}, {2, 2});
+    (output * Tensor(incoming, false, "incoming")).backward();
+    expect(layer.weight().fetchGrad(), {2}, {2 * a, -2 * a});
+    expect(layer.bias().fetchGrad(), {2}, {4, 6});
+    layer.infer();
+    const auto evaluated = layer(input);
+    expect(evaluated.fetchData(), {2, 2}, {1 - 2 * a, 3 - a, 1 + 2 * a, 3 + a});
+    require(!evaluated.impl->requiresGrad && evaluated.impl->prev.empty(), "LayerNorm inference recorded gradients");
+
+    rash::nn::LayerNorm multiple({2, 2}, epsilon, false);
+    Tensor image({1, 3, 2, 4, -2, 3, 8, 0}, {2, 2, 2}, true, "features");
+    const TensorMeta weights({1, 2, -3, 4, -1, 3, 2, -2}, {2, 2, 2});
+    checkInputDerivative(image, weights, [&](const Tensor& tensor, bool train) { return multiple(tensor, train); });
+    require(multiple.namedState().empty(), "Non-affine LayerNorm has checkpoint state");
+    auto empty = layer(Tensor(std::vector<int>{0, 2}, true), true);
+    expect(empty.fetchData(), {0, 2}, {});
+    empty.backward();
+    expectError<std::invalid_argument>([&] { multiple(Tensor({2, 3, 2})); }, "LayerNorm accepted wrong trailing dimensions");
+}
+
+void groupNormalization() {
+    rash::nn::GroupNorm layer(2, 4, 0.25);
+    layer.weight().updateData(TensorMeta({1, 2, 3, 4}, {4}));
+    Tensor input({1, 3, 5, 7, -8, -6, -4, -2, 7, 5, 3, 1, 2, 4, 6, 8}, {2, 4, 2}, true, "features");
+    const double a = 1.0 / std::sqrt(5.25);
+    expect(layer(input, false).fetchData(), {2, 4, 2},
+           {-3 * a, -a, 2 * a, 6 * a, -9 * a, -3 * a, 4 * a, 12 * a,
+            3 * a, a, -2 * a, -6 * a, -9 * a, -3 * a, 4 * a, 12 * a});
+    const TensorMeta weights({1, -1, 2, 0, -1, 3, 2, -2, 0, 2, 3, 1, -1, 0, 3, 3}, {2, 4, 2});
+    checkInputDerivative(input, weights, [&](const Tensor& value, bool train) { return layer(value, train); });
+    expect(layer.weight().fetchGrad(), {4}, {0, -4 * a, 3 * a, 8 * a});
+    expect(layer.bias().fetchGrad(), {4}, {2, 6, 1, 6});
+    expect(layer(Tensor(std::vector<int>{0, 4, 2})).fetchData(), {0, 4, 2}, {});
+    expectError<std::invalid_argument>([] { rash::nn::GroupNorm invalid(3, 4); }, "GroupNorm accepted indivisible channels");
+    expectError<std::invalid_argument>([&] { layer(Tensor({2, 3, 2})); }, "GroupNorm accepted wrong channel count");
 }
 
 void batchNorm() {
@@ -292,6 +674,23 @@ int main() {
     return rash_test::runCases({
         {"Conv2d forward and backward", convolution},
         {"Conv2d finite differences", convolutionDerivative},
+        {"Conv1d channel-first values and gradients", convolution1d},
+        {"Recurrent values and explicit starting states", recurrentValues},
+        {"Recurrent finite differences", recurrentDerivatives},
+        {"Recurrent graph lifetime and inference", recurrentLifetime},
+        {"Recurrent input projection across partial tiles and batches", recurrentTiles},
+        {"MaxPool2d ties, padding, overlap, and inference", maxPooling},
+        {"AvgPool2d padding and overlap", averagePooling},
+        {"Pooling finite differences across batches and channels", poolingDerivatives},
+        {"Invalid pooling inputs", invalidPooling},
+        {"Adaptive average pooling and overlapping gradients", adaptivePooling},
+        {"Flatten and Unflatten preserve values and gradients", shapeLayers},
+        {"Reshape fixes or infers an output shape", reshapeLayer},
+        {"Resize2d nearest and bilinear values and gradients", resizeValues},
+        {"Resize2d finite differences across batches and channels", resizeDerivatives},
+        {"Embedding gathers and accumulates repeated rows", embedding},
+        {"LayerNorm trailing axes and gradients", layerNormalization},
+        {"GroupNorm grouping, affine parameters, and gradients", groupNormalization},
         {"BatchNorm running statistics and modes", batchNorm},
         {"BatchNorm finite differences", batchNormDerivative},
         {"Dropout training and inference", dropout},

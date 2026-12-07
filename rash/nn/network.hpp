@@ -113,7 +113,8 @@ class Network {
         entries_.push_back({std::move(name), State{buffer, true}});
     }
 
-   private:
+    bool trainingMode() const noexcept { return training_; }
+
     template <typename Forward>
     Tensor runForward(bool train, Forward run) {
         if (train && detail::recordingGradients) return run(true);
@@ -125,6 +126,7 @@ class Network {
         return result;
     }
 
+   private:
     struct State {
         Tensor tensor;
         bool buffer;

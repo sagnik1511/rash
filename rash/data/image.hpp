@@ -12,6 +12,8 @@
 #include <string>
 #include <vector>
 
+#include "../detail/resize_coordinates.hpp"
+
 #ifdef RASH_ENABLE_STB_IMAGE
 #include <cstdio>
 #include <memory>
@@ -233,20 +235,6 @@ inline SampleAxis samplingAxis(double coordinate, ImageInterpolation method) {
     return {first, first + 1, coordinate - static_cast<double>(first)};
 }
 
-inline std::vector<SampleAxis> resizeCoordinates(int source, int destination,
-                                                  ImageInterpolation method) {
-    const double scale = static_cast<double>(source) / destination;
-    std::vector<SampleAxis> coordinates;
-    coordinates.reserve(destination);
-    for (int index = 0; index < destination; ++index) {
-        const auto point = std::clamp((index + 0.5) * scale - 0.5, 0.0, source - 1.0);
-        auto axis = samplingAxis(point, method);
-        axis.second = std::min(axis.second, static_cast<std::int64_t>(source - 1));
-        coordinates.push_back(axis);
-    }
-    return coordinates;
-}
-
 template <class Read>
 inline std::uint8_t sample(const SampleAxis& y, const SampleAxis& x, Read read) {
     const auto first = read(y.first, x.first);
@@ -332,8 +320,9 @@ inline Image resizeImage(const Image& image, int height, int width,
     if (image.height == height && image.width == width) return image;
     if (method == ImageInterpolation::Area) return image_detail::resizeArea(image, height, width);
     auto result = image_detail::allocate(height, width, image.channels);
-    const auto rows = image_detail::resizeCoordinates(image.height, height, method);
-    const auto columns = image_detail::resizeCoordinates(image.width, width, method);
+    const bool nearest = method == ImageInterpolation::Nearest;
+    const auto rows = ::rash::detail::resizeCoordinates(image.height, height, nearest);
+    const auto columns = ::rash::detail::resizeCoordinates(image.width, width, nearest);
     const auto sourceArea = image.pixels.size() / image.channels;
     const auto targetArea = result.pixels.size() / image.channels;
     for (int channel = 0; channel < image.channels; ++channel) {
@@ -341,7 +330,7 @@ inline Image resizeImage(const Image& image, int height, int width,
         auto* output = result.pixels.data() + channel * targetArea;
         for (const auto& y : rows) {
             const auto* top = source + static_cast<std::size_t>(y.first) * image.width;
-            if (method == ImageInterpolation::Nearest) {
+            if (nearest) {
                 for (const auto& x : columns) *output++ = top[x.first];
                 continue;
             }

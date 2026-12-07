@@ -269,7 +269,7 @@ Saving writes to a temporary sibling location before renaming the finished file.
 
 ### Convolution, attention, BatchNorm, and Dropout
 
-Include `rash/nn.hpp` for layers, activations, and optimizers in `rash::nn`. The full `rash/rash.hpp` include also provides them. The four newer layers use the `rash::nn::` prefix and the same call convention as `Linear`. Use a family header for a narrow include.
+Include `rash/nn.hpp` for layers, activations, and optimizers in `rash::nn`. The full `rash/rash.hpp` include also provides them. These layers use the `rash::nn::` prefix and the same call convention as `Linear`. Use a family header for a narrow include.
 
 | Layer | Header |
 | --- | --- |
@@ -296,6 +296,70 @@ BatchNorm exposes trainable `weight()` and `bias()` handles and copies of its st
 Dropout accepts probabilities from zero through one. Zero preserves the input and one produces zeros with zero input gradients during training. A seeded layer owns its random engine. Evaluation consumes no random draws.
 
 See the [layer tutorial](tutorials/08-layers.md) for a convolution block and an attention example.
+
+### Conv1d and recurrent layers
+
+| Layer | Header | Input and output |
+| --- | --- | --- |
+| `Conv1d(inChannels, outChannels, kernelSize, stride = 1, padding = 0)` | `rash/nn/convolution/conv1d.hpp` | `[N, inChannels, L]` → `[N, outChannels, outL]` |
+| `Rnn(inputSize, hiddenSize)` | `rash/nn/recurrent/rnn.hpp` | `[N, T, inputSize]` → `[N, T, hiddenSize]` |
+| `Lstm(inputSize, hiddenSize)` | `rash/nn/recurrent/lstm.hpp` | `[N, T, inputSize]` → `[N, T, hiddenSize]` |
+| `Gru(inputSize, hiddenSize)` | `rash/nn/recurrent/gru.hpp` | `[N, T, inputSize]` → `[N, T, hiddenSize]` |
+
+`Conv1d` performs cross-correlation with zero padding and produces `outL = floor((L + 2 * padding - kernelSize) / stride) + 1`. Kernel and stride must be positive. Padding must be nonnegative, and the padded input must fit one kernel. The trainable `weight()` and `bias()` have shapes `[outChannels, inChannels, kernelSize]` and `[outChannels]`. Backward accumulates contributions from all windows that touch each input value or filter coefficient.
+
+The recurrent layers run one forward direction and require at least one timestep. Each call starts with zeros unless you pass explicit states. Use `layer.forward({sequence, hidden})` for any of the three or `lstm.forward({sequence, hidden, cell})` for both Lstm states. Each supplied state has shape `[N, hiddenSize]`. The ordinary call returns the hidden sequence, and its last timestep is the final hidden state. `lstm.forwardWithState(sequence)` and `lstm.forwardWithState(sequence, hidden, cell)` return `sequence`, `hidden`, and `cell` tensors in a `Lstm::Result`. Combine any losses on those outputs before calling backward once. Use `train()` or `infer()` to set the mode.
+
+`Rnn` uses tanh. `Lstm` packs the input, forget, candidate, and output gates in that order. `Gru` packs reset, update, and candidate gates and applies the reset gate after the recurrent candidate projection, including its hidden bias. See [PyTorch’s GRU equations](https://docs.pytorch.org/docs/2.15/generated/torch.nn.GRU.html). The registered `inputWeight()` and `hiddenWeight()` tensors have shapes `[inputSize, gates * hiddenSize]` and `[hiddenSize, gates * hiddenSize]`. The two biases have shape `[gates * hiddenSize]`. All four handles participate in optimizers and model checkpoints. Backward traverses time in reverse and differentiates the sequence input, supplied states, and parameters when they track gradients.
+
+See the [sequence tutorial](tutorials/08-layers.md#train-a-signal-sequence-model) for convolution followed by recurrence and the [backward-through-time walkthrough](tutorials/08-layers.md#backpropagate-through-time) for the hidden and cell gradient paths.
+
+### Pooling
+
+Include `rash/nn/pooling/pool2d.hpp`, `rash/nn.hpp`, or `rash/rash.hpp`. Both layers pool each channel independently and map `[N, C, H, W]` to `[N, C, outH, outW]`.
+
+| Layer | Forward | Backward |
+| --- | --- | --- |
+| `rash::nn::MaxPool2d` | Takes the maximum of the input values covered by each window. | Sends each output gradient to the first maximum in row-major order. |
+| `rash::nn::AvgPool2d` | Averages the input values covered by each window. | Divides each output gradient equally among the values in its window. |
+
+Pass `(kernel)`, `(kernel, stride)`, or `(kernel, stride, padding)` to either constructor. Use integers for square settings or `{height, width}` pairs for each argument. Stride defaults to the kernel size and padding defaults to zero. Each spatial axis has size `floor((input + 2 * padding - kernel) / stride) + 1`. Kernel and stride must be positive, padding must be in `[0, kernel)`, and each spatial input must be positive with enough padded extent for one window.
+
+Padding sets the boundaries of the window grid. Only values inside the original input can win the maximum or count toward the average. When windows overlap, backward adds their gradient contributions at shared positions. Both layers have no learnable parameters and follow the standard `train()` and `infer()` modes. See the [pooling example](tutorials/08-layers.md#downsample-with-pooling).
+
+### Adaptive pooling and shape layers
+
+These layers have no parameters. They run in either network mode and propagate gradients during training.
+
+| Layer | Header | Input and output |
+| --- | --- | --- |
+| `AdaptiveAvgPool2d(outputSize)` | `rash/nn/pooling/adaptive_avg_pool2d.hpp` | Averages regions of `[N, C, H, W]` independently in each channel. Output size is an integer for a square or a `{height, width}` pair. |
+| `Flatten(startDim = 1, endDim = -1)` | `rash/nn/shape/flatten.hpp` | Replaces an inclusive range of axes with their product. The default keeps the batch axis. Use `Flatten(0)` to flatten the whole tensor. |
+| `Unflatten(dim, sizes)` | `rash/nn/shape/flatten.hpp` | Replaces one axis with dimensions whose product matches its size. |
+| `Reshape(shape)` | `rash/nn/shape/reshape.hpp` | Sets the complete output shape while preserving element count and order. Pass one `-1` to infer a dimension. |
+| `Resize2d({height, width}, mode = Resize2d::Mode::Bilinear)` | `rash/nn/spatial/resize2d.hpp` | Resamples each floating-point plane of `[N, C, H, W]` to the exact target height and width. |
+
+Adaptive pooling takes positive input and output spatial dimensions. On each axis, bin `i` covers `[floor(i * input / output), ceil((i + 1) * input / output))`. Bins can overlap, so backward splits the incoming gradient across each bin and adds contributions at shared positions. An output size of 1 gives one spatial mean per channel. Flatten and Unflatten support negative axes and use differentiable reshape, preserving the flat element order.
+
+An inferred `Reshape` dimension must be uniquely determined by the input element count and the other target dimensions. For example, `Reshape({-1, 4})` maps `[2, 2, 2]` to `[2, 4]`. A literal zero denotes an empty axis. The layer uses `Tensor::reshape` and restores the input shape during backward.
+
+`Resize2d` supports positive input and output spatial sizes and preserves the batch and channel axes. It uses pixel-center coordinates and clamps them to the input edges. `Mode::Nearest` selects the closest input pixel, rounding ties toward the higher index. `Mode::Bilinear` interpolates adjacent pixels and distributes gradients using the same interpolation weights. Contributions to a shared input pixel add together.
+
+See the [resize and reshape example](tutorials/08-layers.md#resize-feature-maps-and-reshape-tensors).
+
+### Embedding and normalization
+
+| Layer | Header | Behavior |
+| --- | --- | --- |
+| `Embedding(vocabularySize, dimensions, paddingIndex = std::nullopt)` | `rash/nn/embedding/embedding.hpp` | Looks up rows in a trainable `[vocabularySize, dimensions]` table and appends the feature axis to the token shape. |
+| `LayerNorm(normalizedShape, epsilon = 1e-5, affine = true)` | `rash/nn/normalization/layernorm.hpp` | Normalizes over the given trailing shape. Pass an integer to normalize over just the last axis. |
+| `GroupNorm(groups, channels, epsilon = 1e-5, affine = true)` | `rash/nn/normalization/groupnorm.hpp` | Normalizes `[N, C, ...]` independently per sample and group of channels, including any spatial axes. The group count must divide the channels. |
+
+Embedding takes finite, whole-number token IDs from 0 through `vocabularySize - 1`. It initializes the table from a standard normal distribution. The optional padding row starts at zero and receives zero lookup gradient. A negative constructor padding index counts from the end of the table. Backward sums repeated lookups into the same weight row. Token IDs are fixed data. Use `weight()` to read or replace the registered table.
+
+Both normalization layers use population variance and the same statistics in training and inference. They register a scale initialized to one and a bias initialized to zero when affine parameters are enabled. LayerNorm has one pair per trailing feature position. GroupNorm has one pair per channel. Access them through `weight()` and `bias()` when affine parameters are enabled. Use the usual training order and update input and parameter values after backward.
+
+See the [image and token feature examples](tutorials/08-layers.md#build-image-and-token-features) for a complete program.
 
 ## Loss functions
 

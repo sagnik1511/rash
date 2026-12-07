@@ -1,0 +1,153 @@
+#pragma once
+
+#include <cmath>
+#include <cstddef>
+#include <optional>
+#include <stdexcept>
+#include <utility>
+#include <vector>
+
+#include "../network.hpp"
+
+namespace rash::nn::normalization_detail {
+
+class Normalization : public Network {
+   public:
+    Tensor weight() const { return weight_.value(); }
+    Tensor bias() const { return bias_.value(); }
+
+   protected:
+    struct Layout {
+        std::size_t width;
+        std::size_t span;
+        std::size_t parameters;
+
+        std::size_t parameter(std::size_t i) const { return (i / span) % parameters; }
+    };
+
+    Normalization(double epsilon, bool affine, const std::vector<int>& parameterShape)
+        : epsilon_(epsilon) {
+        if (!(epsilon > 0.0) || !std::isfinite(epsilon)) {
+            throw std::invalid_argument("Normalization epsilon must be positive and finite");
+        }
+        if (affine) {
+            weight_.emplace(parameterShape, true);
+            bias_.emplace(parameterShape, true);
+            weight_->impl->data_.updateAll(1.0);
+            registerParameter("weight", *weight_);
+            registerParameter("bias", *bias_);
+        }
+    }
+
+    Tensor normalize(const Tensor& input, Layout layout, const char* tag) const {
+        const auto& data = input.impl->data_;
+        const bool affine = weight_.has_value();
+        const bool track = detail::recordOperation(input.impl->requiresGrad ||
+                          (affine && (weight_->impl->requiresGrad || bias_->impl->requiresGrad)));
+        TensorMeta values(data.shape());
+        const auto blocks = data.rawData.size() / layout.width;
+        std::vector<double> means(track ? blocks : 0);
+        std::vector<double> inverseStd(track ? blocks : 0);
+        for (std::size_t block = 0; block < blocks; ++block) {
+            const auto start = block * layout.width;
+            const auto end = start + layout.width;
+            double mean = 0.0;
+            for (auto i = start; i < end; ++i) mean += data.rawData[i];
+            mean /= layout.width;
+            double variance = 0.0;
+            for (auto i = start; i < end; ++i) {
+                const double centered = data.rawData[i] - mean;
+                variance += centered * centered;
+            }
+            const double invStd = 1.0 / std::sqrt(variance / layout.width + epsilon_);
+            if (track) {
+                means[block] = mean;
+                inverseStd[block] = invStd;
+            }
+            if (affine && layout.span > 1) {
+                auto parameter = layout.parameter(start);
+                for (auto first = start; first < end; first += layout.span, ++parameter) {
+                    const double scale = weight_->impl->data_.rawData[parameter];
+                    const double offset = bias_->impl->data_.rawData[parameter];
+                    for (auto i = first; i < first + layout.span; ++i) {
+                        values.rawData[i] = (data.rawData[i] - mean) * invStd * scale + offset;
+                    }
+                }
+            } else {
+                for (auto i = start; i < end; ++i) {
+                    const double normalized = (data.rawData[i] - mean) * invStd;
+                    values.rawData[i] = affine ? normalized * weight_->impl->data_.rawData[layout.parameter(i)] +
+                                                               bias_->impl->data_.rawData[layout.parameter(i)]
+                                               : normalized;
+                }
+            }
+        }
+
+        Tensor output(std::move(values), track, tag);
+        if (track) {
+            output.impl->prev = {input.impl};
+            if (affine) {
+                output.impl->prev.push_back(weight_->impl);
+                output.impl->prev.push_back(bias_->impl);
+            }
+            output.impl->_backward = [layout, affine, means = std::move(means), inverseStd = std::move(inverseStd)](
+                                         const TensorImpl& node, const TensorMeta& incoming) {
+                const auto& input = node.prev[0];
+                const auto* weight = affine ? node.prev[1].get() : nullptr;
+                const auto* bias = affine ? node.prev[2].get() : nullptr;
+                const bool inputGrad = input->requiresGrad;
+                const bool weightGrad = affine && weight->requiresGrad;
+                const bool biasGrad = affine && bias->requiresGrad;
+                TensorMeta dx, dw, db;
+                if (inputGrad) dx = TensorMeta(input->data_.shape());
+                if (weightGrad) dw = TensorMeta(weight->data_.shape());
+                if (biasGrad) db = TensorMeta(bias->data_.shape());
+
+                const auto& data = input->data_.rawData;
+                for (std::size_t block = 0; block < means.size(); ++block) {
+                    const auto start = block * layout.width;
+                    const auto end = start + layout.width;
+                    const double mean = means[block];
+                    const double invStd = inverseStd[block];
+                    double sum = 0.0;
+                    double projected = 0.0;
+                    for (auto i = start; i < end; ++i) {
+                        const auto parameter = layout.parameter(i);
+                        const double gradient = incoming.rawData[i];
+                        const double normalized = (data[i] - mean) * invStd;
+                        if (weightGrad) dw.rawData[parameter] += gradient * normalized;
+                        if (biasGrad) db.rawData[parameter] += gradient;
+                        if (inputGrad) {
+                            const double scaled = affine ? gradient * weight->data_.rawData[parameter] : gradient;
+                            sum += scaled;
+                            projected += scaled * normalized;
+                        }
+                    }
+                    if (inputGrad) {
+                        sum /= layout.width;
+                        projected /= layout.width;
+                        for (auto i = start; i < end; ++i) {
+                            const double gradient = incoming.rawData[i];
+                            const auto parameter = layout.parameter(i);
+                            const double scaled = affine ? gradient * weight->data_.rawData[parameter] : gradient;
+                            const double normalized = (data[i] - mean) * invStd;
+                            dx.rawData[i] = invStd * (scaled - sum - normalized * projected);
+                        }
+                    }
+                }
+
+                if (inputGrad) input->accumulateGrad(std::move(dx));
+                if (weightGrad) node.prev[1]->accumulateGrad(std::move(dw));
+                if (biasGrad) node.prev[2]->accumulateGrad(std::move(db));
+            };
+        }
+        return output;
+    }
+
+   private:
+    double epsilon_;
+    std::optional<Tensor> weight_;
+    std::optional<Tensor> bias_;
+};
+
+}  // namespace rash::nn::normalization_detail

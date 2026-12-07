@@ -14,7 +14,12 @@
 | Child-layer ownership, inference mode, and affine layers | `rash/nn/network.hpp` and `rash/nn/linear.hpp` |
 | Model checkpoints and persistent state | `rash/nn/checkpoint.hpp`, `rash/nn/network.hpp`, and `tests/checkpointTests.cpp` |
 | Convolution, attention, batch normalization, and dropout in `rash::nn` | `rash/nn/convolution/conv2d.hpp`, `rash/nn/attention/multihead.hpp`, `rash/nn/normalization/batchnorm.hpp`, `rash/nn/regularization/dropout.hpp`, and `tests/layerTests.cpp` |
+| Channel-first Conv1d and batched sequence layers | `rash/nn/convolution/conv1d.hpp`, `rash/nn/convolution/convolution.hpp`, `rash/nn/recurrent/`, and `tests/layerTests.cpp` |
 | Parameter updates and optimizer history | `rash/nn/optimizers/optimizer.hpp` and `tests/optimizerTests.cpp` |
+| Spatial max and average pooling | `rash/nn/pooling/pool2d.hpp` and `tests/layerTests.cpp` |
+| Adaptive pooling, shape layers, and token embeddings | `rash/nn/pooling/adaptive_avg_pool2d.hpp`, `rash/nn/shape/flatten.hpp`, and `rash/nn/embedding/embedding.hpp` |
+| Differentiable spatial resize and reshape layers | `rash/nn/spatial/resize2d.hpp`, `rash/nn/shape/reshape.hpp`, and `rash/detail/resize_coordinates.hpp` |
+| LayerNorm and GroupNorm | `rash/nn/normalization/layernorm.hpp` and `rash/nn/normalization/groupnorm.hpp` |
 | Training loss functions | `rash/nn/criterion.hpp`, `rash/nn/criterion/`, and `tests/layerTests.cpp` |
 | Classification metrics and batch loss reporting | `rash/metrics/classification.hpp`, `rash/metrics/mean_loss.hpp`, and `tests/metricsTests.cpp` |
 | Indexed datasets and batching | `rash/dataLoader.hpp`, `rash/tensorDataLoader.hpp`, and `tests/dataLoaderTests.cpp` |

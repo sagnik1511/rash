@@ -639,6 +639,83 @@ The subsequent `rash::nn` namespace cleanup removed the four flat forwarding hea
 Moving the activation and optimizer headers into family folders produced byte-identical machine-code sections in the `profile.cpp` benchmark built with `-DRASH_BENCH_NETWORK`. Both stripped binaries occupied 189,440 bytes. Five alternating single-thread runs had matching checksums and overlapping timing ranges. The weighted Softmax benchmark moved from 170.54 to 167.92 ms, and two-layer training with SGD moved from 636.22 to 622.01 ms. Median training RSS at 20,000 steps was 2.55 MiB before and 2.52 MiB after. Builds used Apple Clang 21 on macOS arm64, C++20, `-O3 -DNDEBUG -Wl,-x`, and OpenBLAS 0.3.29.
 
 
+### Spatial pooling
+
+The initial pooling implementation clipped column bounds for every output position. The final implementation computes those bounds once per forward or average-pooling backward pass and reuses them across planes. The temporary bounds take one pair of integers per output column. Max-pooling backward needs one saved input index per output value, while average pooling retains only the dimensions and window settings. Neither layer materializes a tensor of input windows.
+
+Each workload processes `[8, 16, 32, 32]` with a 3 × 3 kernel, stride 2, and padding 1 for 400 iterations after ten warmup steps. The table reports medians of nine alternating runs on macOS arm64 with Apple Clang 21, C++20, `-O3 -DNDEBUG`, and OpenBLAS 0.3.29 with one thread. Training includes gradient clearing and backward.
+
+| Workload | Prototype time | Final time | Prototype peak RSS | Final peak RSS |
+| --- | ---: | ---: | ---: | ---: |
+| MaxPool2d training | 141.40 ms | 131.46 ms | 5.83 MiB | 5.86 MiB |
+| MaxPool2d inference | 113.26 ms | 104.08 ms | 3.42 MiB | 3.44 MiB |
+| AvgPool2d training | 174.05 ms | 164.12 ms | 5.70 MiB | 5.77 MiB |
+| AvgPool2d inference | 76.56 ms | 68.66 ms | 3.42 MiB | 3.44 MiB |
+
+The forward checksums matched. Max-pooling training times overlapped during a slower run. The other three timing ranges were separate. The peak RSS figures are for the full process.
+
+Use `maxpool2d` or `avgpool2d` with `train` or `eval` in the layer profile command above. To build the prototype, copy the `rash` headers to a separate include root. In `Layout::eachWindow`, remove the column-bounds vector and early return, loop over `int x` from zero to `columns.output`, and pass `columns.window(x)` as the last argument to `visit`. Compile with the same flags and point `-I` to the copied include root.
+
+### Adaptive pooling, normalization, and embedding
+
+The initial normalization kernel looked up affine parameter indices for each value. The final GroupNorm forward kernel loads scale and bias once per contiguous spatial channel. LayerNorm keeps the per-feature path. Both save one mean and inverse standard deviation per normalized block for backward. Adaptive pooling computes bin bounds directly and saves only input and output geometry. Embedding saves one integer per token for backward and skips that allocation during inference. Flatten and Unflatten use the existing differentiable reshape, with no extra tensor payload pass.
+
+The initial and final builds use Apple Clang 21 on macOS arm64, C++20, `-O3 -DNDEBUG`, and single-threaded OpenBLAS 0.3.29. The table reports medians of seven alternating runs after ten warmup iterations. Training includes clearing gradients and running backward.
+
+| Layer and input | Mode | Steps | Initial ms | Final ms | Initial peak MiB | Final peak MiB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| AdaptiveAvgPool2d, `[8, 16, 31, 29]` to `11 × 13` | Train | 240 | 65.60 | 65.34 | 5.19 | 5.17 |
+| AdaptiveAvgPool2d, same input | Inference | 240 | 28.18 | 28.37 | 3.22 | 3.22 |
+| LayerNorm, `[8, 64, 128]` over 128 features | Train | 240 | 92.10 | 86.73 | 4.86 | 4.84 |
+| LayerNorm, same input | Inference | 240 | 46.05 | 41.43 | 3.19 | 3.19 |
+| GroupNorm, `[4, 32, 24, 24]` with eight groups | Train | 240 | 150.38 | 132.02 | 5.11 | 5.11 |
+| GroupNorm, same input | Inference | 240 | 58.74 | 39.86 | 3.31 | 3.31 |
+| Embedding, `[32, 128]` IDs and a `[512, 16]` table | Train | 500 | 21.27 | 21.07 | 3.47 | 3.47 |
+| Embedding, same input | Inference | 500 | 7.92 | 7.86 | 2.80 | 2.80 |
+
+Forward checksums matched across all runs. Timing ranges overlapped for adaptive pooling and embedding. A trial that precomputed adaptive column bounds also had overlapping timings, so the direct version was kept. Separate specialized normalization loops slowed LayerNorm training in trial runs. The final optimization only groups parameter loads in forward, leaving the shared backward loop in place. The observed LayerNorm timings are local measurements of that shared build.
+
+Use `adaptive-avgpool2d`, `layernorm`, `groupnorm`, or `embedding` with `train` or `eval` in the layer-profile command above. To recreate the initial build, copy the RASH include tree to another include root. Use the per-value normalization loop for all spatial spans. In Embedding, allocate and fill one saved row per token in both modes. Compile the same benchmark with the copied include root, then alternate both executables under the same conditions.
+
+### One-dimensional convolution and recurrent layers
+
+Conv1d shares the direct convolution kernel with Conv2d. Both traverse contiguous filter segments and use the same backward accumulation. Conv1d stores three-dimensional weights and consumes rank-three signals directly. The Conv2d comparison uses the checkout before extracting the common kernel. The Conv1d comparison uses its initial implementation.
+
+For the recurrent comparison, the initial implementation ran one matrix-vector multiplication per input timestep. The final implementation uses one input matrix multiplication for up to 16 consecutive timesteps and reuses that workspace for the next block. The hidden projection stays sequential. Rnn and Lstm reuse their input-projection gradient for the hidden projection because both receive the same gate gradient. Gru keeps separate gradients because its reset gate acts on the hidden projection. Workspace depends on the hidden size and gate count. The gates and Lstm cells saved for backward still grow with batch size and sequence length. Inference keeps no backward tape.
+
+Times and process peak RSS are medians of seven alternating runs on macOS arm64 with Apple Clang 21, C++20, `-O3 -DNDEBUG`, and OpenBLAS 0.3.29 with one thread. Each run warms up for ten iterations. The recurrent workload is `[8, 32, 24]` with 32 hidden features for 120 iterations. Conv1d uses `[8, 8, 128]` and 16 filters of width 5 for 240 iterations. Conv2d uses the existing 375-iteration workload above.
+
+| Workload | Initial train ms | Final train ms | Initial inference ms | Final inference ms | Train peak MiB initial / final | Inference peak MiB initial / final |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Conv1d | 159.26 | 160.34 | 46.42 | 45.87 | 2.58 / 2.58 | 2.30 / 2.28 |
+| Conv2d | 202.55 | 203.13 | 55.12 | 55.19 | 2.48 / 2.52 | 2.28 / 2.28 |
+| Rnn | 34.03 | 31.07 | 15.19 | 11.91 | 2.64 / 2.72 | 2.36 / 2.44 |
+| Lstm | 131.64 | 129.22 | 59.96 | 52.06 | 3.11 / 3.22 | 2.44 / 2.55 |
+| Gru | 91.24 | 87.76 | 41.93 | 35.51 | 3.05 / 3.11 | 2.42 / 2.55 |
+
+Forward checksums matched. Timings overlapped for both convolutions and Lstm training. The recurrent inference ranges were separate. The peak RSS increase includes the whole process, with at most 16 KiB of input-projection scratch for these recurrent shapes.
+
+A separate Lstm probe used the same shape and cleared input and parameter gradients before each forward and backward. It released the output each iteration. macOS current resident memory was 3.61 MiB at iteration 100, 3.64 MiB at 1,000, and 3.64 MiB at 4,000.
+
+Use `conv1d`, `conv2d`, `rnn`, `lstm`, or `gru` with `train` or `eval` in the layer-profile command above. To recreate the recurrent baseline, replace the input tile in a copy of the recurrent header with a single projection vector and call `project` on each input timestep. Give each projection its own gradient vector and copy the shared gate gradient in Rnn and Lstm. Use the same benchmark source and compiler flags with the copied include root.
+
+### Spatial resize and reshape layers
+
+`Resize2d` computes one coordinate table per spatial axis and reuses it across the batch and channels. Backward rebuilds those tables from the saved geometry and scatters gradients using the same sampling weights. A nearest-neighbor kernel reads one input pixel per output and skips interpolation checks. When height and width already match, resize uses the existing differentiable reshape path and avoids coordinate generation. `Reshape` also uses that path for both fixed and inferred shapes.
+
+These measurements use Apple Clang 21 on macOS arm64, C++20, `-O3 -DNDEBUG`, and single-threaded OpenBLAS 0.3.29. Times and process peak RSS are medians of seven alternating runs. Every workload uses an input of `[4, 8, 24, 32]`, warms up for ten steps, and runs 300 iterations. The nearest and bilinear workloads resize to `37 × 45`. Training includes gradient clearing and backward.
+
+| Workload | Initial train ms | Final train ms | Initial inference ms | Final inference ms | Train peak MiB initial / final | Inference peak MiB initial / final |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Resize2d nearest | 29.67 | 21.99 | 11.80 | 6.13 | 3.69 / 3.67 | 2.83 / 2.84 |
+| Resize2d bilinear | 53.91 | 54.03 | 19.43 | 19.46 | 3.67 / 3.67 | 2.83 / 2.84 |
+| Resize2d same size | 13.63 | 4.07 | 5.54 | 0.97 | 3.22 / 2.97 | 2.59 / 2.58 |
+| Reshape | 4.04 | 4.06 | 1.07 | 1.06 | 2.95 / 2.98 | 2.56 / 2.59 |
+
+Forward checksums matched. Bilinear and reshape timings overlapped, as did the nearest training ranges. The nearest inference and same-size resize ranges were separate.
+
+Use `resize-nearest`, `resize-bilinear`, `resize-identity`, or `reshape` with `train` or `eval` in the layer-profile command above. To recreate the initial resize build, use the bilinear sample and scatter logic for both modes and remove the same-size shortcut. Nearest coordinates give zero interpolation fractions, so this produces the same outputs and gradients. Compile the same benchmark source against the initial and final headers.
+
 ## Shared image and training operations
 
 An image-classifier benchmark switched to RASH's area averaging, differentiable reshape, cross-entropy, flip, and Softmax helpers. Both builds used 32 × 32 RGB inputs and ran 27 training epochs including validation. Their checkpoints, summaries, and prediction files matched byte for byte.

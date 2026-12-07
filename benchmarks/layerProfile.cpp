@@ -1,7 +1,18 @@
 #include "rash/nn/attention/multihead.hpp"
 #include "rash/nn/normalization/batchnorm.hpp"
 #include "rash/nn/convolution/conv2d.hpp"
+#include "rash/nn/convolution/conv1d.hpp"
+#include "rash/nn/recurrent/rnn.hpp"
+#include "rash/nn/recurrent/lstm.hpp"
+#include "rash/nn/recurrent/gru.hpp"
+#include "rash/nn/embedding/embedding.hpp"
+#include "rash/nn/normalization/groupnorm.hpp"
+#include "rash/nn/normalization/layernorm.hpp"
+#include "rash/nn/pooling/adaptive_avg_pool2d.hpp"
+#include "rash/nn/pooling/pool2d.hpp"
 #include "rash/nn/regularization/dropout.hpp"
+#include "rash/nn/shape/reshape.hpp"
+#include "rash/nn/spatial/resize2d.hpp"
 
 #include <chrono>
 #include <cstddef>
@@ -17,10 +28,11 @@
 
 namespace {
 
-void run(rash::Network& layer, std::vector<int> shape, bool train, int steps) {
+void run(rash::Network& layer, std::vector<int> shape, bool train, int steps, int vocabulary = 0) {
     rash::TensorMeta values(std::move(shape));
     for (std::size_t i = 0; i < values.rawData.size(); ++i) {
-        values.rawData[i] = (static_cast<double>(i % 127) - 63.0) / 64.0;
+        values.rawData[i] = vocabulary ? static_cast<double>(i % vocabulary)
+                                       : (static_cast<double>(i % 127) - 63.0) / 64.0;
     }
     rash::Tensor input(std::move(values), true, "input");
     auto params = layer.parameters();
@@ -66,9 +78,48 @@ int main(int argc, char** argv) {
     if (name == "conv2d") {
         rash::nn::Conv2d layer(3, 8, 3, 1, 1);
         run(layer, {2, 3, 24, 24}, train, 375);
+    } else if (name == "conv1d") {
+        rash::nn::Conv1d layer(8, 16, 5, 2, 2);
+        run(layer, {8, 8, 128}, train, 240);
+    } else if (name == "rnn") {
+        rash::nn::Rnn layer(24, 32);
+        run(layer, {8, 32, 24}, train, 120);
+    } else if (name == "lstm") {
+        rash::nn::Lstm layer(24, 32);
+        run(layer, {8, 32, 24}, train, 120);
+    } else if (name == "gru") {
+        rash::nn::Gru layer(24, 32);
+        run(layer, {8, 32, 24}, train, 120);
     } else if (name == "batchnorm") {
         rash::nn::BatchNorm layer(16);
         run(layer, {8, 16, 16, 16}, train, 400);
+    } else if (name == "maxpool2d") {
+        rash::nn::MaxPool2d layer(3, 2, 1);
+        run(layer, {8, 16, 32, 32}, train, 400);
+    } else if (name == "avgpool2d") {
+        rash::nn::AvgPool2d layer(3, 2, 1);
+        run(layer, {8, 16, 32, 32}, train, 400);
+    } else if (name == "adaptive-avgpool2d") {
+        rash::nn::AdaptiveAvgPool2d layer({11, 13});
+        run(layer, {8, 16, 31, 29}, train, 240);
+    } else if (name == "layernorm") {
+        rash::nn::LayerNorm layer(128);
+        run(layer, {8, 64, 128}, train, 240);
+    } else if (name == "groupnorm") {
+        rash::nn::GroupNorm layer(8, 32);
+        run(layer, {4, 32, 24, 24}, train, 240);
+    } else if (name == "embedding") {
+        rash::nn::Embedding layer(512, 16, 0);
+        run(layer, {32, 128}, train, 500, 512);
+    } else if (name == "resize-nearest" || name == "resize-bilinear" || name == "resize-identity") {
+        using Mode = rash::nn::Resize2d::Mode;
+        const bool identity = name == "resize-identity";
+        rash::nn::Resize2d layer({identity ? 24 : 37, identity ? 32 : 45},
+                               name == "resize-nearest" ? Mode::Nearest : Mode::Bilinear);
+        run(layer, {4, 8, 24, 32}, train, 300);
+    } else if (name == "reshape") {
+        rash::nn::Reshape layer({-1, 24 * 32});
+        run(layer, {4, 8, 24, 32}, train, 300);
     } else if (name == "dropout") {
         rash::nn::Dropout layer(0.25, 534);
         run(layer, {8, 16, 16, 16}, train, 400);
