@@ -66,7 +66,7 @@ class Resize2d final : public Network {
     }
 
     Tensor forwardImpl(const Tensor& input, bool) override {
-        const auto& source = input.impl->data_;
+        const auto& source = input.impl->hostData();
         if (source.ndim() != 4 || source.size(2) <= 0 || source.size(3) <= 0) {
             throw std::invalid_argument("Resize2d expects [N, C, H, W] with positive spatial dimensions");
         }
@@ -98,7 +98,7 @@ class Resize2d final : public Network {
             result.impl->_backward = [layout](const TensorImpl& node, const TensorMeta& incoming) {
                 const auto& parent = node.prev[0];
                 if (!parent->requiresGrad) return;
-                TensorMeta gradient(parent->data_.shape());
+                TensorMeta gradient(parent->hostData().shape());
                 layout.eachOutput<Nearest>([&](std::size_t index, std::size_t top, std::size_t bottom,
                                       const Coordinate& y, const Coordinate& x) {
                     const double value = incoming.rawData[index];

@@ -19,7 +19,7 @@ class Embedding final : public Network {
           weight_({vocabularySize_, dimensions_}, true) {
         weight_.init("normal");
         if (paddingIndex_ >= 0) {
-            auto& values = weight_.impl->data_.rawData;
+            auto& values = weight_.impl->hostData().rawData;
             std::fill_n(values.begin() + offset(paddingIndex_), dimensions_, 0.0);
         }
         registerParameter("weight", weight_);
@@ -46,7 +46,7 @@ class Embedding final : public Network {
     std::size_t offset(int index) const { return static_cast<std::size_t>(index) * dimensions_; }
 
     Tensor forwardImpl(const Tensor& input, bool) override {
-        const auto& indices = input.impl->data_;
+        const auto& indices = input.impl->hostData();
         if (indices.ndim() == 0 && indices.rawData.empty()) {
             throw std::invalid_argument("Embedding requires an initialized token tensor");
         }
@@ -55,7 +55,7 @@ class Embedding final : public Network {
         TensorMeta values(std::move(shape));
         const bool track = detail::recordOperation(weight_.impl->requiresGrad);
         std::vector<int> rows(track ? indices.rawData.size() : 0);
-        const auto& weights = weight_.impl->data_.rawData;
+        const auto& weights = weight_.impl->hostData().rawData;
         for (std::size_t i = 0; i < indices.rawData.size(); ++i) {
             const double value = indices.rawData[i];
             if (!(value >= 0.0 && value < vocabularySize_) || std::trunc(value) != value) {
@@ -73,7 +73,7 @@ class Embedding final : public Network {
                                          const TensorImpl& node, const TensorMeta& incoming) {
                 const auto& weight = node.prev[0];
                 if (!weight->requiresGrad) return;
-                TensorMeta gradient(weight->data_.shape());
+                TensorMeta gradient(weight->hostData().shape());
                 for (std::size_t i = 0; i < rows.size(); ++i) {
                     if (rows[i] == padding) continue;
                     const auto start = static_cast<std::size_t>(rows[i]) * width;

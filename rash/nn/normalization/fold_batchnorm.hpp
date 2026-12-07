@@ -25,10 +25,10 @@ struct BatchNormFold {
         if (bias.size(0) != norm.channels_) {
             throw std::invalid_argument("BatchNorm channels must match the preceding layer's output features");
         }
-        const auto& scale = norm.weight_.impl->data_.rawData;
-        const auto& offset = norm.bias_.impl->data_.rawData;
-        const auto& means = norm.runningMean_.impl->data_.rawData;
-        const auto& variances = norm.runningVariance_.impl->data_.rawData;
+        const auto& scale = norm.weight_.impl->hostData().rawData;
+        const auto& offset = norm.bias_.impl->hostData().rawData;
+        const auto& means = norm.runningMean_.impl->hostData().rawData;
+        const auto& variances = norm.runningVariance_.impl->hostData().rawData;
 
         constexpr bool linear = std::is_same_v<Layer, Linear>;
         const auto channels = static_cast<std::size_t>(norm.channels_);

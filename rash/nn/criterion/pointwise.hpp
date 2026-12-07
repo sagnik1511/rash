@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <cstddef>
+#include <memory>
 #include <stdexcept>
 #include <utility>
 
@@ -14,8 +15,8 @@ namespace criterion_detail {
 /// Average an elementwise loss and save only the prediction derivative needed by backward.
 template <typename Evaluate>
 inline Tensor meanPointwiseLoss(const Tensor& prediction, const Tensor& target, const char* name, Evaluate evaluate) {
-    const auto& inputs = prediction.impl->data_;
-    const auto& targets = target.impl->data_;
+    const auto& inputs = prediction.impl->hostData();
+    const auto& targets = target.impl->hostData();
     const auto count = inputs.rawData.size();
     if (count == 0 || !inputs.hasSameShape(targets)) {
         throw std::invalid_argument("Loss requires nonempty prediction and target tensors of the same shape");
@@ -41,6 +42,32 @@ inline Tensor meanPointwiseLoss(const Tensor& prediction, const Tensor& target, 
 
 /// Mean squared error over all elements. The target is treated as fixed data.
 inline Tensor meanSquaredError(const Tensor& prediction, const Tensor& target) {
+#ifdef RASH_ENABLE_CUDA
+    if (prediction.device_idx() != target.device_idx()) {
+        throw std::invalid_argument("Prediction and target must be on the same device");
+    }
+    if (prediction.device_idx() >= 0) {
+        const auto& values = prediction.impl->deviceData();
+        if (!values.size() || prediction.shape() != target.shape()) {
+            throw std::invalid_argument("Loss requires nonempty prediction and target tensors of the same shape");
+        }
+        const bool track = detail::recordOperation(prediction.impl->requiresGrad);
+        detail::cuda::Buffer output(values.device(), 1);
+        auto derivative = track ? std::make_shared<detail::cuda::Buffer>(values.device(), values.size()) : nullptr;
+        detail::cuda::meanSquaredError(values, target.impl->deviceData(), output, derivative.get());
+        auto loss = Tensor::fromDevice({1}, std::move(output), track, "mean squared error");
+        if (track) {
+            loss.impl->prev = {prediction.impl};
+            loss.impl->setCudaBackward([saved = std::move(derivative)](
+                                           const TensorImpl& node, const detail::cuda::Buffer& incoming) {
+                detail::cuda::Buffer gradient(saved->device(), saved->size());
+                detail::cuda::scale(*saved, gradient, incoming);
+                node.prev[0]->accumulateDeviceGradient(std::move(gradient));
+            });
+        }
+        return loss;
+    }
+#endif
     return criterion_detail::meanPointwiseLoss(prediction, target, "mean squared error",
         [](double value, double expected, double* derivative) {
             const double error = value - expected;

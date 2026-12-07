@@ -106,7 +106,7 @@ class Pool2d final : public Network {
     }
 
     Tensor forwardImpl(const Tensor& input, bool) override {
-        const auto& source = input.impl->data_;
+        const auto& source = input.impl->hostData();
         if (source.ndim() != 4) throw std::invalid_argument("Pooling expects [batch, channels, height, width]");
         const Layout layout{makeAxis(source.size(2), 0), makeAxis(source.size(3), 1),
                             static_cast<std::size_t>(source.size(0)) * source.size(1)};
@@ -136,7 +136,7 @@ class Pool2d final : public Network {
                 result.impl->_backward = [winners = std::move(winners)](const TensorImpl& node, const TensorMeta& incoming) {
                     const auto& parent = node.prev[0];
                     if (!parent->requiresGrad) return;
-                    TensorMeta gradient(parent->data_.shape());
+                    TensorMeta gradient(parent->hostData().shape());
                     for (std::size_t i = 0; i < winners.size(); ++i) {
                         gradient.rawData[winners[i]] += incoming.rawData[i];
                     }
@@ -146,7 +146,7 @@ class Pool2d final : public Network {
                 result.impl->_backward = [layout](const TensorImpl& node, const TensorMeta& incoming) {
                     const auto& parent = node.prev[0];
                     if (!parent->requiresGrad) return;
-                    TensorMeta gradient(parent->data_.shape());
+                    TensorMeta gradient(parent->hostData().shape());
                     layout.eachWindow([&](std::size_t output, std::size_t base, Window row, Window column) {
                         const double share = incoming.rawData[output] / static_cast<double>(count(row, column));
                         layout.eachValue(base, row, column, [&](std::size_t index) { gradient.rawData[index] += share; });

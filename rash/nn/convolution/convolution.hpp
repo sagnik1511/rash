@@ -36,7 +36,7 @@ class Convolution : public Network {
           bias_({outChannels_}, true) {
         const double fanIn = static_cast<double>(inChannels_) * kernel_[0] * kernel_[1];
         const double limit = 1.0 / std::sqrt(fanIn);
-        weight_.impl->data_.fillRandomData(detail::defaultRandomEngine(),
+        weight_.impl->hostData().fillRandomData(detail::defaultRandomEngine(),
                                            std::uniform_real_distribution<double>(-limit, limit));
         registerParameter("weight", weight_);
         registerParameter("bias", bias_);
@@ -235,7 +235,7 @@ class Convolution : public Network {
 
     Tensor forwardImpl(const Tensor& batch, bool) override {
         const auto& input = batch.impl;
-        const auto& source = input->data_;
+        const auto& source = input->hostData();
         constexpr int rank = OneDimensional ? 3 : 4;
         if (source.ndim() != rank || source.size(1) != inChannels_) {
             throw std::invalid_argument(OneDimensional ? "Conv1d expects [batch, channels, length]"
@@ -247,8 +247,8 @@ class Convolution : public Network {
                          OneDimensional ? 1 : outputSize(height, 0), outputSize(width, 1),
                          kernel_, stride_, padding_};
         TensorMeta values(spatialShape(g.batches, g.outputs, g.outHeight, g.outWidth));
-        const auto& weights = weight_.impl->data_.rawData;
-        const auto& bias = bias_.impl->data_.rawData;
+        const auto& weights = weight_.impl->hostData().rawData;
+        const auto& bias = bias_.impl->hostData().rawData;
         const int columns = static_cast<int>(weights.size() / g.outputs);
         const Tile tile{g, columns, g.outHeight * g.outWidth};
         const bool tiled = tile.eligible() && finite(weights);
@@ -273,13 +273,13 @@ class Convolution : public Network {
                 const auto& w = node.prev[1];
                 const auto& b = node.prev[2];
                 TensorMeta dx, dw, db;
-                if (x->requiresGrad) dx = TensorMeta(x->data_.shape());
-                if (w->requiresGrad) dw = TensorMeta(w->data_.shape());
-                if (b->requiresGrad) db = TensorMeta(b->data_.shape());
+                if (x->requiresGrad) dx = TensorMeta(x->hostData().shape());
+                if (w->requiresGrad) dw = TensorMeta(w->hostData().shape());
+                if (b->requiresGrad) db = TensorMeta(b->hostData().shape());
 
                 if (tiled && finite(incoming.rawData)) {
                     const Tile backwardTile{g, columns, g.outHeight * g.outWidth};
-                    backwardTile.backward(x->data_.rawData.data(), w->data_.rawData.data(), incoming.rawData.data(),
+                    backwardTile.backward(x->hostData().rawData.data(), w->hostData().rawData.data(), incoming.rawData.data(),
                                           x->requiresGrad ? dx.rawData.data() : nullptr,
                                           w->requiresGrad ? dw.rawData.data() : nullptr,
                                           b->requiresGrad ? db.rawData.data() : nullptr);
@@ -290,10 +290,10 @@ class Convolution : public Network {
                         if (!x->requiresGrad && !w->requiresGrad) return;
                         g.eachInput(n, oc, top, left, [&](std::size_t image, std::size_t filter, std::size_t count) {
                             if (x->requiresGrad) {
-                                for (std::size_t i = 0; i < count; ++i) dx.rawData[image + i] += gradient * w->data_.rawData[filter + i];
+                                for (std::size_t i = 0; i < count; ++i) dx.rawData[image + i] += gradient * w->hostData().rawData[filter + i];
                             }
                             if (w->requiresGrad) {
-                                for (std::size_t i = 0; i < count; ++i) dw.rawData[filter + i] += gradient * x->data_.rawData[image + i];
+                                for (std::size_t i = 0; i < count; ++i) dw.rawData[filter + i] += gradient * x->hostData().rawData[image + i];
                             }
                         });
                     });

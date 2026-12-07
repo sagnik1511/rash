@@ -2,7 +2,7 @@
 
 [Documentation](../index.md) · [Quickstart](../quickstart.md) · [API reference](../api.md)
 
-Work through these short programs to learn RASH. Each lesson contains a complete C++ source file and shows the expected output.
+Work through these short programs to learn RASH. The CPU lessons include runnable C++ examples and expected output. The CUDA lesson includes commands to build, test, and benchmark on an NVIDIA GPU.
 
 | Lesson | What you will do |
 | --- | --- |
@@ -11,6 +11,7 @@ Work through these short programs to learn RASH. Each lesson contains a complete
 | [Activations and probabilities](03-activations.md) | Apply Softmax to a batch and backpropagate a weighted score. |
 | [Train a linear model](04-training.md) | Fit a line with a `Network` subclass, update its parameters, and run inference. |
 | [Why training improves predictions](11-why-training-works.md) | Fit a quadratic and see how individual inputs, gradients, and optimizer steps shape the predictions. |
+| [Run a RASH model on CUDA](12-cuda.md) | Move a model and tensors to the GPU, then compare CPU and CUDA training and inference in Colab. |
 | [Differentiate tensor math](05-tensor-math.md) | Differentiate fractional powers, exponentials, and logarithms, then backpropagate through broadcasted angles. |
 | [Train in batches](06-batching.md) | Fetch samples on demand and train a linear model on full and partial batches. |
 | [Read dataset files](07-dataset-files.md) | Read actual CSV, image, audio, and text files and feed samples to a batch. |

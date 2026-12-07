@@ -33,8 +33,8 @@ class Recurrent : public Network {
         const double limit = 1.0 / std::sqrt(static_cast<double>(hiddenSize_));
         auto& engine = detail::defaultRandomEngine();
         auto distribution = std::uniform_real_distribution<double>(-limit, limit);
-        inputWeight_.impl->data_.fillRandomData(engine, distribution);
-        hiddenWeight_.impl->data_.fillRandomData(engine, distribution);
+        inputWeight_.impl->hostData().fillRandomData(engine, distribution);
+        hiddenWeight_.impl->hostData().fillRandomData(engine, distribution);
         registerParameter("inputWeight", inputWeight_);
         registerParameter("hiddenWeight", hiddenWeight_);
         registerParameter("inputBias", inputBias_);
@@ -42,7 +42,7 @@ class Recurrent : public Network {
     }
 
     Tensor runSequence(const Tensor& input, const Tensor* hidden, const Tensor* cell, bool returnCell) const {
-        const auto& data = input.impl->data_;
+        const auto& data = input.impl->hostData();
         if (data.ndim() != 3 || data.size(2) != inputSize_ || data.size(1) == 0) {
             throw std::invalid_argument("Recurrent input must be [batch, positive steps, inputSize]");
         }
@@ -137,7 +137,7 @@ class Recurrent : public Network {
 
     static void validateState(const Tensor* state, const Layout& layout) {
         if (!state) return;
-        const auto& data = state->impl->data_;
+        const auto& data = state->impl->hostData();
         if (data.ndim() != 2 || data.size(0) != layout.batches || data.size(1) != layout.hidden) {
             throw std::invalid_argument("Recurrent state must be [batch, hiddenSize]");
         }
@@ -206,16 +206,16 @@ class Recurrent : public Network {
         std::vector<double> h(static_cast<std::size_t>(batchHeight) * layout.projected);
         std::vector<double> previousStates(static_cast<std::size_t>(batchHeight) * layout.hidden);
         std::vector<double> cells(Kind == Cell::lstm ? previousStates.size() : 0);
-        const auto* inputWeights = inputWeight_.impl->data_.rawData.data();
-        const auto* inputBias = inputBias_.impl->data_.rawData.data();
-        const auto* hiddenWeights = hiddenWeight_.impl->data_.rawData.data();
-        const auto* hiddenBias = hiddenBias_.impl->data_.rawData.data();
+        const auto* inputWeights = inputWeight_.impl->hostData().rawData.data();
+        const auto* inputBias = inputBias_.impl->hostData().rawData.data();
+        const auto* hiddenWeights = hiddenWeight_.impl->hostData().rawData.data();
+        const auto* hiddenBias = hiddenBias_.impl->hostData().rawData.data();
 
         for (int first = 0; first < layout.batches;) {
             const int count = std::min(batchHeight, layout.batches - first);
             if constexpr (Kind == Cell::lstm) {
                 const auto stateCount = static_cast<std::size_t>(count) * layout.hidden;
-                if (cell) std::copy_n(cell->impl->data_.rawData.data() + layout.stateOffset(first), stateCount, cells.data());
+                if (cell) std::copy_n(cell->impl->hostData().rawData.data() + layout.stateOffset(first), stateCount, cells.data());
                 else std::fill_n(cells.data(), stateCount, 0.0);
             }
             for (int step = 0; step < layout.steps; ++step) {
@@ -236,7 +236,7 @@ class Recurrent : public Network {
                 const bool hasPrevious = step > 0 || hidden;
                 const auto previousAt = [&](int item) -> const double* {
                     if (step > 0) return output.rawData.data() + layout.outputOffset(first + item, step - 1);
-                    return hidden ? hidden->impl->data_.rawData.data() + layout.stateOffset(first + item) : nullptr;
+                    return hidden ? hidden->impl->hostData().rawData.data() + layout.stateOffset(first + item) : nullptr;
                 };
                 if (count == 1) {
                     std::copy_n(hiddenBias, layout.projected, h.data());
@@ -340,11 +340,11 @@ class Recurrent : public Network {
     static void differentiate(const TensorImpl& node, const TensorMeta& incoming, const Layout& layout,
                               const Tape& tape) {
         const auto& parents = node.prev;
-        const auto* initialHidden = parents.size() > 5 ? parents[5]->data_.rawData.data() : nullptr;
-        const auto* initialCell = parents.size() > 6 ? parents[6]->data_.rawData.data() : nullptr;
+        const auto* initialHidden = parents.size() > 5 ? parents[5]->hostData().rawData.data() : nullptr;
+        const auto* initialCell = parents.size() > 6 ? parents[6]->hostData().rawData.data() : nullptr;
         std::vector<TensorMeta> gradients(parents.size());
         for (std::size_t i = 0; i < parents.size(); ++i) {
-            if (parents[i]->requiresGrad) gradients[i] = TensorMeta(parents[i]->data_.shape());
+            if (parents[i]->requiresGrad) gradients[i] = TensorMeta(parents[i]->hostData().shape());
         }
         if (layout.batches != 0) {
             std::vector<double> dh(layout.hidden), dc(Kind == Cell::lstm ? layout.hidden : 0);
@@ -357,8 +357,8 @@ class Recurrent : public Network {
             const auto gradientData = [&](std::size_t i) {
                 return parents[i]->requiresGrad ? gradients[i].rawData.data() : nullptr;
             };
-            const auto& inputs = parents[0]->data_.rawData;
-            const auto& values = node.data_.rawData;
+            const auto& inputs = parents[0]->hostData().rawData;
+            const auto& values = node.hostData().rawData;
             for (int batch = 0; batch < layout.batches; ++batch) {
                 const auto stateOffset = layout.stateOffset(batch);
                 std::fill(dh.begin(), dh.end(), 0.0);
@@ -385,10 +385,10 @@ class Recurrent : public Network {
                     cellGradients(layout, incoming.rawData.data() + offset, values.data() + offset, previous,
                                   cell, previousCell, saved, dh.data(), dc.data(), dxProj, dhProj);
                     auto* dx = parents[0]->requiresGrad ? gradients[0].rawData.data() + row * layout.input : nullptr;
-                    projectBackward(layout.input, layout.projected, parents[1]->data_.rawData.data(),
+                    projectBackward(layout.input, layout.projected, parents[1]->hostData().rawData.data(),
                                     directWeights ? inputs.data() + row * layout.input : nullptr, dxProj, dx,
                                     directWeights ? gradientData(1) : nullptr, gradientData(3), 0.0);
-                    projectBackward(layout.hidden, layout.projected, parents[2]->data_.rawData.data(),
+                    projectBackward(layout.hidden, layout.projected, parents[2]->hostData().rawData.data(),
                                     previous, dhProj, step > 0 || (parents.size() > 5 && parents[5]->requiresGrad)
                                                                 ? dh.data() : nullptr,
                                     directWeights || step == 0 ? gradientData(2) : nullptr, gradientData(4), 1.0);

@@ -2,7 +2,7 @@
 
 [Project overview](README.md) · [Architecture](docs/architecture.md) · [Development](docs/development.md) · [Project memory](MEMORY.md)
 
-**RASH** stands for **Robust Algebraic System for Hypercomputing**. It is a high-performance C++ tensor and autograd library for scientific computing. Its headers implement CPU tensors and reverse-mode autodiff. Users compile a program that includes `rash/rash.hpp` and link against a CBLAS provider. The examples use OpenBLAS and build independently. CMake defaults to C++17, supports C++20, and exposes the `RASH::rash` interface target.
+**RASH** stands for **Robust Algebraic System for Hypercomputing**. It is a high-performance C++ tensor and autograd library for scientific computing. Its headers implement CPU tensors and reverse-mode autodiff. Users compile a program that includes `rash/rash.hpp` and link against a CBLAS provider. The examples use OpenBLAS and build independently. CMake defaults to C++17, supports C++20, and exposes the `RASH::rash` interface target. The optional CUDA target adds device-resident FP64 tensors and a dense training path. See the [CUDA tutorial](docs/tutorials/12-cuda.md).
 
 ## Where to start
 

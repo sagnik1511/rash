@@ -48,6 +48,12 @@ A single-input module receives the batch tensor by reference through `forwardImp
 
 An inference call scopes gradient recording to the current thread for the duration of forward. Standard tensor operations and activations skip graph construction inside that scope, including nested child calls. A layer's parameter handles retain their gradient-tracking flags for later training calls.
 
+## Optional CUDA storage
+
+`TensorMeta` remains an owning host snapshot. With CUDA enabled, a `TensorImpl` can instead keep its values and gradients in device buffers while the shape and graph edges stay on the host. The backend orders allocation, operations, and release on one CUDA stream per device. Backward dispatches CUDA callbacks using the same dependency counts as CPU callbacks. Model transfers stage all registered state before replacing the existing buffers.
+
+`detach()` and gradient fetches are explicit host reads. The [CUDA tutorial](tutorials/12-cuda.md) lists the supported operations and shows how to benchmark with and without per-batch transfers.
+
 ## Reverse-mode autograd
 
 A differentiable result holds the operands its callback may need. Graph edges point from result to operand, including constant operands when their values matter. The callback receives its result node by reference, which avoids the former cycle where the callback kept its own result alive.

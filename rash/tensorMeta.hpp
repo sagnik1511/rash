@@ -45,6 +45,7 @@ struct Slice {
  * @brief A class to represent tensor data with various operations and transformations.
  */
 class TensorMeta {
+    friend class TensorImpl;
     int numel = 0;
     std::vector<int> tensorSize;
 

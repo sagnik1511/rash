@@ -1573,3 +1573,183 @@ experiment=experiments/cats-dogs
 make "$experiment/train.cpp" SMALL=0 CXX=clang++ CXXFLAGS="-O3 -DNDEBUG"
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 /usr/bin/time -p ./build/bin/train train "$experiment" "$fresh_run" 40
 ```
+
+## Optional CUDA backend CPU comparison
+
+CUDA can keep dense model inputs, weights, activations, gradients, and updates on the device. This check measures the existing CPU build before and after adding the backend. Both builds disabled CUDA. The runs used Apple Clang 21, C++20, `-O3 -DNDEBUG`, and OpenBLAS 0.3.29 with one thread on macOS arm64. Values are medians from seven alternating runs against baseline `b79d957`. Output checksums matched across the pairs.
+
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Elapsed time | `linear-small` inference | **13.22 ms** | <span class="perf-result perf-slight-loss">13.27 ms</span> |
+| Peak RSS | `linear-small` inference | 2.22 MiB | 2.22 MiB |
+| Elapsed time | `linear-batch` forward and backward | **242.65 ms** | <span class="perf-result perf-slight-loss">247.53 ms</span> |
+| Peak RSS | `linear-batch` forward and backward | **3.39 MiB** | <span class="perf-result perf-slight-loss">3.41 MiB</span> |
+| Elapsed time | `conv-tile` forward and backward | 126.43 ms | <span class="perf-result perf-slight-gain"><strong>126.41 ms</strong></span> |
+| Peak RSS | `conv-tile` forward and backward | **3.64 MiB** | <span class="perf-result perf-slight-loss">3.66 MiB</span> |
+
+The table above describes the existing CPU layer probes, whose training timings exclude optimizer updates. The [Kaggle CUDA dense benchmarks](#kaggle-cuda-dense-benchmarks) include complete training steps.
+
+**Testing commands** · [Build the layer benchmark](#build-the-layer-benchmark)
+
+```sh
+OPENBLAS_NUM_THREADS=1 build/profile/layers linear-small eval
+OPENBLAS_NUM_THREADS=1 build/profile/layers linear-batch train
+OPENBLAS_NUM_THREADS=1 build/profile/layers conv-tile train
+```
+
+### Explicit GPU and CPU transfer methods
+
+The benchmark now calls `to_gpu(index)` only for CUDA work. Seven alternating CPU runs per case with batch 8, width 32, and 12,000 timed steps found matching checksums and median changes below 1.5%. The CUDA kernels were outside this comparison.
+
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Elapsed time | Inference, resident | **18.23 ms** | <span class="perf-result perf-slight-loss">18.49 ms</span> |
+| Elapsed time | Inference, transfer | 20.99 ms | <span class="perf-result perf-slight-gain"><strong>20.80 ms</strong></span> |
+| Elapsed time | Training, resident | 73.16 ms | <span class="perf-result perf-slight-gain"><strong>72.51 ms</strong></span> |
+| Elapsed time | Training, transfer | 77.25 ms | <span class="perf-result perf-slight-gain"><strong>76.90 ms</strong></span> |
+
+**Testing commands**
+
+```sh
+cmake -S . -B build/bench-cpu -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=20 -DRASH_BUILD_BACKEND_BENCHMARK=ON
+cmake --build build/bench-cpu --target rashBackendBench
+for mode in infer train; do
+  for placement in resident transfer; do
+    OPENBLAS_NUM_THREADS=1 build/bench-cpu/rashBackendBench cpu "$mode" 8 32 12000 "$placement"
+  done
+done
+```
+
+## Kaggle CUDA dense benchmarks
+
+Kaggle built commit `6dcb504` with GCC 13.3, C++20, CUDA Toolkit 13.0.88, and OpenBLAS 0.3.26. The benchmarks used one Tesla T4 and one OpenBLAS CPU thread. The CUDA correctness binary passed in the two-T4 environment. The timing workloads use seeded synthetic FP64 inputs and targets. The CUDA backend benchmark validated CPU and GPU checksums. The local run record is `experiments/cuda-test-1/rash-cuda-test-1.ipynb`.
+
+### Dense training and inference throughput
+
+The benchmark uses two Linear layers with ReLU between them. Training includes gradient reset, forward, mean squared error, backward, and SGD. Resident runs place data before timing and read one result afterward. Transfer runs prepare each batch, upload inputs and targets on CUDA, and fetch a host result each step. Model setup and five warmup steps are excluded. Values are medians in milliseconds per step. Batch 128 × width 256 appears in both the five-run check and the three-run sweep.
+
+| Metric | Batch × width · timing | CPU | CUDA |
+| --- | --- | ---: | ---: |
+| Inference, resident | 128 × 256 · 40 steps, 5 runs | 0.831 ms | <span class="perf-result perf-gain"><strong>0.414 ms</strong> <small>2.01×</small></span> |
+| Inference, transfer | 128 × 256 · 40 steps, 5 runs | 0.900 ms | <span class="perf-result perf-gain"><strong>0.673 ms</strong> <small>1.34×</small></span> |
+| Training, resident | 128 × 256 · 40 steps, 5 runs | 3.514 ms | <span class="perf-result perf-gain"><strong>1.412 ms</strong> <small>2.49×</small></span> |
+| Training, transfer | 128 × 256 · 40 steps, 5 runs | 3.096 ms | <span class="perf-result perf-gain"><strong>1.375 ms</strong> <small>2.25×</small></span> |
+| Inference, resident | 512 × 512 · 40 steps, 3 runs | 11.755 ms | <span class="perf-result perf-gain"><strong>4.200 ms</strong> <small>2.80×</small></span> |
+| Inference, transfer | 512 × 512 · 40 steps, 3 runs | 11.358 ms | <span class="perf-result perf-gain"><strong>4.113 ms</strong> <small>2.76×</small></span> |
+| Training, resident | 512 × 512 · 40 steps, 3 runs | 37.692 ms | <span class="perf-result perf-gain"><strong>8.326 ms</strong> <small>4.53×</small></span> |
+| Training, transfer | 512 × 512 · 40 steps, 3 runs | 35.668 ms | <span class="perf-result perf-gain"><strong>9.863 ms</strong> <small>3.62×</small></span> |
+| Inference, resident | 128 × 256 · 40 steps, 3 runs | 0.855 ms | <span class="perf-result perf-gain"><strong>0.392 ms</strong> <small>2.18×</small></span> |
+| Inference, transfer | 128 × 256 · 40 steps, 3 runs | 0.851 ms | <span class="perf-result perf-gain"><strong>0.650 ms</strong> <small>1.31×</small></span> |
+| Training, resident | 128 × 256 · 40 steps, 3 runs | 3.445 ms | <span class="perf-result perf-gain"><strong>1.289 ms</strong> <small>2.67×</small></span> |
+| Training, transfer | 128 × 256 · 40 steps, 3 runs | 3.011 ms | <span class="perf-result perf-gain"><strong>1.373 ms</strong> <small>2.19×</small></span> |
+| Inference, resident | 512 × 256 · 30 steps, 3 runs | 3.079 ms | <span class="perf-result perf-gain"><strong>1.667 ms</strong> <small>1.85×</small></span> |
+| Inference, transfer | 512 × 256 · 30 steps, 3 runs | 3.356 ms | <span class="perf-result perf-gain"><strong>2.602 ms</strong> <small>1.29×</small></span> |
+| Training, resident | 512 × 256 · 30 steps, 3 runs | 11.173 ms | <span class="perf-result perf-gain"><strong>4.387 ms</strong> <small>2.55×</small></span> |
+| Training, transfer | 512 × 256 · 30 steps, 3 runs | 10.769 ms | <span class="perf-result perf-gain"><strong>3.657 ms</strong> <small>2.94×</small></span> |
+| Inference, resident | 2,048 × 256 · 20 steps, 3 runs | 12.551 ms | <span class="perf-result perf-gain"><strong>5.159 ms</strong> <small>2.43×</small></span> |
+| Inference, transfer | 2,048 × 256 · 20 steps, 3 runs | 13.407 ms | <span class="perf-result perf-gain"><strong>5.883 ms</strong> <small>2.28×</small></span> |
+| Training, resident | 2,048 × 256 · 20 steps, 3 runs | 42.282 ms | <span class="perf-result perf-gain"><strong>10.593 ms</strong> <small>3.99×</small></span> |
+| Training, transfer | 2,048 × 256 · 20 steps, 3 runs | 43.377 ms | <span class="perf-result perf-gain"><strong>12.212 ms</strong> <small>3.55×</small></span> |
+| Inference, resident | 8,192 × 256 · 12 steps, 3 runs | 60.472 ms | <span class="perf-result perf-gain"><strong>13.620 ms</strong> <small>4.44×</small></span> |
+| Inference, transfer | 8,192 × 256 · 12 steps, 3 runs | 64.402 ms | <span class="perf-result perf-gain"><strong>23.273 ms</strong> <small>2.77×</small></span> |
+| Training, resident | 8,192 × 256 · 12 steps, 3 runs | 196.607 ms | <span class="perf-result perf-gain"><strong>27.167 ms</strong> <small>7.24×</small></span> |
+| Training, transfer | 8,192 × 256 · 12 steps, 3 runs | 185.463 ms | <span class="perf-result perf-gain"><strong>40.255 ms</strong> <small>4.61×</small></span> |
+| Inference, resident | 32,768 × 256 · 6 steps, 3 runs | 369.763 ms | <span class="perf-result perf-gain"><strong>36.824 ms</strong> <small>10.04×</small></span> |
+| Inference, transfer | 32,768 × 256 · 6 steps, 3 runs | 483.277 ms | <span class="perf-result perf-gain"><strong>135.587 ms</strong> <small>3.56×</small></span> |
+| Training, resident | 32,768 × 256 · 6 steps, 3 runs | 951.691 ms | <span class="perf-result perf-gain"><strong>105.801 ms</strong> <small>9.00×</small></span> |
+| Training, transfer | 32,768 × 256 · 6 steps, 3 runs | 1,056.194 ms | <span class="perf-result perf-gain"><strong>257.951 ms</strong> <small>4.09×</small></span> |
+| Inference, resident | 512 × 1,024 · 12 steps, 3 runs | 40.777 ms | <span class="perf-result perf-gain"><strong>10.720 ms</strong> <small>3.80×</small></span> |
+| Inference, transfer | 512 × 1,024 · 12 steps, 3 runs | 40.029 ms | <span class="perf-result perf-gain"><strong>13.368 ms</strong> <small>2.99×</small></span> |
+| Training, resident | 512 × 1,024 · 12 steps, 3 runs | 116.865 ms | <span class="perf-result perf-gain"><strong>26.067 ms</strong> <small>4.48×</small></span> |
+| Training, transfer | 512 × 1,024 · 12 steps, 3 runs | 117.944 ms | <span class="perf-result perf-gain"><strong>28.841 ms</strong> <small>4.09×</small></span> |
+| Inference, resident | 1,024 × 2,048 · 6 steps, 3 runs | 300.876 ms | <span class="perf-result perf-gain"><strong>74.482 ms</strong> <small>4.04×</small></span> |
+| Inference, transfer | 1,024 × 2,048 · 6 steps, 3 runs | 302.626 ms | <span class="perf-result perf-gain"><strong>84.902 ms</strong> <small>3.56×</small></span> |
+| Training, resident | 1,024 × 2,048 · 6 steps, 3 runs | 859.798 ms | <span class="perf-result perf-gain"><strong>182.274 ms</strong> <small>4.72×</small></span> |
+| Training, transfer | 1,024 × 2,048 · 6 steps, 3 runs | 851.076 ms | <span class="perf-result perf-gain"><strong>196.333 ms</strong> <small>4.33×</small></span> |
+
+At batch 32,768 and width 256, GPU training went from 105.801 ms resident to 257.951 ms per step with transfers. The 152.150 ms difference includes host preparation and result readback as well as input and target uploads. The GPU retained a 4.09× advantage over the tested CPU baseline in transfer mode.
+
+**Testing commands** · [Build on NVIDIA hardware](tutorials/12-cuda.md#test-and-benchmark-in-colab)
+
+```sh
+bench=build/kaggle-cuda/rashBackendBench
+python3 benchmarks/compare_backends.py "$bench" \
+  --batch 128 --width 256 --steps 40 --repeats 5 --cpu-threads 1 --device 0
+
+while read -r batch width steps; do
+  python3 benchmarks/compare_backends.py "$bench" \
+    --batch "$batch" --width "$width" --steps "$steps" --repeats 3 --cpu-threads 1 --device 0
+done <<'CASES'
+512   512   40
+128   256   40
+512   256   30
+2048  256   20
+8192  256   12
+32768 256    6
+512   1024  12
+1024  2048   6
+CASES
+```
+
+### Dense training phase sweep
+
+The notebook's standalone phase sweep holds input and output widths at 512 and 128 and varies batch size, hidden width, and hidden depth. Each configuration uses 16 seeded, in-memory batches. The table gives mean milliseconds per full step over 20 steps after five warmups, with upload and loss readback enabled. Full-step timing leaves phase synchronization disabled. Every configuration matched final loss across CPU and CUDA within the harness tolerance of `1e-8`.
+
+| Metric | Batch × hidden width × hidden layers | CPU | CUDA |
+| --- | --- | ---: | ---: |
+| Full step | 64 × 512 × 2 · 590,976 parameters | 8.454 ms | <span class="perf-result perf-gain"><strong>3.586 ms</strong> <small>2.36×</small></span> |
+| Full step | 256 × 512 × 2 · 590,976 parameters | 25.753 ms | <span class="perf-result perf-gain"><strong>8.724 ms</strong> <small>2.95×</small></span> |
+| Full step | 1,024 × 512 × 2 · 590,976 parameters | 121.590 ms | <span class="perf-result perf-gain"><strong>20.746 ms</strong> <small>5.86×</small></span> |
+| Full step | 256 × 1,024 × 2 · 1,706,112 parameters | 68.871 ms | <span class="perf-result perf-gain"><strong>16.536 ms</strong> <small>4.16×</small></span> |
+| Full step | 256 × 1,536 × 2 · 3,345,536 parameters | 123.852 ms | <span class="perf-result perf-gain"><strong>25.080 ms</strong> <small>4.94×</small></span> |
+| Full step | 256 × 1,024 × 4 · 3,805,312 parameters | 148.675 ms | <span class="perf-result perf-gain"><strong>30.202 ms</strong> <small>4.92×</small></span> |
+
+The 3.8-million-parameter configuration spent 28.718 of its 29.751 phase-timed GPU milliseconds in forward and backward, about 97%. At fixed width 512, raising the batch from 64 to 1,024 increased GPU upload from 0.133 to 1.248 ms per step. Changing the hidden width at a fixed batch size leaves the input and target shapes unchanged.
+
+| Phase, batch 256 × width 1,024 × depth 4 | CPU | CUDA |
+| --- | ---: | ---: |
+| Batch prep | 0.194 ms | <span class="perf-result perf-slight-gain"><strong>0.156 ms</strong></span> |
+| Input and target upload | — | 0.412 ms |
+| Forward | 51.837 ms | <span class="perf-result perf-gain"><strong>10.013 ms</strong></span> |
+| Loss | 0.193 ms | <span class="perf-result perf-gain"><strong>0.029 ms</strong></span> |
+| Backward | 91.620 ms | <span class="perf-result perf-gain"><strong>18.705 ms</strong></span> |
+| SGD reset and update | 5.327 ms | <span class="perf-result perf-gain"><strong>0.411 ms</strong></span> |
+| Scalar loss readback | **0.001 ms** | <span class="perf-result perf-slight-loss">0.017 ms</span> |
+| Full step with phase timing | 149.178 ms | <span class="perf-result perf-gain"><strong>29.751 ms</strong></span> |
+
+The detailed phase run waits for CUDA at phase boundaries. Use the full-step column for backend speed comparisons. The notebook contains a second sweep with the same configurations. Batch 1,024 and hidden width 512 varied from 92.491 to 121.590 ms on CPU across the two sweeps, so the ratios describe the recorded runs and can vary between sessions.
+
+**Testing command** · Build the standalone C++ phase harness from the notebook's final code cell against `build/kaggle-cuda/librash_cuda.a`, then run it with the same arguments.
+
+```sh
+OPENBLAS_NUM_THREADS=1 /kaggle/working/rash-phases/phase_sweep 20 /kaggle/working/rash-phases/phase-sweep.csv
+```
+
+### Dense training profiler results
+
+Nsight Systems and Callgrind profiled the two-layer model at batch 512 and width 512. In the CUDA trace, FP64 GEMM accounted for about 95% of recorded GPU kernel time. In the CPU transfer profile, `cblas_dgemm` accounted for about 86% of Callgrind instruction counts. The CUDA memory trace recorded 8.397 MB of uploads in resident mode and 192.946 MB in transfer mode, including setup and warmups.
+
+One `cudaMallocAsync` call took 218.852 ms out of 219.743 ms across all 636 resident-trace allocation calls. The median was 0.980 µs. The trace includes startup. A warmed-up capture would isolate recurring allocation cost. The allocation and synchronization figures are CUDA API durations, and Callgrind percentages are instruction counts.
+
+**Testing commands**
+
+```sh
+export OPENBLAS_NUM_THREADS=1
+mkdir -p build/profile
+for placement in resident transfer; do
+  trace="build/profile/cuda-train-$placement"
+  nsys profile --trace=cuda,osrt --sample=none --cpuctxsw=none --force-overwrite=true \
+    -o "$trace" build/kaggle-cuda/rashBackendBench cuda train 512 512 40 "$placement" 0
+  nsys stats --force-export=true \
+    --report cuda_api_sum,cuda_gpu_kern_sum,cuda_gpu_mem_time_sum,cuda_gpu_mem_size_sum "$trace.nsys-rep"
+done
+
+cmake -S . -B build/kaggle-cpu-profile -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_CXX_STANDARD=20 \
+  -DRASH_ENABLE_CUDA=OFF -DRASH_SMALL_BINARIES=OFF -DRASH_BUILD_BACKEND_BENCHMARK=ON -DBUILD_TESTING=OFF
+cmake --build build/kaggle-cpu-profile --target rashBackendBench --parallel 2
+valgrind --tool=callgrind --callgrind-out-file=build/profile/cpu-train-transfer.callgrind \
+  build/kaggle-cpu-profile/rashBackendBench cpu train 512 512 10 transfer
+callgrind_annotate --inclusive=yes build/profile/cpu-train-transfer.callgrind
+```
+
+The run covers the dense FP64 training path and in-memory batch preparation. Long-run CUDA memory stability, CUDA C++17, a multithreaded CPU comparison, and real-data training remain open.

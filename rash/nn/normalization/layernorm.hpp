@@ -31,7 +31,7 @@ class LayerNorm final : public normalization_detail::Normalization {
     }
 
     Tensor forwardImpl(const Tensor& input, bool) override {
-        const auto& data = input.impl->data_;
+        const auto& data = input.impl->hostData();
         const int axes = static_cast<int>(shape_.size());
         const int start = data.ndim() - axes;
         if (start < 0) throw std::invalid_argument("LayerNorm normalized shape must match trailing input dimensions");

@@ -226,6 +226,17 @@ Apply transforms inside `fetch_item()` after decoding a sample. The functions li
 
 Images stay in `C × H × W` order. Audio stays interleaved as `{frames, channels}`. Configure augmentation inside the dataset so the same reader can supply training and evaluation samples. [Runnable preprocessing and augmentation example](tutorials/07-dataset-files.md#prepare-and-augment-samples) · [Image examples](tutorials/07-dataset-files.md#image-transforms) · [Audio waveforms](tutorials/07-dataset-files.md#audio-transforms) · [Text examples](tutorials/07-dataset-files.md#text-transforms)
 
+## Devices and detached data
+
+| Call | Semantics |
+| --- | --- |
+| `tensor.to_gpu(index = 0)`, `tensor.to_cpu()` | Move shared tensor storage and any accumulated gradient in place. The GPU index selects a visible CUDA device. |
+| `tensor.device_idx()` | Returns `-1` for CPU or the CUDA index of the current storage. |
+| `model.to_gpu(index = 0)`, `model.to_cpu()` | Move the model's unique registered parameter and buffer tensors, including state in child layers. |
+| `tensor.detach()` | Returns an owning CPU `TensorMeta` snapshot. GPU reads synchronize and copy to host memory. `fetchData()` and `fetchGrad()` also return host snapshots. |
+
+CUDA is optional and requires CMake with `RASH_ENABLE_CUDA=ON`. The first backend supports `Linear`, `ReLU`, mean squared error, and SGD with zero momentum. Move the model and data to the same device before building a graph. See the [CUDA tutorial and Colab benchmark](tutorials/12-cuda.md).
+
 ## Network and Linear
 
 Derive from `rash::nn::Network`. For a single input, override `Tensor forwardImpl(const Tensor& input, bool train)` and call the model as `model(input)` or `model.forward(input)`. The callback receives the supplied tensor by reference, including the entire batch from `TensorDataLoader`.
@@ -423,7 +434,7 @@ int main() {
 ```
 
 - `accuracy(predictions, labels)` compares equally sized vectors of nonnegative class indices directly. `confusionMatrix(predictions, labels, classes)` builds counts for a fixed number of classes. Update an existing matrix across batches with `updateConfusionMatrix` or `updateConfusionMatrixFromScores`.
-- Supply finite, flat row-major scores with one score per class in each row, such as `logits.impl->data_.rawData`. Both `predictClasses(scores, classes)` and the score-based update choose the lowest class index on ties.
+- Supply finite, flat row-major scores with one score per class in each row, such as `logits.detach().rawData`. Both `predictClasses(scores, classes)` and the score-based update choose the lowest class index on ties.
 - `accuracy(matrix)`, `precision(matrix, label)`, `recall(matrix, label)`, `f1(matrix, label)`, and `macroF1(matrix)` operate on the same counts. A zero denominator yields zero. Macro F1 averages over all configured classes, including absent classes.
 - Read one cell with `confusionCount(matrix, actual, predicted)` or the total number of correct predictions with `correctCount(matrix)`. Use `matrix.samples()` for the total number of predictions and `matrix.counts()` for all counts in row-major order with actual classes as rows. This storage is also available to custom metric functions. Use `resetConfusionMatrix(matrix)` before another pass.
 - `addBatchLoss(loss, batchMean, sampleCount)` accumulates a sample-weighted mean independently of classification. `meanLoss(loss)` returns `std::nullopt` until samples have been recorded. Assign `loss = {}` to reset it.

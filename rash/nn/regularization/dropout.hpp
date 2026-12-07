@@ -31,9 +31,9 @@ class Dropout final : public Network {
         if (!train || probability_ == 0.0) return input;
 
         const auto& parent = input.impl;
-        if (parent->data_.ndim() == 0) throw std::invalid_argument("Dropout requires an initialized tensor");
+        if (parent->hostData().ndim() == 0) throw std::invalid_argument("Dropout requires an initialized tensor");
         const bool track = detail::recordOperation(parent->requiresGrad);
-        TensorMeta values(parent->data_.shape());
+        TensorMeta values(parent->hostData().shape());
         const double scale = probability_ == 1.0 ? 0.0 : 1.0 / (1.0 - probability_);
         std::vector<std::uint8_t> mask;
         if (scale != 0.0) {
@@ -42,7 +42,7 @@ class Dropout final : public Network {
             std::bernoulli_distribution keep(1.0 - probability_);
             for (std::size_t i = 0; i < values.rawData.size(); ++i) {
                 const bool retained = keep(engine);
-                if (retained) values.rawData[i] = parent->data_.rawData[i] * scale;
+                if (retained) values.rawData[i] = parent->hostData().rawData[i] * scale;
                 if (track) mask[i] = retained;
             }
         }

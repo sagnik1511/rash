@@ -33,14 +33,14 @@ class Normalization : public Network {
         if (affine) {
             weight_.emplace(parameterShape, true);
             bias_.emplace(parameterShape, true);
-            weight_->impl->data_.updateAll(1.0);
+            weight_->impl->hostData().updateAll(1.0);
             registerParameter("weight", *weight_);
             registerParameter("bias", *bias_);
         }
     }
 
     Tensor normalize(const Tensor& input, Layout layout, const char* tag) const {
-        const auto& data = input.impl->data_;
+        const auto& data = input.impl->hostData();
         const bool affine = weight_.has_value();
         const bool track = detail::recordOperation(input.impl->requiresGrad ||
                           (affine && (weight_->impl->requiresGrad || bias_->impl->requiresGrad)));
@@ -67,8 +67,8 @@ class Normalization : public Network {
             if (affine && layout.span > 1) {
                 auto parameter = layout.parameter(start);
                 for (auto first = start; first < end; first += layout.span, ++parameter) {
-                    const double scale = weight_->impl->data_.rawData[parameter];
-                    const double offset = bias_->impl->data_.rawData[parameter];
+                    const double scale = weight_->impl->hostData().rawData[parameter];
+                    const double offset = bias_->impl->hostData().rawData[parameter];
                     for (auto i = first; i < first + layout.span; ++i) {
                         values.rawData[i] = (data.rawData[i] - mean) * invStd * scale + offset;
                     }
@@ -76,8 +76,8 @@ class Normalization : public Network {
             } else {
                 for (auto i = start; i < end; ++i) {
                     const double normalized = (data.rawData[i] - mean) * invStd;
-                    values.rawData[i] = affine ? normalized * weight_->impl->data_.rawData[layout.parameter(i)] +
-                                                               bias_->impl->data_.rawData[layout.parameter(i)]
+                    values.rawData[i] = affine ? normalized * weight_->impl->hostData().rawData[layout.parameter(i)] +
+                                                               bias_->impl->hostData().rawData[layout.parameter(i)]
                                                : normalized;
                 }
             }
@@ -99,11 +99,11 @@ class Normalization : public Network {
                 const bool weightGrad = affine && weight->requiresGrad;
                 const bool biasGrad = affine && bias->requiresGrad;
                 TensorMeta dx, dw, db;
-                if (inputGrad) dx = TensorMeta(input->data_.shape());
-                if (weightGrad) dw = TensorMeta(weight->data_.shape());
-                if (biasGrad) db = TensorMeta(bias->data_.shape());
+                if (inputGrad) dx = TensorMeta(input->hostData().shape());
+                if (weightGrad) dw = TensorMeta(weight->hostData().shape());
+                if (biasGrad) db = TensorMeta(bias->hostData().shape());
 
-                const auto& data = input->data_.rawData;
+                const auto& data = input->hostData().rawData;
                 for (std::size_t block = 0; block < means.size(); ++block) {
                     const auto start = block * layout.width;
                     const auto end = start + layout.width;
@@ -118,7 +118,7 @@ class Normalization : public Network {
                         if (weightGrad) dw.rawData[parameter] += gradient * normalized;
                         if (biasGrad) db.rawData[parameter] += gradient;
                         if (inputGrad) {
-                            const double scaled = affine ? gradient * weight->data_.rawData[parameter] : gradient;
+                            const double scaled = affine ? gradient * weight->hostData().rawData[parameter] : gradient;
                             sum += scaled;
                             projected += scaled * normalized;
                         }
@@ -129,7 +129,7 @@ class Normalization : public Network {
                         for (auto i = start; i < end; ++i) {
                             const double gradient = incoming.rawData[i];
                             const auto parameter = layout.parameter(i);
-                            const double scaled = affine ? gradient * weight->data_.rawData[parameter] : gradient;
+                            const double scaled = affine ? gradient * weight->hostData().rawData[parameter] : gradient;
                             const double normalized = (data[i] - mean) * invStd;
                             dx.rawData[i] = invStd * (scaled - sum - normalized * projected);
                         }

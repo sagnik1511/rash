@@ -71,7 +71,7 @@ class TensorDataLoaderFor : private DataLoader<Item> {
 
     static const TensorMeta& sampleData(const Tensor& tensor) {
         if (!tensor.impl) throw std::invalid_argument("TensorDataLoader requires an initialized tensor sample");
-        return tensor.impl->data_;
+        return tensor.impl->hostData();
     }
 };
 
