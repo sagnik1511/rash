@@ -411,6 +411,28 @@ void softmaxGradientMatchesFiniteDifference() {
 
 }  // namespace
 
+namespace {
+
+void reshapeGradients() {
+    Tensor input({1, 2, 3, 4, 5, 6}, {2, 3}, true, "reshape input");
+    const Tensor weights({2, -4, 3, 0, 7, -2}, {3, 2}, false, "reshape weights");
+    const auto out = input.reshape({3, 2});
+    expect(out.fetchData(), {3, 2}, {1, 2, 3, 4, 5, 6});
+    (out * weights + input.reshape({3, 2})).backward();
+    expect(input.fetchGrad(), {2, 3}, {3, -3, 4, 1, 8, -1});
+
+    input.reshape({1, 6}).backward();
+    expect(input.fetchGrad(), {2, 3}, {4, -2, 5, 2, 9, 0});
+
+    Tensor empty(std::vector<int>{0, 3}, true);
+    empty.reshape({2, 0}).backward();
+    expect(empty.fetchGrad(), {0, 3}, {});
+    const auto plain = Tensor(2.0, false, "plain").reshape({1, 1});
+    require(!plain.impl->requiresGrad && plain.impl->prev.empty(), "Plain reshape recorded a graph");
+}
+
+}  // namespace
+
 int main() {
     return rash_test::runCases({
         {"seeded tensor initialization", seededTensorInitialization},
@@ -418,6 +440,7 @@ int main() {
         {"fresh graphs and constants", freshGraphsAndConstants},
         {"transpose with a weighted gradient", transposeWithWeightedGradient},
         {"permute and slice gradients", permuteAndSliceGradients},
+        {"reshape gradients", reshapeGradients},
         {"elementwise finite differences", elementwiseGradientMatchesFiniteDifference},
         {"repeated binary gradient accumulation", repeatedBinaryGradients},
         {"unary math finite differences", unaryMathGradientsMatchFiniteDifferences},

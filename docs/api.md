@@ -13,11 +13,11 @@ A `Tensor` is a shared handle. Copies refer to the same value, gradient, and bac
 | Construct a value | `Tensor(double, bool, std::string)`, `Tensor(TensorMeta, bool, std::string)`, or `Tensor(std::vector<double>, std::vector<int>, bool, std::string)` | The Boolean enables gradient tracking. The string labels the tensor. A scalar uses shape `{1}`. Dimensions must be nonnegative and fit the library’s `int` indexing range. |
 | Initialize values | `Tensor(shape, requiresGrad = false)`, `tensor.init(mode)`, `tensor.init(mode, engine)` | Construct a zero-filled tensor and refill it in place. See [initialization](#initialization). |
 | Create a random tensor | `Tensor::rand(shape, requiresGrad = false, tensorTag = "")` | Allocates a tensor and fills it with uniform values in `[0, 1)`. |
-| Read shape or storage | `shape()`, `fetchData()`, `fetchGrad()` | Data and gradient reads return copies. Reading a gradient before accumulation returns a zero-filled snapshot. |
+| Read shape or storage | `shape()`, `size(axis)`, `fetchData()`, `fetchGrad()` | `size(axis)` reads one axis length and accepts negative axes. Data and gradient reads return copies. Reading a gradient before accumulation returns a zero-filled snapshot. |
 | Apply elementwise operations | Binary `+`, `-`, `*`, `/`, unary `-`, [unary math](#unary-math), and [`atan2(y, x)`](#two-argument-arctangent) | Binary arithmetic accepts broadcast-compatible tensor operands. These operations can record backward. |
 | Compare values | `>`, `>=`, `<`, `<=` | Returns a tensor of numeric mask values with gradient tracking disabled. |
 | Apply a matrix operation | `Tensor::matmul(left, right)`, `T()` | Matmul supports vectors, matrices, and batches. `T()` reverses axes and creates a new value. |
-| Slice or reorder axes | `slice(axis, start, stop, step = 1)`, `slice(ranges)`, `permute(order)` | Return a new contiguous tensor and record backward when enabled. See [slicing and axis order](#slicing-and-axis-order). |
+| Change layout | `slice(axis, start, stop, step = 1)`, `slice(ranges)`, `permute(order)`, `reshape(shape)` | Return a new contiguous tensor and record backward when enabled. See [slicing and axis order](#slicing-and-axis-order). |
 | Train | `backward()`, `zeroGrad()`, `applyGradient(learningRate)`, `updateData(TensorMeta)` | Backward consumes the recorded graph and seeds each root element with one. Reset leaf gradients before the next step as needed. Update parameters after backward. Values passed to `updateData()` or `updateGrad()` must match the tensor shape. `applyGradient()` subtracts the scaled, stored gradient in place and leaves the gradient available for inspection. A tensor with no stored gradient stays unchanged. |
 
 The [gradient contract](architecture.md#gradient-contract) explains the all-ones seed, shared branches, and operand lifetimes. Use `fetchData().sum()` for a reporting-only reduction. [Broadcast and matrix multiplication diagrams](tutorials/01-tensors.md#see-the-broadcast-and-matrix-multiply)
@@ -29,6 +29,7 @@ The [gradient contract](architecture.md#gradient-contract) explains the all-ones
 - `x.slice(axis, start, stop, step = 1)` selects a range on one axis. The start is included and the stop is excluded. Negative axes and indices count from the end. Bounds are clipped to the axis. A negative step walks backward, and zero throws `std::invalid_argument`. Use `std::nullopt` for either bound to extend to that edge in the direction of the step.
 - `x.slice({{start, stop, step}, ...})` selects ranges on successive axes starting with axis zero. An empty range `{}` selects the whole axis, as do omitted trailing ranges. Slicing preserves the rank and keeps axes of length one or zero.
 - `x.permute(order)` lists the original axis for each output axis. Each input axis must appear exactly once. Negative axes count from the end. For image batches, `x.permute({0, 2, 3, 1})` converts `N × C × H × W` to `N × H × W × C`.
+- `x.reshape({rows, features})` keeps the elements in row-major order, returns owning storage, and restores the input shape in backward. Provide explicit nonnegative dimensions with the same element count. An empty shape represents a single scalar element.
 
 Both operations create owning results. For `Tensor`, slicing scatters gradients back into the selected input positions and permutation applies the inverse axis order in backward. `T()` reverses the order of all axes.
 
@@ -130,7 +131,7 @@ See the [tensor math tutorial](tutorials/05-tensor-math.md) for a full example w
 | Multiply matrices | `TensorMeta::matmul(left, right)` |
 | Apply unary math | `TensorMeta::exp(x)`, `exp2(x)`, `expm1(x)`, `pow(x, n)`, `sqrt(x)`, `log(x)`, `log2(x)`, `log10(x)`, `log1p(x)`, `sin(x)`, `cos(x)`, `tan(x)`, `asin(x)`, `acos(x)`, `atan(x)`, `sinh(x)`, `cosh(x)`, `abs(x)` |
 | Compute signed angles | `TensorMeta::atan2(y, x)` |
-| Transform layout | `slice(axis, start, stop, step = 1)`, `slice(ranges)`, `permute(order)`, `transpose(dim1 = -1, dim2 = -2)`, `T()`, `squeeze(dim = 0)`, `unsqueeze(dim = 0)` |
+| Transform layout | `slice(axis, start, stop, step = 1)`, `slice(ranges)`, `permute(order)`, `reshape(shape)`, `transpose(dim1 = -1, dim2 = -2)`, `T()`, `squeeze(dim = 0)`, `unsqueeze(dim = 0)` |
 | Reduce for reporting | `sum(dims, keepDims)`, `mean(dims, keepDims)`, `min(dims, keepDims)`, `max(dims, keepDims)` |
 
 `TensorMeta` arithmetic takes place outside the differentiation graph. Layout transformations return owning values. Reductions default to all axes and drop reduced dimensions unless `keepDims` is true. Negative axes count from the end. An all-axis reduction without `keepDims` uses scalar shape `{1}`. [Visual guide to reductions and singleton axes](tutorials/01-tensors.md#reduce-and-keep-an-axis)
@@ -172,11 +173,18 @@ See the [batching tutorial](tutorials/06-batching.md) for converting samples to 
 
 ### TensorDataLoader
 
-Include `rash/tensorDataLoader.hpp` or `rash/rash.hpp`. Derive from `rash::TensorDataLoader`, pass the batch size to its constructor, and implement `std::optional<rash::TensorMeta> fetch_item(int index)`. Return `std::nullopt` at EOF. `next()` returns `std::optional<rash::Tensor>` with gradient tracking disabled.
+Include `rash/tensorDataLoader.hpp` or `rash/rash.hpp`. Pass the batch size to the base constructor and choose the base that matches what `fetch_item` returns.
 
-The first axis is the number of samples actually read. For example, audio samples with shape `{frames, channels}` yield `{batch, frames, channels}`, and images with shape `{channels, height, width}` yield `{batch, channels, height, width}`. Sample shapes must match within a batch. Shape or read errors leave the batch position unchanged. Use `setBatchSize()` and `reset()` as with `DataLoader`.
+| Dataset produces | Base class | `fetch_item(int index)` return type |
+| --- | --- | --- |
+| `TensorMeta` samples, such as decoded pixels or audio | `rash::TensorDataLoader` | `std::optional<rash::TensorMeta>` |
+| Existing `Tensor` samples | `rash::TensorDataLoaderFor<rash::Tensor>` | `std::optional<rash::Tensor>` |
 
-See the [audio batch example](tutorials/07-dataset-files.md#batch-audio-as-tensors) for converting a decoded clip into a `TensorMeta` sample.
+Return `std::nullopt` from `fetch_item()` when the dataset ends. `next()` returns one owning `Tensor` with gradient tracking disabled. At EOF it returns a tensor of shape `{0}`. Check `batch.size(0) == 0` before passing the batch to `model(batch)`.
+
+The first axis is the number of samples actually read. A nonempty batch can still have an empty sample axis, such as `{2, 0, 2}`. For example, audio samples with shape `{frames, channels}` yield `{batch, frames, channels}`, and images with shape `{channels, height, width}` yield `{batch, channels, height, width}`. Sample shapes must match within a batch. Shape or read errors leave the batch position unchanged. Use `setBatchSize()` and `reset()` as with `DataLoader`.
+
+See the [audio batch example](tutorials/07-dataset-files.md#batch-audio-as-tensors) for metadata samples and [batch existing tensors](tutorials/06-batching.md#batch-existing-tensors) for tensor samples.
 
 ## File readers
 
@@ -206,7 +214,7 @@ Apply transforms inside `fetch_item()` after decoding a sample. The functions li
 
 | Data | Function | Behavior |
 | --- | --- | --- |
-| Image | `resizeImage(image, height, width, method = Bilinear)` | Resamples pixel centers. Choose `ImageInterpolation::Nearest` for masks or discrete values. |
+| Image | `resizeImage(image, height, width, method = Bilinear)` | Nearest and Bilinear resample pixel centers. `ImageInterpolation::Area` averages source pixels by their overlap with each destination pixel. Area is available for resize. |
 | Image | `rotateImage(image, degrees, expand = true, fill = 0, method = Bilinear)` | Rotates counterclockwise for positive angles. A fixed canvas is useful when every sample must have the same shape. |
 | Image | `cropImage(image, top, left, height, width)`, `flipImage(image, horizontal = true, vertical = false)` | Crops an in-bounds rectangle or mirrors the selected axes. |
 | Image | `adjustImage(image, brightness, contrast = 1)` | Adds brightness in byte units, scales contrast around 127.5, and clips the result to 0–255. |
@@ -220,19 +228,44 @@ Images stay in `C × H × W` order. Audio stays interleaved as `{frames, channel
 
 ## Network and Linear
 
-Derive from `rash::nn::Network` and define `Tensor forwardImpl(Inputs inputs, bool train)`. `Inputs` is a `std::initializer_list<Tensor>`. Use ordinary tensor operations in the body, and pass `train` to child layers. A single-input layer can be called as `layer(input, train)`.
+Derive from `rash::nn::Network`. For a single input, override `Tensor forwardImpl(const Tensor& input, bool train)` and call the model as `model(input)` or `model.forward(input)`. The callback receives the supplied tensor by reference, including the entire batch from `TensorDataLoader`.
+
+For multiple inputs, override `Tensor forwardImpl(Inputs inputs, bool train)` and call `model.forward({first, second})`. `Inputs` is a `std::initializer_list<Tensor>`. Existing list-based callbacks can still receive one tensor through either calling form.
 
 | API | Behavior |
 | --- | --- |
-| `model.forward({inputs}, true)` | Runs the forward pass and records operations that require gradients. Call `loss.backward()` explicitly to accumulate them. |
-| `model.forward({inputs}, false)` | Runs inference with gradient recording disabled for the call and its child calls, then restores the caller's recording mode. |
+| `model.train()` | Sets training mode for subsequent calls on the model and its registered descendants. New networks start in training mode. Call `loss.backward()` to accumulate gradients. |
+| `model.infer()` | Sets inference mode for subsequent calls on the model and its registered descendants. Forward skips recording, BatchNorm uses running statistics, and Dropout passes activations through. |
+| `model(input)`, `model.forward(input)`, `model.forward({first, second})` | Runs forward in the stored mode. |
+| `model.forward(input, true)`, `model(input, false)` | Supplies the mode for a single call while preserving the stored mode. A callback can pass its `train` argument to children when it needs to forward that explicit override. |
 | `addModule<Layer>(name, args...)` | In a subclass, constructs and owns a child layer and returns a reference to it. Reusing that reference in forward shares the layer's parameters. |
+| `registerBuffer(name, tensor)` | In a subclass, registers an initialized, untracked tensor as persistent model state. Buffers stay out of `parameters()`. |
 | `registerParameter(name, tensor)` | In a subclass, registers a trainable tensor owned by the layer. Built-in layers register their own parameters. |
 | `parameters()`, `namedParameters()` | Collect trainable handles recursively in registration order. Shared tensors appear once, and names use the first registered path, such as `hidden.weight`. |
+| `namedState()` | Returns registered parameters and persistent buffers recursively as entries with `name`, `tensor`, and `buffer` fields. The tensor is a shared handle, and shared state appears once under its first registered path. |
 
 `rash::nn::Linear(inFeatures, outFeatures)` applies `input × weight + bias` over the last axis. It accepts one input of shape `{..., inFeatures}` and returns `{..., outFeatures}`. The layer initializes weights uniformly within ±1/√inFeatures and biases to zero. Pass a seeded random engine as the third constructor argument to set the draw sequence. `weight()` and `bias()` return shared tensor handles for inspection or initialization.
 
 See the [training tutorial](tutorials/04-training.md) for a complete subclass and both forward modes.
+
+### Save and load a checkpoint
+
+Include `rash/nn/checkpoint.hpp` or `rash/nn.hpp`. Save a constructed network with `rash::nn::saveModel(model, path)`. Then use `rash::nn::loadModel(model, path)` on a separately constructed model with the same architecture and configuration.
+
+```cpp
+rash::nn::Linear trained(2, 1);
+// Train or initialize the model.
+rash::nn::saveModel(trained, "model.rash");
+
+rash::nn::Linear restored(2, 1);
+rash::nn::loadModel(restored, "model.rash");
+```
+
+Checkpoints store named parameters and persistent buffers, including BatchNorm running statistics. Names are matched independently of registration order. Shared tensors are stored once under their first registered name. `namedState()` lists registered state with shared handles.
+
+Loading checks the file version, names, entry kinds, shapes, and element counts before updating the model. It preserves existing tensor handles and clears their gradients. Load before a new forward pass and select the model mode with `train()` or `infer()`. Construct the layer architecture separately and recreate the optimizer as needed. Checkpoints store model values rather than optimizer history, random generator state, or the recorded graph.
+
+Saving writes to a temporary sibling location before renaming the finished file. The binary format is versioned and stores double values as little-endian IEEE 754 binary64.
 
 ### Convolution, attention, BatchNorm, and Dropout
 
@@ -263,6 +296,67 @@ BatchNorm exposes trainable `weight()` and `bias()` handles and copies of its st
 Dropout accepts probabilities from zero through one. Zero preserves the input and one produces zeros with zero input gradients during training. A seeded layer owns its random engine. Evaluation consumes no random draws.
 
 See the [layer tutorial](tutorials/08-layers.md) for a convolution block and an attention example.
+
+## Loss functions
+
+Include `rash/nn/criterion.hpp`, `rash/nn.hpp`, or `rash/rash.hpp`. Each function in `rash::nn::criterion` returns one scalar mean. Call `backward()` on the loss to differentiate the prediction or logits. Tensor targets are treated as fixed data, even if they track gradients elsewhere.
+
+| Function | Use | Inputs |
+| --- | --- | --- |
+| `meanSquaredError(prediction, target)` | Regression with a squared penalty | Nonempty tensors of identical shape |
+| `meanAbsoluteError(prediction, target)` | Regression with an absolute penalty | Nonempty tensors of identical shape. An exact match has a zero gradient |
+| `binaryCrossEntropyWithLogits(logits, target)` | Binary or multilabel classification | Nonempty tensors of identical shape. Each target is a probability in `[0, 1]` |
+| `crossEntropy(logits, labels)` | Multiclass classification | Nonempty logits with classes along the last axis. Supply one zero-based class index per row in row-major order |
+
+The pointwise losses average over every element. Multiclass cross-entropy averages over rows. The cross-entropy functions take finite raw logits and compute the loss directly using numerically stable formulas. Apply Softmax or Sigmoid separately when you need probabilities for reporting. Inference with gradient recording disabled skips building a graph and saving derivatives.
+
+You can scale or add losses with tensor arithmetic and call `backward()` on the combined objective. Each loss multiplies its saved derivative by the scalar gradient from that objective. When losses share a prediction tensor, their contributions are added before the model propagates the gradient. The loss callback can transfer its derivative buffer when the prediction has no gradient buffer yet, or scale and add directly into an existing gradient. See the [combined-loss flow](architecture.md#backward-through-combined-losses) and [buffer flow](performance.md#loss-backward).
+
+### Cross-entropy loss
+
+```cpp
+#include "rash/nn/criterion.hpp"
+
+int main() {
+    rash::Tensor logits({2.0, -1.0, 0.0, 1.0}, {2, 2}, true, "logits");
+    auto loss = rash::nn::criterion::crossEntropy(logits, {0, 1});
+    loss.backward();
+    return logits.impl->hasGradient() ? 0 : 1;
+}
+```
+
+Existing code can still use `rash::nn::crossEntropy` via `rash/nn.hpp` or `rash/nn/losses/cross_entropy.hpp`.
+
+## Classification metrics
+
+Use the standalone functions in `rash::metrics` with standard vectors. Include `rash/metrics/classification.hpp` for classification and `rash/metrics/mean_loss.hpp` for loss reporting. The `rash/rash.hpp` umbrella includes both.
+
+```cpp
+#include "rash/metrics/classification.hpp"
+#include "rash/metrics/mean_loss.hpp"
+
+int main() {
+    namespace m = rash::metrics;
+    const std::vector<int> predictions{0, 1, 1};
+    const std::vector<int> labels{0, 1, 0};
+    const double accuracy = m::accuracy(predictions, labels);
+
+    m::ConfusionMatrix matrix(2);
+    m::updateConfusionMatrix(matrix, predictions, labels);
+    m::updateConfusionMatrixFromScores(matrix, {3.0, 1.0, 0.0, 2.0}, {0, 1});
+
+    m::MeanLossState loss;
+    m::addBatchLoss(loss, 0.25, labels.size());
+    return accuracy == 2.0 / 3.0 && m::correctCount(matrix) == 4 &&
+           m::meanLoss(loss).value() == 0.25 ? 0 : 1;
+}
+```
+
+- `accuracy(predictions, labels)` compares equally sized vectors of nonnegative class indices directly. `confusionMatrix(predictions, labels, classes)` builds counts for a fixed number of classes. Update an existing matrix across batches with `updateConfusionMatrix` or `updateConfusionMatrixFromScores`.
+- Supply finite, flat row-major scores with one score per class in each row, such as `logits.impl->data_.rawData`. Both `predictClasses(scores, classes)` and the score-based update choose the lowest class index on ties.
+- `accuracy(matrix)`, `precision(matrix, label)`, `recall(matrix, label)`, `f1(matrix, label)`, and `macroF1(matrix)` operate on the same counts. A zero denominator yields zero. Macro F1 averages over all configured classes, including absent classes.
+- Read one cell with `confusionCount(matrix, actual, predicted)` or the total number of correct predictions with `correctCount(matrix)`. Use `matrix.samples()` for the total number of predictions and `matrix.counts()` for all counts in row-major order with actual classes as rows. This storage is also available to custom metric functions. Use `resetConfusionMatrix(matrix)` before another pass.
+- `addBatchLoss(loss, batchMean, sampleCount)` accumulates a sample-weighted mean independently of classification. `meanLoss(loss)` returns `std::nullopt` until samples have been recorded. Assign `loss = {}` to reset it.
 
 ## Optimizers
 

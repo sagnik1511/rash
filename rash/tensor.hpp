@@ -260,6 +260,9 @@ class Tensor {
      */
     std::vector<int> shape() const { return impl->data_.shape(); }
 
+    /// Read the length of one axis without copying the shape.
+    int size(int axis) const { return impl->data_.size(axis); }
+
     /**
      * @brief Adds two tensors.
      */
@@ -462,6 +465,29 @@ class Tensor {
     Tensor slice(int axis, std::optional<int> start,
                  std::optional<int> stop, int step = 1) const {
         return slice(impl->data_.axisSlice(axis, {start, stop, step}));
+    }
+
+    /// Change the shape without changing element order.
+    Tensor reshape(std::vector<int> shape) const {
+        Tensor out(impl->data_.reshape(std::move(shape)), detail::recordOperation(impl->requiresGrad), "reshape");
+        if (out.impl->requiresGrad) {
+            out.impl->prev = {impl};
+            out.impl->_backward = [](const TensorImpl& node, const TensorMeta& incoming) {
+                const auto& parent = node.prev[0];
+                if (!parent->requiresGrad) return;
+
+                // Reshape preserves flat order, so an existing gradient can receive the values directly.
+                auto& grad = parent->grad;
+                if (parent->hasGradient() && grad.hasSameShape(parent->data_) &&
+                    grad.rawData.size() == incoming.rawData.size()) {
+                    std::transform(grad.rawData.begin(), grad.rawData.end(), incoming.rawData.begin(),
+                                   grad.rawData.begin(), std::plus<double>{});
+                } else {
+                    parent->accumulateGrad(incoming.reshape(parent->data_.shape()));
+                }
+            };
+        }
+        return out;
     }
 
     /// Reorder all axes. Backward applies the inverse permutation to the incoming gradient.

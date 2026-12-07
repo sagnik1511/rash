@@ -13,6 +13,9 @@
 #include "dataLoader.hpp"
 #include "tensorDataLoader.hpp"
 
+#include "metrics/classification.hpp"
+#include "metrics/mean_loss.hpp"
+
 // General Tensor Support
 #include "tensor.hpp"
 #include "tensorMeta.hpp"

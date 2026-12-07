@@ -13,6 +13,7 @@ namespace {
 
 using rash::Tensor;
 using rash::TensorMeta;
+namespace criterion = rash::nn::criterion;
 using rash_test::expect;
 using rash_test::expectError;
 using rash_test::expectNear;
@@ -185,6 +186,106 @@ void attentionDerivative() {
     }
 }
 
+void crossEntropyLoss() {
+    Tensor logits({1000, 1000, 1000, 999}, {2, 1, 2}, true, "logits");
+    auto loss = criterion::crossEntropy(logits, {0, 1});
+    expect(loss.fetchData(), {1}, {(std::log(2.0) + 1.0 + std::log1p(std::exp(-1.0))) / 2});
+    (loss * Tensor(2.0, false, "scale")).backward();
+    const double p = 1.0 / (1.0 + std::exp(-1.0));
+    expect(logits.fetchGrad(), {2, 1, 2}, {-0.5, 0.5, p, -p});
+
+    const auto single = criterion::crossEntropy(Tensor(1200.0, false, "single class"), {0});
+    expect(single.fetchData(), {1}, {0});
+    expect(rash::nn::crossEntropy(Tensor(1200.0, false, "legacy cross entropy"), {0}).fetchData(), {1}, {0});
+    require(!single.impl->requiresGrad, "Untracked loss recorded a graph");
+    expectError<std::invalid_argument>([&] { criterion::crossEntropy(logits, {0}); },
+                                       "Cross-entropy accepted missing row labels");
+    expectError<std::out_of_range>([&] { criterion::crossEntropy(logits, {0, 2}); },
+                                  "Cross-entropy accepted an invalid label");
+    expectError<std::out_of_range>([&] { criterion::crossEntropy(logits, {-1, 0}); },
+                                  "Cross-entropy accepted a negative label");
+    expectError<std::invalid_argument>(
+        [] { criterion::crossEntropy(Tensor(std::vector<int>{0, 2}, false), {}); },
+        "Cross-entropy accepted an empty batch");
+}
+
+void regressionLosses() {
+    Tensor prediction({3, -1, 2, 0}, {2, 2}, true, "prediction");
+    Tensor target({1, 1, 2, -1}, {2, 2}, true, "target");
+    const auto squared = criterion::meanSquaredError(prediction, target);
+    auto absolute = criterion::meanAbsoluteError(prediction, target);
+    expect(squared.fetchData(), {1}, {2.25});
+    expect(absolute.fetchData(), {1}, {1.25});
+
+    target.updateData(TensorMeta({0, 0, 0, 0}, {2, 2}));
+    (squared * Tensor(2.0, false, "scale")).backward();
+    expect(prediction.fetchGrad(), {2, 2}, {2, -2, 0, 1});
+    prediction.zeroGrad();
+    absolute.backward();
+    expect(prediction.fetchGrad(), {2, 2}, {0.25, -0.25, 0, 0.25});
+    require(!target.impl->hasGradient(), "Loss differentiated a fixed target");
+
+    const rash::detail::InferenceGuard guard;
+    const auto inference = criterion::meanSquaredError(prediction, target);
+    require(!inference.impl->requiresGrad && inference.impl->prev.empty(), "Loss recorded an inference graph");
+    expect(inference.fetchData(), {1}, {3.5});
+}
+
+void binaryLoss() {
+    Tensor logits({1000, -1000, 1000, -1000, 0}, {5}, true, "logits");
+    const Tensor target({0, 1, 1, 0, 0.25}, {5}, false, "target");
+    const auto loss = criterion::binaryCrossEntropyWithLogits(logits, target);
+    expect(loss.fetchData(), {1}, {(2000.0 + std::log(2.0)) / 5});
+    (loss * Tensor(5.0, false, "scale")).backward();
+    expect(logits.fetchGrad(), {5}, {1, -1, 0, 0, 0.25});
+
+    Tensor confident({40, -40}, {2}, true, "confident logits");
+    const Tensor matched({1, 0}, {2}, false, "matched targets");
+    criterion::binaryCrossEntropyWithLogits(confident, matched).backward();
+    const auto tail = confident.fetchGrad();
+    require(tail.rawData[0] < 0.0 && tail.rawData[1] > 0.0, "Confident logits lost their gradient tails");
+
+    Tensor moderate({-1.2, 0.0, 0.7}, {3}, true, "moderate logits");
+    const Tensor soft({0.2, 0.8, 1.0}, {3}, false, "soft targets");
+    checkInputDerivative(moderate, TensorMeta(2.0), [&](const Tensor& input, bool) {
+        return criterion::binaryCrossEntropyWithLogits(input, soft);
+    });
+}
+
+void chainedLosses() {
+    Tensor input({1.5, -0.5}, {2}, true, "input");
+    const Tensor half(0.5, false, "half");
+    const Tensor two(2.0, false, "two");
+    const Tensor target({1, 1}, {2}, false, "target");
+
+    (input * Tensor(1.0, false, "seed contribution")).backward();
+    const auto logits = input * two;
+    const auto squared = criterion::meanSquaredError(logits, target);
+    const auto cross = criterion::crossEntropy(logits, {1});
+    auto objective = squared * half + squared * half + cross * two;
+    objective.backward();
+
+    const double p = 1.0 / (1.0 + std::exp(-4.0));
+    expect(logits.fetchGrad(), {2}, {2 + 2 * p, -2 - 2 * p});
+    expect(input.fetchGrad(), {2}, {5 + 4 * p, -3 - 4 * p});
+}
+
+void rejectInvalidLossInputs() {
+    const Tensor input({0.5, 1.0}, {2}, false, "input");
+    const Tensor wrongShape({0.5, 1.0}, {1, 2}, false, "target");
+    expectError<std::invalid_argument>([&] { criterion::meanSquaredError(input, wrongShape); },
+                                       "MSE accepted mismatched shapes");
+    const Tensor empty(std::vector<int>{0}, false);
+    expectError<std::invalid_argument>([&] { criterion::meanAbsoluteError(empty, empty); },
+                                       "MAE accepted empty tensors");
+    const Tensor invalid({0.0, 1.1}, {2}, false, "target");
+    expectError<std::invalid_argument>([&] { criterion::binaryCrossEntropyWithLogits(input, invalid); },
+                                       "Binary cross-entropy accepted a target greater than one");
+    const Tensor nanTarget({std::numeric_limits<double>::quiet_NaN(), 0.0}, {2}, false, "target");
+    expectError<std::invalid_argument>([&] { criterion::binaryCrossEntropyWithLogits(input, nanTarget); },
+                                       "Binary cross-entropy accepted a NaN target");
+}
+
 }  // namespace
 
 int main() {
@@ -196,5 +297,10 @@ int main() {
         {"Dropout training and inference", dropout},
         {"Attention shapes, causal and cross attention", attention},
         {"Attention finite differences", attentionDerivative},
+        {"Stable cross-entropy and gradients", crossEntropyLoss},
+        {"Regression losses and gradients", regressionLosses},
+        {"Stable binary cross-entropy and gradients", binaryLoss},
+        {"Chained losses with shared inputs and accumulated gradients", chainedLosses},
+        {"Invalid loss inputs", rejectInvalidLossInputs},
     });
 }

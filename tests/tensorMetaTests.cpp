@@ -131,6 +131,13 @@ void layoutAndReductions() {
     auto permuted = input.permute({2, 0, 1});
     expect(permuted, {3, 2, 2}, {0, 3, 6, 9, 1, 4, 7, 10, 2, 5, 8, 11});
     expect(permuted.permute({1, 2, 0}), {2, 2, 3}, input.rawData);
+
+    const TensorMeta withSingleton({1, 2, 3, 4, 5, 6}, {2, 1, 3});
+    auto storageOrder = withSingleton.permute({0, -1, 1});
+    expect(storageOrder, {2, 3, 1}, withSingleton.rawData);
+    storageOrder.rawData.front() = -1;
+    expect(withSingleton, {2, 1, 3}, {1, 2, 3, 4, 5, 6});
+    expect(withSingleton.permute({-1, 0, 1}), {3, 2, 1}, {1, 4, 2, 5, 3, 6});
     expect(input.transpose(), {2, 3, 2}, {0, 3, 1, 4, 2, 5, 6, 9, 7, 10, 8, 11});
     require(TensorMeta::fetchStride(input) == std::vector<int>{6, 3, 1}, "Incorrect row-major strides");
     expect(input.unsqueeze(0).unsqueeze(-1).squeeze({0, -1}), {2, 2, 3}, input.rawData);
@@ -188,6 +195,22 @@ void independentlyBroadcastMatrixBatches() {
 
 }  // namespace
 
+namespace {
+
+void reshapeStorage() {
+    TensorMeta input({1, 2, 3, 4, 5, 6}, {2, 3});
+    auto reshaped = input.reshape({3, 1, 2});
+    expect(reshaped, {3, 1, 2}, {1, 2, 3, 4, 5, 6});
+    reshaped.rawData[0] = 10;
+    expect(input, {2, 3}, {1, 2, 3, 4, 5, 6});
+    expect(TensorMeta(3.0).reshape({}), {}, {3});
+    expect(TensorMeta(std::vector<int>{0, 2}).reshape({1, 0}), {1, 0}, {});
+    expectError<std::runtime_error>([&] { input.reshape({2, 2}); }, "Reshape accepted a different element count");
+    expectError<std::invalid_argument>([&] { input.reshape({-1, 3}); }, "Reshape accepted an inferred dimension");
+}
+
+}  // namespace
+
 int main() {
     return rash_test::runCases({
         {"construction and storage", constructionAndStorage},
@@ -195,6 +218,7 @@ int main() {
         {"elementwise operations and comparisons", elementwiseAndComparisons},
         {"layout and reductions", layoutAndReductions},
         {"slices across axes", slicesAcrossAxes},
+        {"reshape storage", reshapeStorage},
         {"independently broadcast matrix batches", independentlyBroadcastMatrixBatches},
     });
 }

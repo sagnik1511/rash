@@ -17,6 +17,14 @@
   </picture>
 </p>
 
+## Features
+
+- **Tensor operations.** CPU tensors, reverse-mode autograd, broadcasting, matrix multiplication, slicing, permutation, and differentiable reshape. [Tensor guide](docs/tutorials/01-tensors.md)
+- **Data pipelines.** Indexed batching, file readers for CSV, text, images, and audio, and preprocessing such as area image resize. [Dataset guide](docs/tutorials/07-dataset-files.md)
+- **Neural networks.** Linear, convolution, multi-head attention, BatchNorm, and Dropout, with training and inference modes. [Layer guide](docs/tutorials/08-layers.md)
+- **Training and evaluation.** SGD and Adam, chainable losses under `rash::nn::criterion`, and standalone classification metrics under `rash::metrics`. [Train, save, and evaluate a classifier](docs/quickstart.md#train-save-and-evaluate-a-classifier)
+- **Model checkpoints.** Save and restore parameters and persistent buffers, including BatchNorm running statistics. [Checkpoint API](docs/api.md#save-and-load-a-checkpoint)
+
 ## Start here
 
 | I want to | Read |
@@ -24,7 +32,7 @@
 | Compile a first program or run the ANN example | [Quickstart](docs/quickstart.md) |
 | Learn RASH by building and running examples | [Tutorials](docs/tutorials/index.md) |
 | Understand tensor storage, forward execution, and gradients | [Architecture](docs/architecture.md) |
-| Look up tensor and activation methods | [API reference](docs/api.md) |
+| Look up public APIs | [API reference](docs/api.md) |
 | Build and run the tests or contribute a change | [Development](docs/development.md) |
 | Investigate allocation counts or memory growth | [Performance and memory](docs/performance.md) |
 | Orient a contributor or coding agent | [Project context](CONTEXT.md) and [project memory](MEMORY.md) |

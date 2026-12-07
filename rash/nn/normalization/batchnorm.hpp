@@ -14,17 +14,19 @@ class BatchNorm final : public Network {
     explicit BatchNorm(int channels, double epsilon = 1e-5, double momentum = 0.1)
         : channels_(checkedChannels(channels)), epsilon_(checkedEpsilon(epsilon)),
           momentum_(checkedMomentum(momentum)), weight_({channels_}, true), bias_({channels_}, true),
-          runningMean_(std::vector<int>{channels_}), runningVariance_(std::vector<int>{channels_}) {
+          runningMean_({channels_}), runningVariance_({channels_}) {
         weight_.impl->data_.updateAll(1.0);
-        runningVariance_.updateAll(1.0);
+        runningVariance_.impl->data_.updateAll(1.0);
         registerParameter("weight", weight_);
         registerParameter("bias", bias_);
+        registerBuffer("running_mean", runningMean_);
+        registerBuffer("running_variance", runningVariance_);
     }
 
     Tensor weight() const { return weight_; }
     Tensor bias() const { return bias_; }
-    TensorMeta runningMean() const { return runningMean_; }
-    TensorMeta runningVariance() const { return runningVariance_; }
+    TensorMeta runningMean() const { return runningMean_.fetchData(); }
+    TensorMeta runningVariance() const { return runningVariance_.fetchData(); }
 
    private:
     struct Layout {
@@ -46,8 +48,8 @@ class BatchNorm final : public Network {
     double momentum_;
     Tensor weight_;
     Tensor bias_;
-    TensorMeta runningMean_;
-    TensorMeta runningVariance_;
+    Tensor runningMean_;
+    Tensor runningVariance_;
 
     static int checkedChannels(int channels) {
         if (channels <= 0) throw std::invalid_argument("BatchNorm channels must be positive");
@@ -68,9 +70,8 @@ class BatchNorm final : public Network {
         return momentum;
     }
 
-    Tensor forwardImpl(Inputs inputs, bool train) override {
-        if (inputs.size() != 1) throw std::invalid_argument("BatchNorm expects one input tensor");
-        const auto& input = inputs.begin()->impl;
+    Tensor forwardImpl(const Tensor& batch, bool train) override {
+        const auto& input = batch.impl;
         const auto& data = input->data_;
         if (data.ndim() < 2 || data.size(1) != channels_ || data.rawData.empty()) {
             throw std::invalid_argument("BatchNorm expects nonempty [batch, channels, ...] data");
@@ -82,9 +83,11 @@ class BatchNorm final : public Network {
         TensorMeta values(data.shape());
         std::vector<double> means(track ? channels_ : 0);
         std::vector<double> inverseStd(track ? channels_ : 0);
+        auto& runningMeans = runningMean_.impl->data_.rawData;
+        auto& runningVariances = runningVariance_.impl->data_.rawData;
         for (int channel = 0; channel < channels_; ++channel) {
-            double mean = runningMean_.rawData[channel];
-            double variance = runningVariance_.rawData[channel];
+            double mean = runningMeans[channel];
+            double variance = runningVariances[channel];
             if (train) {
                 double sum = 0.0;
                 layout.forChannel(channel, [&](std::size_t i) { sum += data.rawData[i]; });
@@ -97,9 +100,9 @@ class BatchNorm final : public Network {
                 variance = squared / count;
                 if (momentum_ > 0.0) {
                     const double runningVariance = count > 1 ? squared / (count - 1) : variance;
-                    runningMean_.rawData[channel] = (1.0 - momentum_) * runningMean_.rawData[channel] + momentum_ * mean;
-                    runningVariance_.rawData[channel] =
-                        (1.0 - momentum_) * runningVariance_.rawData[channel] + momentum_ * runningVariance;
+                    runningMeans[channel] = (1.0 - momentum_) * runningMeans[channel] + momentum_ * mean;
+                    runningVariances[channel] =
+                        (1.0 - momentum_) * runningVariances[channel] + momentum_ * runningVariance;
                 }
             }
             const double invStd = 1.0 / std::sqrt(variance + epsilon_);

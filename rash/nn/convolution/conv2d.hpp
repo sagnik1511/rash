@@ -113,9 +113,8 @@ class Conv2d final : public Network {
         return static_cast<int>(output);
     }
 
-    Tensor forwardImpl(Inputs inputs, bool) override {
-        if (inputs.size() != 1) throw std::invalid_argument("Conv2d expects one input tensor");
-        const auto& input = inputs.begin()->impl;
+    Tensor forwardImpl(const Tensor& batch, bool) override {
+        const auto& input = batch.impl;
         const auto& source = input->data_;
         if (source.ndim() != 4 || source.size(1) != inChannels_) {
             throw std::invalid_argument("Conv2d expects [batch, channels, height, width]");

@@ -27,9 +27,7 @@ class Dropout final : public Network {
     double probability_;
     std::optional<std::mt19937> engine_;
 
-    Tensor forwardImpl(Inputs inputs, bool train) override {
-        if (inputs.size() != 1) throw std::invalid_argument("Dropout expects one input tensor");
-        const auto& input = *inputs.begin();
+    Tensor forwardImpl(const Tensor& input, bool train) override {
         if (!train || probability_ == 0.0) return input;
 
         const auto& parent = input.impl;

@@ -22,7 +22,7 @@ make tests/aSimpleANNNetwork.cpp
 OPENBLAS_NUM_THREADS=1 ./build/bin/aSimpleANNNetwork 20000
 ```
 
-Pass a different `.cpp` path as the first argument to compile it. Use `OUTPUT` to choose the executable path. Plain `make` builds the ANN, and the Makefile uses C++20 by default. To compile and train with C++17, change `CXX_STANDARD ?= 20` to `CXX_STANDARD ?= 17` in the root Makefile and run the same commands. You can also pass `CXX_STANDARD=17` for a single build. Use `CXX` or `CXXFLAGS` to reuse a compiler and extra flags across builds.
+Pass a different `.cpp` path as the first argument to compile it. Use `OUTPUT` to choose the executable path. Plain `make` builds the ANN. With a source argument, `make compile path/to/example.cpp` builds that source directly. The Makefile uses C++20 by default. To compile and train with C++17, change `CXX_STANDARD ?= 20` to `CXX_STANDARD ?= 17` in the root Makefile and run the same commands. You can also pass `CXX_STANDARD=17` for a single build. Use `CXX` or `CXXFLAGS` to reuse a compiler and extra flags across builds.
 
 ### Control executable size
 
@@ -124,7 +124,69 @@ int main() {
 
 Use `requiresGrad = false` for inference inputs and constants that do not need gradients. Inference skips backward graph recording when all operands have gradients disabled. Each backward pass consumes its recorded graph. To train again, clear parameter gradients, build a fresh graph, call backward, and then update the parameters. See the [gradient contract](architecture.md#gradient-contract).
 
+For training, see the [loss functions](api.md#loss-functions) and [model checkpoints](api.md#save-and-load-a-checkpoint). The focused [classification metrics headers](api.md#classification-metrics) compile with the standard library alone.
+
 For file-only programs, the built-in [file-reader headers](api.md#file-readers) and `rash/dataLoader.hpp` compile with the standard library alone. See the [dataset tutorial](tutorials/07-dataset-files.md) for connecting an on-disk dataset to batches and enabling JPEG or PNG.
+
+## Train, save, and evaluate a classifier
+
+This example fits a two-class `Linear` model on four rows, saves its learned state, and reloads it into a fresh model. It reports accuracy on those same four rows. Use held-out data to measure how a model generalizes.
+
+Save this as `build/quickstart_classifier.cpp` from the repository root.
+
+```cpp
+#include <iostream>
+#include <vector>
+
+#include "rash/rash.hpp"
+
+int main() {
+    const rash::Tensor input({-2.0, -1.0, 1.0, 2.0}, {4, 1}, false, "input");
+    const std::vector<int> labels{0, 0, 1, 1};
+    rash::nn::Linear model(1, 2);
+    model.weight().updateData(rash::TensorMeta({0.0, 0.0}, {1, 2}));
+    rash::nn::SGD optimizer(model.parameters(), 0.1);
+
+    model.train();
+    for (int step = 0; step < 20; ++step) {
+        optimizer.zeroGrad();
+        const auto logits = model(input);
+        auto loss = rash::nn::criterion::crossEntropy(logits, labels);
+        loss.backward();
+        optimizer.step();
+    }
+
+    model.infer();
+    const auto trained = model(input).fetchData();
+    const char* checkpoint = "build/quickstart_classifier.rash";
+    rash::nn::saveModel(model, checkpoint);
+
+    rash::nn::Linear restored(1, 2);
+    rash::nn::loadModel(restored, checkpoint);
+    restored.infer();
+    const auto scores = restored(input).fetchData();
+    const auto predictions = rash::metrics::predictClasses(scores.rawData, 2);
+    const auto counts = rash::metrics::confusionMatrix(predictions, labels, 2);
+
+    std::cout << "Restored logits match " << std::boolalpha
+              << (trained.rawData == scores.rawData) << '\n';
+    std::cout << rash::metrics::correctCount(counts) << '/' << counts.samples()
+              << " correct\n";
+}
+```
+
+```sh
+mkdir -p build
+make build/quickstart_classifier.cpp
+OPENBLAS_NUM_THREADS=1 ./build/bin/quickstart_classifier
+```
+
+```text
+Restored logits match true
+4/4 correct
+```
+
+The model returns raw logits. Training passes them to cross-entropy and records a graph for `backward()`. Call `infer()` before evaluation so subsequent model calls skip recording a graph. Class prediction takes the highest score in each row. For larger datasets, see the [batching tutorial](tutorials/06-batching.md) and [file readers](tutorials/07-dataset-files.md). For weighted objectives, follow the [loss tutorial](tutorials/09-losses.md). For checkpointing BatchNorm and reporting metrics across partial batches, follow the [model evaluation tutorial](tutorials/10-checkpoints-and-metrics.md).
 
 ## Run tests in Docker
 

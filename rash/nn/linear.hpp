@@ -32,9 +32,7 @@ class Linear final : public Network {
     Tensor weight_;
     Tensor bias_;
 
-    Tensor forwardImpl(Inputs inputs, bool) override {
-        if (inputs.size() != 1) throw std::invalid_argument("Linear expects one input tensor");
-        const Tensor& input = *inputs.begin();
+    Tensor forwardImpl(const Tensor& input, bool) override {
         const auto& data = input.impl->data_;
         if (data.ndim() == 0 || data.size(-1) != inFeatures_) {
             throw std::invalid_argument("Linear input feature dimension does not match");

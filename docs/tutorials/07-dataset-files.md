@@ -2,7 +2,7 @@
 
 `DataLoader::next()` batches samples. Inside `fetch_item(index)`, call a file reader to get the sample's contents. A reader can serve one record from a file or decode one image or audio clip identified by a manifest. The manifest can carry paths and labels without holding the decoded contents in memory.
 
-![The loader calls fetch_item, which calls a file reader. DataLoader returns samples, while TensorDataLoader returns one tensor with a leading batch axis.](../diagrams/dataset-files.svg)
+![The loader calls fetch_item, which calls a file reader. DataLoader returns samples. TensorDataLoader stacks TensorMeta or Tensor samples into one tensor with a leading batch axis, and returns zero rows at EOF.](../diagrams/dataset-files.svg)
 
 ## Batch records from a CSV file
 
@@ -84,11 +84,16 @@ For image and audio datasets, `fetch_item(index)` checks the manifest bounds bef
 
 See the [file reader API](../api.md#file-readers) for headers, supported formats, and the optional JPEG/PNG adapter.
 
+Use `resizeImage(image, height, width, ImageInterpolation::Area)` when reducing a photo substantially. It averages the source region covered by each destination pixel and preserves the channel-first order. For example, a 512 × 512 image resized to 32 × 32 averages a 16 × 16 block for each output pixel.
+
 ## Read JPEG and PNG
 
-Put `stb_image.h` on the include path and enable `RASH_ENABLE_STB_IMAGE` for the target. Define the stb implementation macro before including the image header in one source file. [Upstream stb_image header](https://github.com/nothings/stb/blob/master/stb_image.h)
+The source below enables the image adapter. Put `stb_image.h` under `vendor/stb/` next to the source file and compile it with the usual `make path/to/source.cpp` command. [Upstream stb_image header](https://github.com/nothings/stb/blob/master/stb_image.h)
 
 ```cpp
+#ifndef RASH_ENABLE_STB_IMAGE
+#define RASH_ENABLE_STB_IMAGE
+#endif
 #define STB_IMAGE_IMPLEMENTATION
 #include "rash/data/image.hpp"
 #include "rash/tensorMeta.hpp"
@@ -101,7 +106,7 @@ int main() {
 }
 ```
 
-Run with a JPEG or PNG file and use its filename in the call. The second argument requests RGB, so the result has shape `{3, height, width}`. Omit it to keep the decoded channel count. When using the Makefile, pass `CPPFLAGS="-DRASH_ENABLE_STB_IMAGE -I/path/to/stb"` with the directory that contains the stb header. For a multi-source build, define the implementation macro in one source file and include `rash/data/image.hpp` everywhere else.
+Run with a JPEG or PNG file and use its filename in the call. The second argument requests RGB, so the result has shape `{3, height, width}`. Omit it to keep the decoded channel count. If you keep the header elsewhere, add its directory with `CPPFLAGS="-I/path/to/stb"`. For a multi-source build, enable `RASH_ENABLE_STB_IMAGE` for the target and define `STB_IMAGE_IMPLEMENTATION` in one source file.
 
 ## Read MP3 and M4A
 
@@ -130,7 +135,7 @@ If your build uses CMake, configure with `-DRASH_ENABLE_FFMPEG_AUDIO=ON` and lin
 
 ## Batch audio as tensors
 
-Use `TensorDataLoader` when you want `next()` to return a single `Tensor`. The dataset returns one decoded clip as a `TensorMeta` with shape `{frames, channels}`. The loader prepends the batch size, including when the final batch contains one clip.
+Use `TensorDataLoader` when you want `next()` to return a single `Tensor`. The dataset returns one decoded clip from `fetch_item()` as a `TensorMeta` with shape `{frames, channels}`. The loader wraps the stacked values in one `Tensor` and prepends the batch size, including when the final batch contains one clip. At EOF the loader returns a tensor with zero rows. For a dataset that already has tensors, see [batch existing tensors](06-batching.md#batch-existing-tensors).
 
 ```cpp
 #include "rash/data/audio.hpp"
@@ -162,10 +167,12 @@ class AudioDataset final : public rash::TensorDataLoader {
 int main(int argc, char** argv) {
     if (argc < 2) return 1;
     AudioDataset dataset(std::vector<std::filesystem::path>(argv + 1, argv + argc));
-    while (auto batch = dataset.next()) {
-        const auto shape = batch->shape();
-        std::cout << shape[0] << " clips, " << shape[1] << " frames, "
-                  << shape[2] << " channels\n";
+    while (true) {
+        const auto batch = dataset.next();
+        const int count = batch.size(0);
+        if (count == 0) break;
+        std::cout << count << " clips, " << batch.size(1) << " frames, "
+                  << batch.size(2) << " channels\n";
     }
 }
 ```
@@ -185,7 +192,7 @@ Choose a common sample rate, clip length, and channel count for training. Apply 
 
 Call the transforms inside `fetch_item()` to prepare a sample before batching. Use fixed output sizes in both training and evaluation. Apply random transforms only for training.
 
-The program below reads a PGM or PPM image, a PCM WAV clip, and the first line of a text file. It produces a 64 × 64 image, 4,000 audio frames at 16 kHz, and eight words. The optional `train` argument enables augmentation with a seeded engine.
+The program below reads a PGM or PPM image, a PCM WAV clip, and the first line of a text file. It produces a 64 × 64 image, 4,000 audio frames at 16 kHz, and eight words. It uses area averaging when both image axes are at least 64 pixels, and bilinear interpolation for images that need enlargement. The optional `train` argument enables augmentation with a seeded engine.
 
 ```cpp
 #include "rash/data/audio.hpp"
@@ -202,7 +209,12 @@ int main(int argc, char** argv) {
     const bool train = argc == 5 && std::string_view(argv[4]) == "train";
     std::mt19937 engine(42);
 
-    auto image = rash::data::resizeImage(rash::data::readImage(argv[1]), 64, 64);
+    const auto source = rash::data::readImage(argv[1]);
+    using rash::data::ImageInterpolation;
+    const auto resizeMode = source.height >= 64 && source.width >= 64
+        ? ImageInterpolation::Area
+        : ImageInterpolation::Bilinear;
+    auto image = rash::data::resizeImage(source, 64, 64, resizeMode);
     if (train && std::bernoulli_distribution(0.5)(engine)) {
         image = rash::data::flipImage(std::move(image));
     }
@@ -230,6 +242,14 @@ Save the program as `augment_sample.cpp` and run it with your own files.
 ```sh
 make augment_sample.cpp
 ./build/bin/augment_sample sample.ppm clip.wav notes.txt train
+```
+
+For an RGB PPM, the output dimensions are:
+
+```text
+3 x 64 x 64
+4000 frames at 16000 Hz
+8 tokens
 ```
 
 ### Image transforms

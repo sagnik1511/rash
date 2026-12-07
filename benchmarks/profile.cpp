@@ -298,6 +298,51 @@ static Result matmul(int iterations) {
     return result;
 }
 
+static Result batchedMatmul(int iterations, int width) {
+    const auto left = filled({1, 4, width, width});
+    const auto right = filled({2, 1, width, width});
+    Result result;
+    for (int i = 0; i < iterations; ++i) {
+        const auto output = TensorMeta::matmul(left, right);
+        observe(output);
+        result.checksum += output.rawData[static_cast<std::size_t>(i) % output.rawData.size()];
+    }
+    return result;
+}
+
+static Result smallBatchedMatmul(int iterations) { return batchedMatmul(iterations, 2); }
+
+static Result largeBatchedMatmul(int iterations) { return batchedMatmul(iterations, 32); }
+
+static Result permuteLayout(int iterations, const std::vector<int>& order) {
+    const auto input = filled({8, 1, 128, 128});
+    Result result;
+    for (int i = 0; i < iterations; ++i) {
+        const auto output = input.permute(order);
+        observe(output);
+        result.checksum += output.rawData[i];
+    }
+    return result;
+}
+
+static Result permuteSingleton(int iterations) { return permuteLayout(iterations, {0, 2, 3, 1}); }
+
+static Result permuteSpatial(int iterations) { return permuteLayout(iterations, {0, 1, 3, 2}); }
+
+static Result reshapeBackward(int iterations) {
+    Tensor input(filled({8, 32, 16, 16}), true, "input");
+    input.reshape({8, 8192}).backward();
+    Result result;
+    for (int i = 0; i < iterations; ++i) {
+        input.zeroGrad();
+        auto output = input.reshape({8, 8192});
+        output.backward();
+        observe(input.impl->grad);
+        result.checksum += input.impl->grad.rawData[i];
+    }
+    return result;
+}
+
 static Result initialization(int iterations, const std::vector<int>& shape) {
     Result result;
 #ifdef RASH_BENCH_REINIT
@@ -470,6 +515,11 @@ int main(int argc, char** argv) {
     const Workload workloads[]{{"training", 30000, nullptr}, {"broadcast", 240, broadcast},
                                {"broadcast-gradient", 240, broadcastGradient}, {"reduce", 240, reduce},
                                {"matmul", 100, matmul}, {"matmul-backward", 20000, matmulBackward},
+                               {"batched-matmul-small", 400000, smallBatchedMatmul},
+                               {"batched-matmul-large", 2000, largeBatchedMatmul},
+                               {"permute-singleton", 600, permuteSingleton},
+                               {"permute-spatial", 600, permuteSpatial},
+                               {"reshape-backward", 1500, reshapeBackward},
                                {"initialize-small", 20000, smallInitialization},
                                {"initialize-large", 300, largeInitialization}, {"arithmetic", 20000, arithmetic}, {"power", 2000, power}, {"softmax", 500, softmax},
                                {"retention", 20000, retention},

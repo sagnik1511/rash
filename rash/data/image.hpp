@@ -200,7 +200,7 @@ inline Image readImage(const std::filesystem::path& path)
 }
 
 /// Sampling methods for geometric transforms.
-enum class ImageInterpolation { Nearest, Bilinear };
+enum class ImageInterpolation { Nearest, Bilinear, Area };
 
 namespace image_detail {
 
@@ -257,6 +257,71 @@ inline std::uint8_t sample(const SampleAxis& y, const SampleAxis& x, Read read) 
     return toByte(top + y.fraction * (bottom - top));
 }
 
+// Coordinates are scaled by the output size, so every overlap has integer endpoints.
+struct AreaSpan {
+    std::int64_t begin;
+    std::int64_t end;
+    int first;
+    int stop;
+    int unit;
+
+    std::int64_t overlap(int pixel) const {
+        const auto left = static_cast<std::int64_t>(pixel) * unit;
+        return std::min(end, left + unit) - std::max(begin, left);
+    }
+};
+
+inline AreaSpan areaSpan(int index, int source, int destination) {
+    const auto first = static_cast<std::int64_t>(index) * source;
+    const auto end = first + source;
+    return {first, end, static_cast<int>(first / destination),
+            static_cast<int>((end + destination - 1) / destination), destination};
+}
+
+inline Image resizeArea(const Image& image, int height, int width) {
+    auto result = allocate(height, width, image.channels);
+    const auto sourceArea = image.pixels.size() / image.channels;
+    const auto targetArea = result.pixels.size() / image.channels;
+    const int rows = image.height / height;
+    const int columns = image.width / width;
+    const auto blockArea = static_cast<std::uint64_t>(rows) * columns;
+    const bool wholePixels = image.height % height == 0 && image.width % width == 0 &&
+                             blockArea <= std::numeric_limits<std::uint64_t>::max() / 256;
+    for (int c = 0; c < image.channels; ++c) {
+        const auto* input = image.pixels.data() + c * sourceArea;
+        auto* output = result.pixels.data() + c * targetArea;
+        if (wholePixels) {
+            for (int y = 0; y < height; ++y) {
+                for (int x = 0; x < width; ++x) {
+                    std::uint64_t sum = 0;
+                    for (int row = 0; row < rows; ++row) {
+                        const auto* start = input + static_cast<std::size_t>(y * rows + row) * image.width + x * columns;
+                        for (int col = 0; col < columns; ++col) sum += start[col];
+                    }
+                    *output++ = static_cast<std::uint8_t>((sum + blockArea / 2) / blockArea);
+                }
+            }
+            continue;
+        }
+        for (int y = 0; y < height; ++y) {
+            const auto vertical = areaSpan(y, image.height, height);
+            for (int x = 0; x < width; ++x) {
+                const auto horizontal = areaSpan(x, image.width, width);
+                double sum = 0;
+                for (int row = vertical.first; row < vertical.stop; ++row) {
+                    const auto* start = input + static_cast<std::size_t>(row) * image.width;
+                    const auto rowWeight = static_cast<double>(vertical.overlap(row));
+                    for (int col = horizontal.first; col < horizontal.stop; ++col) {
+                        sum += start[col] * rowWeight * static_cast<double>(horizontal.overlap(col));
+                    }
+                }
+                *output++ = toByte(sum / static_cast<double>(sourceArea));
+            }
+        }
+    }
+    return result;
+}
+
 }  // namespace image_detail
 
 /// Resize using pixel-center coordinates and edge replication.
@@ -265,6 +330,7 @@ inline Image resizeImage(const Image& image, int height, int width,
     image_detail::validate(image);
     if (height <= 0 || width <= 0) throw std::invalid_argument("Resized image dimensions must be positive");
     if (image.height == height && image.width == width) return image;
+    if (method == ImageInterpolation::Area) return image_detail::resizeArea(image, height, width);
     auto result = image_detail::allocate(height, width, image.channels);
     const auto rows = image_detail::resizeCoordinates(image.height, height, method);
     const auto columns = image_detail::resizeCoordinates(image.width, width, method);
@@ -340,6 +406,7 @@ inline Image flipImage(Image image, bool horizontal = true, bool vertical = fals
 inline Image rotateImage(const Image& image, double degrees, bool expand = true,
                          std::uint8_t fill = 0,
                          ImageInterpolation method = ImageInterpolation::Bilinear) {
+    if (method == ImageInterpolation::Area) throw std::invalid_argument("Area interpolation is only supported for resizing");
     image_detail::validate(image);
     if (!std::isfinite(degrees)) throw std::invalid_argument("Image rotation must be finite");
     const auto angle = std::remainder(degrees, 360.0);

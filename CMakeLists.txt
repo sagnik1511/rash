@@ -103,12 +103,16 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     add_rash_test(tensorTests tests/tensorTests.cpp)
     set_tests_properties(tensorMetaTests tensorTests tensorRegression PROPERTIES LABELS tensor)
 
+    add_rash_test(metricsTests tests/metricsTests.cpp)
+    set_tests_properties(metricsTests PROPERTIES LABELS metrics)
+
     add_rash_test(optimizerTests tests/optimizerTests.cpp)
     set_tests_properties(optimizerTests PROPERTIES LABELS optimizer)
 
     add_rash_test(networkTests tests/networkTests.cpp)
     add_rash_test(layerTests tests/layerTests.cpp)
-    set_tests_properties(networkTests layerTests PROPERTIES LABELS network)
+    add_rash_test(checkpointTests tests/checkpointTests.cpp)
+    set_tests_properties(networkTests layerTests checkpointTests PROPERTIES LABELS network)
 
     add_rash_test(dataLoaderTests tests/dataLoaderTests.cpp)
     set_tests_properties(dataLoaderTests PROPERTIES LABELS dataloader)

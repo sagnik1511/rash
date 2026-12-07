@@ -371,6 +371,11 @@ class TensorMeta {
         return TensorMeta(rawData, newSize);
     }
 
+    /// Copy the values in storage order into a shape with the same element count.
+    TensorMeta reshape(std::vector<int> shape) const {
+        return TensorMeta(rawData, std::move(shape));
+    }
+
     /**
      * @brief Computes the broadcasted shape for two tensors.
      * @param sz1 The shape of the first tensor.
@@ -379,19 +384,7 @@ class TensorMeta {
      * @throws std::length_error if broadcasting is not possible.
      */
     static std::vector<int> fetchBroadcastedSize(const std::vector<int>& sz1, const std::vector<int>& sz2) {
-        const auto leftRank = static_cast<int>(sz1.size());
-        const auto rightRank = static_cast<int>(sz2.size());
-        const int rank = std::max(leftRank, rightRank);
-        std::vector<int> result(rank);
-        for (int offset = 1; offset <= rank; ++offset) {
-            const int left = offset <= leftRank ? sz1[leftRank - offset] : 1;
-            const int right = offset <= rightRank ? sz2[rightRank - offset] : 1;
-            if (left != right && left != 1 && right != 1) {
-                throw std::length_error("Tensor shapes cannot be broadcast together");
-            }
-            result[rank - offset] = left == 1 ? right : left;
-        }
-        return result;
+        return broadcastPrefix(sz1, static_cast<int>(sz1.size()), sz2, static_cast<int>(sz2.size()));
     }
 
     /**
@@ -1010,9 +1003,23 @@ class TensorMeta {
     }
 
    private:
+    static std::vector<int> broadcastPrefix(const std::vector<int>& sz1, int leftRank,
+                                            const std::vector<int>& sz2, int rightRank) {
+        const int rank = std::max(leftRank, rightRank);
+        std::vector<int> result(rank);
+        for (int offset = 1; offset <= rank; ++offset) {
+            const int left = offset <= leftRank ? sz1[leftRank - offset] : 1;
+            const int right = offset <= rightRank ? sz2[rightRank - offset] : 1;
+            if (left != right && left != 1 && right != 1) {
+                throw std::length_error("Tensor shapes cannot be broadcast together");
+            }
+            result[rank - offset] = left == 1 ? right : left;
+        }
+        return result;
+    }
+
     static std::vector<int> matmulBatchShape(const std::vector<int>& left, const std::vector<int>& right) {
-        return fetchBroadcastedSize(std::vector<int>(left.begin(), left.end() - 2),
-                                    std::vector<int>(right.begin(), right.end() - 2));
+        return broadcastPrefix(left, static_cast<int>(left.size()) - 2, right, static_cast<int>(right.size()) - 2);
     }
 
     static std::vector<int> matrixShape(const TensorMeta& meta, bool leftOperand) {
@@ -1337,6 +1344,8 @@ class TensorMeta {
 
         std::vector<int> newShape(n);
         std::vector<int> destinationStride(n, -1);
+        int previousNonSingleton = -1;
+        bool preservesStorageOrder = true;
         for (int dim = 0; dim < n; ++dim) {
             const int sourceAxis = normalizeAxis(perm[dim], n);
             if (destinationStride[sourceAxis] != -1) {
@@ -1345,8 +1354,13 @@ class TensorMeta {
             perm[dim] = sourceAxis;
             destinationStride[sourceAxis] = 0;
             newShape[dim] = tensorSize[sourceAxis];
+            if (newShape[dim] != 1) {
+                preservesStorageOrder = preservesStorageOrder && sourceAxis > previousNonSingleton;
+                previousNonSingleton = sourceAxis;
+            }
         }
         if (n == 0) return *this;
+        if (preservesStorageOrder) return TensorMeta(rawData, std::move(newShape));
 
         const auto newStride = fetchStride(newShape);
         for (int dim = 0; dim < n; ++dim) {

@@ -173,20 +173,24 @@ class TensorSamples final : public rash::TensorDataLoader {
 
 void tensorBatches() {
     TensorSamples loader(2);
-    auto first = loader.next();
-    require(first && first->shape() == std::vector<int>{2, 3, 1, 2}, "Wrong NCHW batch shape");
-    require(!first->impl->requiresGrad, "Data batch should not require gradients");
-    require(first->fetchData().rawData == std::vector<double>{0, 1, 2, 3, 4, 5, 10, 11, 12, 13, 14, 15},
+    rash::Tensor first = loader.next();
+    require(first.shape() == std::vector<int>{2, 3, 1, 2}, "Wrong NCHW batch shape");
+    require(!first.impl->requiresGrad, "Data batch should not require gradients");
+    require(first.fetchData().rawData == std::vector<double>{0, 1, 2, 3, 4, 5, 10, 11, 12, 13, 14, 15},
             "Tensor batch did not preserve row-major sample order");
     require(loader.reads == std::vector<int>{0, 1}, "Tensor loader read ahead");
     auto tail = loader.next();
-    require(tail && tail->shape() == std::vector<int>{1, 3, 1, 2}, "Partial tensor batch lost its leading axis");
-    require(tail->fetchData().rawData == std::vector<double>{20, 21, 22, 23, 24, 25}, "Wrong tail sample");
-    require(!loader.next() && loader.reads == std::vector<int>{0, 1, 2, 3}, "Expected cached EOF");
+    require(tail.shape() == std::vector<int>{1, 3, 1, 2}, "Partial tensor batch lost its leading axis");
+    require(tail.fetchData().rawData == std::vector<double>{20, 21, 22, 23, 24, 25}, "Wrong tail sample");
+    const auto eof = loader.next();
+    rash_test::expect(eof.fetchData(), {0}, {});
+    require(eof.size(0) == 0 && !eof.impl->requiresGrad && loader.next().size(0) == 0 &&
+                loader.reads == std::vector<int>{0, 1, 2, 3},
+            "Expected a zero-row tensor at cached EOF");
     loader.reset();
     loader.setBatchSize(3);
     const auto epoch = loader.next();
-    require(epoch && epoch->shape() == std::vector<int>{3, 3, 1, 2}, "Tensor loader did not rewind and resize");
+    require(epoch.shape() == std::vector<int>{3, 3, 1, 2}, "Tensor loader did not rewind and resize");
 }
 
 void tensorBatchShapeRetry() {
@@ -195,8 +199,46 @@ void tensorBatchShapeRetry() {
     expectError<std::invalid_argument>([&] { loader.next(); }, "Accepted a different shape with equal sample size");
     loader.mismatched = false;
     auto batch = loader.next();
-    require(batch && batch->shape() == std::vector<int>{3, 3, 1, 2}, "Tensor retry used the wrong shape");
+    require(batch.shape() == std::vector<int>{3, 3, 1, 2}, "Tensor retry used the wrong shape");
     require(loader.reads == std::vector<int>{0, 1, 0, 1, 2, 3}, "Shape mismatch advanced the loader");
+}
+
+void batchTensorSamples() {
+    class ExistingTensors final : public rash::TensorDataLoaderFor<rash::Tensor> {
+       public:
+        explicit ExistingTensors(const Sample& tracked) : TensorDataLoaderFor(2), tracked_(tracked) {}
+
+        bool mismatched = false;
+
+       private:
+        const Sample& tracked_;
+
+        std::optional<Sample> fetch_item(int index) override {
+            if (index >= 3) return std::nullopt;
+            if (index != 1) return tracked_;
+            return Sample({5, 6}, mismatched ? std::vector<int>{1, 2} : std::vector<int>{2}, false, "sample");
+        }
+    };
+
+    rash::Tensor leaf({1, 2}, {2}, true, "leaf");
+    auto tracked = leaf + leaf;
+    ExistingTensors loader(tracked);
+
+    loader.mismatched = true;
+    expectError<std::invalid_argument>([&] { loader.next(); }, "Accepted mismatched Tensor sample shapes");
+    loader.mismatched = false;
+
+    auto batch = loader.next();
+    require(!batch.impl->requiresGrad && batch.impl->prev.empty(), "Tensor samples kept a graph in the batch");
+    rash_test::expect(batch.fetchData(), {2, 2}, {2, 4, 5, 6});
+    batch.updateData(rash::TensorMeta({0, 0, 0, 0}, {2, 2}));
+    rash_test::expect(tracked.fetchData(), {2}, {2, 4});
+
+    const auto tail = loader.next();
+    rash_test::expect(tail.fetchData(), {1, 2}, {2, 4});
+    require(loader.next().size(0) == 0, "Tensor loader returned samples after EOF");
+    tracked.backward();
+    rash_test::expect(leaf.fetchGrad(), {2}, {2, 2});
 }
 
 void tensorBatchEmptyAxis() {
@@ -211,8 +253,9 @@ void tensorBatchEmptyAxis() {
     };
     EmptySamples loader;
     auto batch = loader.next();
-    require(batch && batch->shape() == std::vector<int>{2, 0, 2}, "Empty sample axes should stack");
-    require(batch->fetchData().rawData.empty() && !loader.next(), "Empty sample batch should reach EOF");
+    require(batch.shape() == std::vector<int>{2, 0, 2}, "Empty sample axes should stack");
+    require(batch.fetchData().rawData.empty() && batch.size(0) == 2, "Empty samples lost their batch size");
+    require(loader.next().size(0) == 0, "Empty sample batch should reach EOF");
 }
 
 }  // namespace
@@ -229,6 +272,7 @@ int main() {
         {"move-only samples and fetch", moveOnlySamplesAndFetch},
         {"tensor batches preserve CHW sample order", tensorBatches},
         {"tensor batch shape mismatch keeps position", tensorBatchShapeRetry},
+        {"Tensor samples produce detached owning batches", batchTensorSamples},
         {"tensor batches preserve empty axes", tensorBatchEmptyAxis},
     });
 }

@@ -20,42 +20,71 @@ class Network {
    public:
     using Inputs = std::initializer_list<Tensor>;
     using NamedParameter = std::pair<std::string, Tensor>;
+    struct NamedState {
+        std::string name;
+        Tensor tensor;
+        bool buffer;
+    };
 
     virtual ~Network() = default;
     Network(const Network&) = delete;
     Network& operator=(const Network&) = delete;
 
-    Tensor forward(Inputs inputs, bool train) {
-        if (train && detail::recordingGradients) return forwardImpl(inputs, true);
+    /// Set the mode for this network and its registered children.
+    void train() noexcept { setTraining(true); }
+    void infer() noexcept { setTraining(false); }
 
-        const detail::InferenceGuard guard;
-        auto result = forwardImpl(inputs, false);
-        // A passthrough can return a tensor that was tracked before this call.
-        if (result.impl->requiresGrad) return Tensor(result.fetchData(), false, result.impl->tag);
-        return result;
+    Tensor forward(const Tensor& input) { return forward(input, training_); }
+    Tensor forward(Inputs inputs) { return forward(inputs, training_); }
+
+    Tensor forward(const Tensor& input, bool train) {
+        return runForward(train, [&](bool mode) { return forwardImpl(input, mode); });
     }
 
-    Tensor operator()(const Tensor& input, bool train) { return forward({input}, train); }
+    Tensor forward(Inputs inputs, bool train) {
+        if (inputs.size() == 1) return forward(*inputs.begin(), train);
+        return runForward(train, [&](bool mode) { return forwardImpl(inputs, mode); });
+    }
+
+    Tensor operator()(const Tensor& input) { return forward(input); }
+    Tensor operator()(const Tensor& input, bool train) { return forward(input, train); }
 
     std::vector<Tensor> parameters() const {
         std::vector<Tensor> output;
         std::unordered_set<const TensorImpl*> seen;
-        collectParameters({}, seen, [&](const std::string&, const Tensor& tensor) { output.push_back(tensor); }, false);
+        collectState<false>({}, seen, [&](const std::string&, const Tensor& tensor, bool) { output.push_back(tensor); }, false);
         return output;
     }
 
     std::vector<NamedParameter> namedParameters() const {
         std::vector<NamedParameter> output;
         std::unordered_set<const TensorImpl*> seen;
-        const auto append = [&](const std::string& name, const Tensor& tensor) { output.emplace_back(name, tensor); };
-        collectParameters({}, seen, append, true);
+        const auto append = [&](const std::string& name, const Tensor& tensor, bool) { output.emplace_back(name, tensor); };
+        collectState<false>({}, seen, append, true);
+        return output;
+    }
+
+    /// Shared handles for the registered parameters and persistent buffers.
+    std::vector<NamedState> namedState() const {
+        std::vector<NamedState> output;
+        std::unordered_set<const TensorImpl*> seen;
+        collectState<true>({}, seen, [&](const std::string& name, const Tensor& tensor, bool buffer) {
+            output.push_back({name, tensor, buffer});
+        }, true);
         return output;
     }
 
    protected:
     Network() = default;
 
-    virtual Tensor forwardImpl(Inputs inputs, bool train) = 0;
+    // List-based modules can still accept a single tensor through their existing callback.
+    virtual Tensor forwardImpl(const Tensor& input, bool train) {
+        return forwardImpl(Inputs{input}, train);
+    }
+
+    virtual Tensor forwardImpl(Inputs, bool) {
+        throw std::invalid_argument("Network has no forward implementation for this input count");
+    }
 
     template <typename Child, typename... Args>
     Child& addModule(std::string name, Args&&... args) {
@@ -63,6 +92,7 @@ class Network {
         validateName(name);
         auto child = std::make_unique<Child>(std::forward<Args>(args)...);
         auto& layer = *child;
+        static_cast<Network&>(layer).setTraining(training_);
         entries_.push_back({std::move(name), std::move(child)});
         return layer;
     }
@@ -72,16 +102,50 @@ class Network {
         if (!parameter.impl || !parameter.impl->requiresGrad) {
             throw std::invalid_argument("Network parameters must track gradients");
         }
-        entries_.push_back({std::move(name), parameter});
+        entries_.push_back({std::move(name), State{parameter, false}});
+    }
+
+    void registerBuffer(std::string name, const Tensor& buffer) {
+        validateName(name);
+        if (!buffer.impl || buffer.impl->requiresGrad) {
+            throw std::invalid_argument("Network buffers must be initialized and untracked");
+        }
+        entries_.push_back({std::move(name), State{buffer, true}});
     }
 
    private:
+    template <typename Forward>
+    Tensor runForward(bool train, Forward run) {
+        if (train && detail::recordingGradients) return run(true);
+
+        const detail::InferenceGuard guard;
+        auto result = run(false);
+        // A passthrough can return a tensor that was tracked before this call.
+        if (result.impl->requiresGrad) return Tensor(result.fetchData(), false, result.impl->tag);
+        return result;
+    }
+
+    struct State {
+        Tensor tensor;
+        bool buffer;
+    };
+
     struct Entry {
         std::string name;
-        std::variant<Tensor, std::unique_ptr<Network>> value;
+        std::variant<State, std::unique_ptr<Network>> value;
     };
 
     std::vector<Entry> entries_;
+    bool training_ = true;
+
+    void setTraining(bool mode) noexcept {
+        training_ = mode;
+        for (auto& entry : entries_) {
+            if (auto* child = std::get_if<std::unique_ptr<Network>>(&entry.value)) {
+                (*child)->setTraining(mode);
+            }
+        }
+    }
 
     void validateName(const std::string& name) const {
         if (name.empty() || name.find('.') != std::string::npos) {
@@ -92,17 +156,20 @@ class Network {
         }
     }
 
-    template <typename Visit>
-    void collectParameters(const std::string& prefix, std::unordered_set<const TensorImpl*>& seen,
-                           const Visit& visit, bool named) const {
+    template <bool IncludeBuffers, typename Visit>
+    void collectState(const std::string& prefix, std::unordered_set<const TensorImpl*>& seen,
+                      const Visit& visit, bool named) const {
         for (const auto& entry : entries_) {
-            if (const auto* tensor = std::get_if<Tensor>(&entry.value)) {
-                if (seen.insert(tensor->impl.get()).second) {
-                    visit(named ? prefix + entry.name : std::string{}, *tensor);
+            if (const auto* state = std::get_if<State>(&entry.value)) {
+                if constexpr (!IncludeBuffers) {
+                    if (state->buffer) continue;
+                }
+                if (seen.insert(state->tensor.impl.get()).second) {
+                    visit(named ? prefix + entry.name : std::string{}, state->tensor, state->buffer);
                 }
             } else {
                 const auto& child = std::get<std::unique_ptr<Network>>(entry.value);
-                child->collectParameters(named ? prefix + entry.name + "." : std::string{}, seen, visit, named);
+                child->collectState<IncludeBuffers>(named ? prefix + entry.name + "." : std::string{}, seen, visit, named);
             }
         }
     }

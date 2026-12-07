@@ -11,13 +11,16 @@
 | `rash/rash.hpp` | Public umbrella header. |
 | `rash/tensor.hpp` | Shared handles, graph recording, backward scheduling, and gradient accumulation. |
 | `rash/tensorMeta.hpp` | Owning row-major storage, shape operations, elementwise arithmetic, reductions, and CBLAS dispatch. |
-| `rash/nn/network.hpp`, `rash/nn/linear.hpp` | Named child layers, parameter discovery, and forward modes. |
+| `rash/nn/network.hpp`, `rash/nn/linear.hpp` | Named child layers, parameters and buffers, and forward modes. |
+| `rash/nn/checkpoint.hpp` | [Model persistence](api.md#save-and-load-a-checkpoint) for registered parameters and buffers. |
+| `rash/nn/criterion.hpp` | [Differentiable loss functions](api.md#loss-functions) and accumulation into prediction gradients. |
+| `rash/metrics/` | [Standalone evaluation functions](api.md#classification-metrics) for classification and sample-weighted loss reporting. |
 | `rash/nn/activations/activation.hpp` | The [activation interface and functions](api.md#activations). |
 | `tests/` | Standalone examples and the tensor regression executable. |
 
 ### Storage and shape
 
-`Tensor` copies share the same `TensorImpl`. For example, calling `updateData()` through one copy updates the value seen through its aliases. `TensorMeta` owns its shape and contiguous `std::vector<double>` payload. Copying it duplicates the payload. Moving it transfers the buffer. `fetchData()` and `fetchGrad()` return owning snapshots.
+`Tensor` copies share the same `TensorImpl`. For example, calling `updateData()` through one copy updates the value seen through its aliases. `TensorMeta` owns its shape and contiguous `std::vector<double>` payload. Copying it duplicates the payload. Moving it transfers the buffer. `fetchData()` and `fetchGrad()` return owning snapshots. Reshape preserves flat element order, so its backward callback can add values directly to an existing input gradient.
 
 Elementwise operations align shapes from the trailing axis. A singleton axis can expand to match its partner. For example, `{2, 1, 3} + {1, 4, 3}` produces `{2, 4, 3}`. The forward pass reuses offsets for broadcast positions. Backward sums the contributions on expanded axes back into each operand's original shape. [Broadcasting and its gradient](tutorials/01-tensors.md#see-the-broadcast-and-matrix-multiply)
 
@@ -33,11 +36,15 @@ Matrix multiplication has distinct rules for the matrix axes and the leading bat
 
 ![Two left matrices and three right matrices broadcast their singleton batch axes to produce six matrix products.](diagrams/tensor-batched-matmul.svg)
 
-Regular 2D matmul dispatches directly to row-major `cblas_dgemm`. Batched matmul computes offsets into the two input buffers and calls GEMM for each batch. In backward, the matrix products for the two input gradients pass transpose flags to BLAS. An explicit transpose or permutation still creates an owning output. At the metadata level, `transpose()` swaps two axes and `T()` reverses the axes. [Slice and permutation diagrams](tutorials/01-tensors.md#slice-and-reorder-axes)
+Regular 2D matmul dispatches directly to row-major `cblas_dgemm`. Batched matmul broadcasts the batch axes directly from the two shapes, computes offsets into the input buffers, and calls GEMM for each batch. In backward, the matrix products for the two input gradients pass transpose flags to BLAS. An explicit transpose or permutation creates an owning output. If a permutation preserves storage order, it copies the contiguous values without walking element coordinates. At the metadata level, `transpose()` swaps two axes and `T()` reverses the axes. [Slice and permutation diagrams](tutorials/01-tensors.md#slice-and-reorder-axes)
 
 ## Network forward modes
 
 A network owns its child layers. Trainable layers own their parameter tensors and expose them through recursive registration. Intermediate tensors belong to each forward call and its autograd graph. The training loop builds a fresh graph, calls `loss.backward()`, and updates the registered parameters.
+
+A single-input module receives the batch tensor by reference through `forwardImpl(const Tensor&, bool)`. Multi-input modules use the list callback, for example when attention receives separate query, key, and value tensors.
+
+`model.train()` and `model.infer()` set the mode for the model and all registered descendants. A child added later inherits the parent's mode. Each forward call uses that mode unless it is supplied explicitly.
 
 An inference call scopes gradient recording to the current thread for the duration of forward. Standard tensor operations and activations skip graph construction inside that scope, including nested child calls. A layer's parameter handles retain their gradient-tracking flags for later training calls.
 
@@ -48,6 +55,12 @@ A differentiable result holds the operands its callback may need. Graph edges po
 ![Backward flow for a shared intermediate. Left and right each contribute one to the gradient of s. The callback for s runs once, with both contributions present, and its repeated x input adds two contributions to x.](diagrams/backward.svg)
 
 The diagram shows `s = x + x` and `loss = (s + a) + (s + b)` with constant `a` and `b`. Backward counts how many downstream edges are still pending for each reachable gradient-tracked node. Both branches add to the gradient of `s` before its callback runs. Its two edges to `x` are counted separately, so `x` receives a gradient of 4. The pass then releases graph edges and callbacks for the traversed nodes.
+
+### Backward through combined losses
+
+![Forward splits a shared prediction into MSE and MAE, then forms MSE plus half MAE. Backward weights their derivatives by one and one half and adds both into the shared prediction gradient before continuing through the model.](diagrams/criterion-loss-chain.svg)
+
+Each loss callback scales its derivative by the gradient it receives from the objective. The prediction's callback waits for both contributions, then sends their sum through the model. See the [loss API](api.md#loss-functions) and the [gradient buffer flow](performance.md#loss-backward).
 
 ### Gradient contract
 

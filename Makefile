@@ -70,15 +70,23 @@ define compile_source
 	if [ -z "$$include_dir" ] || [ -z "$$library_dir" ]; then \
 		printf 'OpenBLAS metadata is missing its include or library directory.\n' >&2; exit 1; \
 	fi; \
+	set --; \
+	stb_dir="$${source%/*}/vendor/stb"; \
+	if [ -f "$$stb_dir/stb_image.h" ]; then \
+		set -- -isystem "$$stb_dir"; \
+	fi; \
 	mkdir -p -- "$$(dirname -- "$$output")"; \
 	$(CXX) -std=c++$(CXX_STANDARD) $(optimization_flags) $(CPPFLAGS) $(CXXFLAGS) \
-		-I"$(CURDIR)" -I"$$include_dir" "$$source" \
+		-I"$(CURDIR)" -I"$$include_dir" "$$@" "$$source" \
 		$(LDFLAGS) $(small_link_flags) -L"$$library_dir" -lopenblas $(LDLIBS) -o "$$output"; \
 	printf 'Built %s\n' "$$output"
 endef
 
+# With positional sources, let their individual targets handle compilation.
+ifeq ($(filter %.cpp,$(MAKECMDGOALS)),)
 compile:
 	$(call compile_source,tests/aSimpleANNNetwork.cpp)
+endif
 
 %.cpp: FORCE
 	$(call compile_source,$@)

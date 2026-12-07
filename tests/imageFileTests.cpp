@@ -191,8 +191,34 @@ void pngFile(Fixtures& fixtures) {
 
 } // namespace
 
+namespace {
+
+void areaResize() {
+    using rash::data::Image;
+    using rash::data::ImageInterpolation;
+    using rash::data::resizeImage;
+    const auto area = ImageInterpolation::Area;
+    const Image blocks{4, 4, 2, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+                                30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45}};
+    const auto reduced = resizeImage(blocks, 2, 2, area);
+    require(reduced.height == 2 && reduced.width == 2 && reduced.channels == 2 &&
+                reduced.pixels == std::vector<std::uint8_t>{3, 5, 11, 13, 33, 35, 41, 43},
+            "Area resize changed plane order or rounded block means incorrectly");
+    require(resizeImage(Image{1, 3, 1, {0, 90, 180}}, 1, 2, area).pixels ==
+                std::vector<std::uint8_t>{30, 150}, "Area resize missed fractional pixel coverage");
+    require(resizeImage(Image{1, 2, 1, {0, 90}}, 1, 3, area).pixels ==
+                std::vector<std::uint8_t>{0, 45, 90}, "Area upsampling missed fractional pixel coverage");
+    require(resizeImage(Image{2, 3, 1, {0, 90, 180, 60, 150, 240}}, 1, 2, area).pixels ==
+                std::vector<std::uint8_t>{60, 180}, "Area resize weights did not combine across both axes");
+    expectError<std::invalid_argument>([&] { rash::data::rotateImage(blocks, 45.0, true, 0, area); },
+                                       "Rotation accepted resize-only area interpolation");
+}
+
+}  // namespace
+
 int main() {
     try {
+        areaResize();
         Fixtures fixtures;
         planarRgb(fixtures);
         scaledGrayscale(fixtures);

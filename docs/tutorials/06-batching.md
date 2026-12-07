@@ -57,6 +57,7 @@ int main() {
     rash::Linear model(1, 1);
     model.weight().updateData(rash::TensorMeta({0}, {1, 1}));
     rash::SGD optimizer(model.parameters(), 0.03);
+    model.train();
     for (int epoch = 0; epoch < 200; ++epoch) {
         dataset.clear();
         dataset.seekg(0);
@@ -76,7 +77,7 @@ int main() {
             rash::Tensor inputs(std::move(x), {count, 1}, false, "inputs");
             rash::Tensor targets(std::move(y), {count, 1}, false, "targets");
             optimizer.zeroGrad();
-            auto errors = (model.forward({inputs}, true) - targets).pow(2);
+            auto errors = (model(inputs) - targets).pow(2);
             errors.backward();
             optimizer.step();
         }
@@ -84,7 +85,8 @@ int main() {
     }
 
     rash::Tensor input({5}, {1, 1}, false, "test input");
-    const auto prediction = model.forward({input}, false).fetchData();
+    model.infer();
+    const auto prediction = model(input).fetchData();
     std::cout << std::fixed << std::setprecision(4)
               << "prediction at x=5 " << prediction.rawData.front() << '\n';
 }
@@ -100,3 +102,48 @@ prediction at x=5 11.0000
 The reader signals end of data with `std::nullopt`. The loader returns any samples already in the current batch, then `next()` returns `std::nullopt` and the loop exits. For the next epoch, the example rewinds both the stream and the loader. Use `setBatchSize()` to change the size of future batches at the current position.
 
 [Build this example](index.md#build-and-run-a-lesson) · [DataLoader API](../api.md#dataloader)
+
+## Batch existing tensors
+
+If your dataset already supplies a `Tensor` per index, use `rash::TensorDataLoaderFor<rash::Tensor>`. If it builds `TensorMeta` instead, use `rash::TensorDataLoader`. Both return a tensor directly, including the final partial batch. When the dataset ends, the tensor has zero rows.
+
+```cpp
+#include <iostream>
+#include <optional>
+
+#include "rash/nn.hpp"
+#include "rash/tensorDataLoader.hpp"
+
+using TensorLoader = rash::TensorDataLoaderFor<rash::Tensor>;
+
+class Features final : public TensorLoader {
+public:
+    Features() : TensorLoader(2) {}
+
+private:
+    std::optional<Sample> fetch_item(int index) override {
+        if (index >= 3) return std::nullopt;
+        return rash::Tensor({static_cast<double>(index), 1.0}, {2}, false, "features");
+    }
+};
+
+int main() {
+    Features dataset;
+    rash::nn::Linear model(2, 1);
+    model.infer();
+    while (true) {
+        const auto batch = dataset.next();
+        const int count = batch.size(0);
+        if (count == 0) break;
+        const auto scores = model(batch);
+        std::cout << count << " inputs, " << scores.size(0) << " scores\n";
+    }
+}
+```
+
+```text
+2 inputs, 2 scores
+1 inputs, 1 scores
+```
+
+Each returned tensor owns its batched values and starts with gradient tracking disabled. Trainable model parameters can still receive gradients in a training forward pass.

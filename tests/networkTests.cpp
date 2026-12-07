@@ -1,5 +1,7 @@
 // make tests/networkTests.cpp
+#include <cmath>
 #include <memory>
+#include <optional>
 #include <random>
 #include <stdexcept>
 
@@ -109,7 +111,8 @@ void sharedParametersAndGraphLifetime() {
 
     Tensor first(2.0, true, "first");
     Tensor second(3.0, true, "second");
-    auto result = model.forward({first, second}, true);
+    model.train();
+    auto result = model.forward({first, second});
     expect(result.fetchData(), {1}, {12});
     require(!model.block().intermediate.expired(), "Training graph did not hold an intermediate");
     result.backward();
@@ -119,7 +122,8 @@ void sharedParametersAndGraphLifetime() {
     expect(first.fetchGrad(), {1}, {2});
     expect(second.fetchGrad(), {1}, {2});
 
-    const auto inference = model.forward({first, second}, false);
+    model.infer();
+    const auto inference = model.forward({first, second});
     expect(inference.fetchData(), {1}, {12});
     require(model.block().intermediate.expired(), "Evaluation retained an intermediate");
     require(inference.impl->prev.empty() && !inference.impl->requiresGrad, "Evaluation recorded a graph");
@@ -151,6 +155,98 @@ void inferenceDetachesPassthrough() {
     expect(input.fetchGrad(), {1}, {6});
 }
 
+void tensorBatchForward() {
+    class Samples final : public rash::TensorDataLoader {
+    public:
+        Samples() : TensorDataLoader(2) {}
+    private:
+        std::optional<TensorMeta> fetch_item(int index) override {
+            if (index >= 2) return std::nullopt;
+            return TensorMeta(static_cast<double>(index + 1));
+        }
+    };
+    class DoubleInput final : public Network {
+    public:
+        const Tensor* expected = nullptr;
+        bool passedByReference = false;
+    private:
+        Tensor forwardImpl(const Tensor& input, bool) override {
+            passedByReference = &input == expected;
+            return input + input;
+        }
+    };
+
+    Samples samples;
+    auto batch = samples.next();
+    require(batch.size(0) == 2, "The loader did not return a batch");
+    DoubleInput model;
+    model.expected = &batch;
+    expect(model(batch, false).fetchData(), {2, 1}, {2, 4});
+    require(model.passedByReference, "Forward copied the batched tensor handle");
+    expect(model.forward({batch}, false).fetchData(), {2, 1}, {2, 4});
+    expectError<std::invalid_argument>([&] { model.forward({batch, batch}, false); },
+                                       "A single-input model accepted two inputs");
+
+    Tensor tracked(batch.fetchData(), true, "tracked batch");
+    auto output = model.forward(tracked, true);
+    output.backward();
+    expect(tracked.fetchGrad(), {2, 1}, {2, 2});
+}
+
+void persistentTrainingAndInferenceModes() {
+    class Block final : public Network {
+       public:
+        Block() : norm(addModule<rash::nn::BatchNorm>("norm", 1, 1e-5, 1.0)),
+                  dropout_(addModule<rash::nn::Dropout>("dropout", 1.0)) {}
+
+        rash::nn::BatchNorm& norm;
+
+       private:
+        rash::nn::Dropout& dropout_;
+
+        Tensor forwardImpl(const Tensor& input, bool) override {
+            return dropout_(norm(input));
+        }
+    };
+    class Model final : public Network {
+       public:
+        Model() : block(addModule<Block>("block")) {}
+
+        Block& block;
+
+       private:
+        Tensor forwardImpl(const Tensor& input, bool) override { return block(input); }
+    };
+
+    Model model;
+    const Tensor training({2.0, 6.0}, {2, 1}, false, "training");
+    const Tensor probe({10.0, 14.0}, {2, 1}, false, "probe");
+    auto first = model(training);
+    expect(first.fetchData(), {2, 1}, {0, 0});
+    require(first.impl->requiresGrad, "Default training mode did not record gradients");
+    expect(model.block.norm.runningMean(), {1}, {4});
+
+    model.infer();
+    const auto prediction = model(probe);
+    const double inverseStd = 1.0 / std::sqrt(8.0 + 1e-5);
+    expect(prediction.fetchData(), {2, 1}, {6 * inverseStd, 10 * inverseStd});
+    require(!prediction.impl->requiresGrad, "Inference mode recorded gradients");
+    const auto childPrediction = model.block(probe);
+    expect(childPrediction.fetchData(), {2, 1}, {6 * inverseStd, 10 * inverseStd});
+    expect(model.block.norm.runningMean(), {1}, {4});
+
+    model.train();
+    auto resumed = model(probe);
+    expect(resumed.fetchData(), {2, 1}, {0, 0});
+    require(resumed.impl->requiresGrad, "Switching back to training did not record a graph");
+    expect(model.block.norm.runningMean(), {1}, {12});
+
+    Linear linear(1, 1);
+    linear.infer();
+    require(linear(training, true).impl->requiresGrad, "Explicit training did not override stored inference");
+    require(!linear(training).impl->requiresGrad, "Explicit training changed the stored mode");
+}
+
 template <typename Optimizer>
 void fitLinearModel(double rate) {
     Linear model(1, 1);
@@ -179,6 +275,8 @@ int main() {
         {"seeded linear initialization", seededInitialization},
         {"shared parameters and graph lifetime", sharedParametersAndGraphLifetime},
         {"inference detaches a passthrough", inferenceDetachesPassthrough},
+        {"batched tensors reach the single-input callback", tensorBatchForward},
+        {"persistent modes reach nested BatchNorm and Dropout", persistentTrainingAndInferenceModes},
         {"SGD trains a Linear module", [] { fitLinearModel<rash::SGD>(0.1); }},
         {"Adam trains a Linear module", [] { fitLinearModel<rash::Adam>(0.05); }},
     });

@@ -115,3 +115,42 @@ For an image batch, `permute({0, 2, 3, 1})` keeps the batch axis first and moves
 ![NCHW becomes NHWC. Arrows follow N, C, H, and W from their original positions to their output positions.](../diagrams/tensor-permute.svg)
 
 [Build this example](index.md#build-and-run-a-lesson) · [Continue to autograd](02-autograd.md)
+
+
+### Reshape without reordering
+
+Reshape changes the dimensions while preserving the order in storage. For a channel-first feature map, `features.reshape({batch, channels * height * width})` gives a separate row per image for a `Linear` layer. Gradients return in the original feature-map shape. All dimensions are explicit and the number of elements must match.
+
+The example flattens one `[N, C, H, W]` feature map into a `[N, features]` input for a Linear layer. The weights make it easy to follow where the gradient values go.
+
+```cpp
+#include <iostream>
+
+#include "rash/rash.hpp"
+
+int main() {
+    rash::Tensor features({1, 2, 3, 4}, {1, 1, 2, 2}, true, "features");
+    const rash::Tensor weights({1, 2, 3, 4}, {1, 4}, false, "weights");
+
+    const auto flat = features.reshape({1, 4});
+    auto weighted = flat * weights;
+    weighted.backward();
+
+    const auto grad = features.fetchGrad();
+    std::cout << "Flat shape";
+    for (int axis : flat.shape()) std::cout << ' ' << axis;
+    std::cout << "\nGradient shape";
+    for (int axis : grad.shape()) std::cout << ' ' << axis;
+    std::cout << "\nGradient values";
+    for (double value : grad.rawData) std::cout << ' ' << value;
+    std::cout << '\n';
+}
+```
+
+```text
+Flat shape 1 4
+Gradient shape 1 1 2 2
+Gradient values 1 2 3 4
+```
+
+Backward starts with ones at the weighted tensor, so each flattened element receives its corresponding weight. Reshape changes the gradient's shape back to `[1, 1, 2, 2]` in the same row-major order.

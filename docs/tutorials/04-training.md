@@ -19,7 +19,6 @@ This model registers a `Linear` child. The layer owns the weight and bias and pe
 ```cpp
 #include <iomanip>
 #include <iostream>
-#include <stdexcept>
 
 #include "rash/rash.hpp"
 
@@ -32,9 +31,8 @@ public:
 private:
     rash::Linear& line_;
 
-    rash::Tensor forwardImpl(Inputs inputs, bool train) override {
-        if (inputs.size() != 1) throw std::invalid_argument("LineModel expects one input tensor");
-        return line_(*inputs.begin(), train);
+    rash::Tensor forwardImpl(const rash::Tensor& input, bool) override {
+        return line_(input);
     }
 };
 
@@ -47,10 +45,11 @@ int main() {
     constexpr int steps = 1500;
 
     std::cout << std::fixed << std::setprecision(4);
+    model.train();
     for (int step = 0; step < steps; ++step) {
         optimizer.zeroGrad();
 
-        auto prediction = model.forward({inputs}, /*train=*/true);
+        auto prediction = model(inputs);
         auto errors = (prediction - targets).pow(2);
         if (step == 0 || step + 1 == steps) {
             std::cout << "step " << step << " loss "
@@ -62,7 +61,8 @@ int main() {
     }
 
     const rash::Tensor newInput({5}, {1, 1}, false, "new input");
-    const auto prediction = model.forward({newInput}, /*train=*/false);
+    model.infer();
+    const auto prediction = model(newInput);
     std::cout << "weight " << parameters[0].fetchData().rawData.front() << '\n';
     std::cout << "bias " << static_cast<double>(parameters[1].fetchData()) << '\n';
     std::cout << "prediction at x=5 " << prediction.fetchData().rawData.front() << '\n';
@@ -79,7 +79,7 @@ bias 1.0000
 prediction at x=5 11.0000
 ```
 
-The logged loss reduces a data snapshot for display. Backward starts each element of `errors` with a gradient of 1, giving the gradient of the sum. The optimizer is constructed outside the loop. Each call to `step()` uses the gradients from backward to update the weight and bias in place. The prediction at `x = 5` passes `false` to run inference with graph recording disabled. Passing `true` records a new graph for the explicit backward call.
+The logged loss reduces a data snapshot for display. Backward starts each element of `errors` with a gradient of 1, giving the gradient of the sum. The optimizer is constructed outside the loop. Each call to `step()` uses the gradients from backward to update the weight and bias in place. Before predicting at `x = 5`, `model.infer()` switches the model and its registered Linear layer to inference mode. Call `model.train()` to resume recording the training graph.
 
 ## Try momentum or Adam
 

@@ -26,6 +26,8 @@ Tutorials = [
     { "Train in batches" = "tutorials/06-batching.md" },
     { "Read dataset files" = "tutorials/07-dataset-files.md" },
     { "Build with neural network layers" = "tutorials/08-layers.md" },
+    { "Choose and combine loss functions" = "tutorials/09-losses.md" },
+    { "Restore a model and evaluate it in batches" = "tutorials/10-checkpoints-and-metrics.md" },
 ]
 
 [[project.nav]]
