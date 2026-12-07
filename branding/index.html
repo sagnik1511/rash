@@ -1929,9 +1929,10 @@
 </code></pre></div>
 <h2 id="animated-ribbon">Animated ribbon<a class="headerlink" href="#animated-ribbon" title="Permanent link">&para;</a></h2>
 <p>The navbar keeps the publishing PNG visible. A transparent animation moves the existing surface texture along one closed weave through all three lobes. The PNG preserves the outline and the crossing edges as the three-second circuit repeats. Reduced motion displays the static art alone.</p>
-<p>The README uses standalone versions that repeat at the same speed. <a href="../assets/brand/ribbon-glacier-mark.webp">Glacier animation</a> · <a href="../assets/brand/ribbon-graphite-mark.webp">Graphite animation</a></p>
-<p>Regenerate both the navbar overlays and the README animations from the repository root with Python 3, FFmpeg with the <code>libwebp_anim</code> encoder, and <code>webpmux</code>.</p>
+<p>The README displays the 512 × 512 animations at 192 × 192, using Glacier in light mode and Graphite in dark mode. Both cycle every three seconds. Readers who prefer reduced motion see the matching PNG. <a href="../assets/brand/ribbon-glacier-readme.webp">Glacier animation</a> · <a href="../assets/brand/ribbon-graphite-readme.webp">Graphite animation</a></p>
+<p>Build the navbar overlays with Python 3, FFmpeg with the <code>libwebp_anim</code> encoder, and <code>webpmux</code>. The README generator also uses NumPy and renders from the original concepts when they are available. It uses the publishing PNGs on a fresh checkout.</p>
 <div class="highlight"><pre><span></span><code>python3<span class="w"> </span>branding/build_ribbon.py
+python3<span class="w"> </span>branding/build_readme_ribbons.py
 </code></pre></div>
 
 
