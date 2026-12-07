@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "../tensor.hpp"
+#include "device_layer.hpp"
 
 namespace rash {
 

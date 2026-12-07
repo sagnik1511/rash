@@ -2,7 +2,7 @@
 
 [Project overview](README.md) · [Architecture](docs/architecture.md) · [Development](docs/development.md) · [Project memory](MEMORY.md)
 
-**RASH** stands for **Robust Algebraic System for Hypercomputing**. It is a high-performance C++ tensor and autograd library for scientific computing. Its headers implement CPU tensors and reverse-mode autodiff. Users compile a program that includes `rash/rash.hpp` and link against a CBLAS provider. The examples use OpenBLAS and build independently. CMake defaults to C++17, supports C++20, and exposes the `RASH::rash` interface target. The optional CUDA target adds device-resident FP64 tensors and a dense training path. See the [CUDA tutorial](docs/tutorials/12-cuda.md).
+**RASH** stands for **Robust Algebraic System for Hypercomputing**. It is a high-performance C++ tensor and autograd library for scientific computing. Its headers implement CPU tensors and reverse-mode autodiff. Users compile a program that includes `rash/rash.hpp` and link against a CBLAS provider. The examples use OpenBLAS and build independently. CMake defaults to C++17, supports C++20, and exposes the `RASH::rash` interface target. The optional CUDA target adds device-resident FP64 tensors and forward and backward for built-in neural network layers. See the [CUDA tutorial](docs/tutorials/12-cuda.md).
 
 ## Where to start
 
@@ -15,7 +15,9 @@
 | Model checkpoints and persistent state | `rash/nn/checkpoint.hpp`, `rash/nn/network.hpp`, and `tests/checkpointTests.cpp` |
 | Convolution, attention, batch normalization, and dropout in `rash::nn` | `rash/nn/convolution/conv2d.hpp`, `rash/nn/attention/multihead.hpp`, `rash/nn/normalization/batchnorm.hpp`, `rash/nn/regularization/dropout.hpp`, and `tests/layerTests.cpp` |
 | Channel-first Conv1d and batched sequence layers | `rash/nn/convolution/conv1d.hpp`, `rash/nn/convolution/convolution.hpp`, `rash/nn/recurrent/`, and `tests/layerTests.cpp` |
-| Parameter updates and optimizer history | `rash/nn/optimizers/optimizer.hpp` and `tests/optimizerTests.cpp` |
+| Parameter updates and optimizer history | `rash/nn/optimizers/optimizer.hpp`, `rash/nn/optimizers/state.hpp`, and `tests/optimizerTests.cpp` |
+| CPU and CUDA gradient clipping | `rash/nn/optimizers/gradient_clipping.hpp` and `tests/optimizerTests.cpp` |
+| CUDA layer dispatch and kernels | `rash/nn/device_layer.hpp`, `rash/backend/cuda_layers.cu`, `rash/backend/cuda_recurrent.cu`, and `tests/cudaTensorTests.cpp` |
 | Spatial max and average pooling | `rash/nn/pooling/pool2d.hpp` and `tests/layerTests.cpp` |
 | Adaptive pooling, shape layers, and token embeddings | `rash/nn/pooling/adaptive_avg_pool2d.hpp`, `rash/nn/shape/flatten.hpp`, and `rash/nn/embedding/embedding.hpp` |
 | Differentiable spatial resize and reshape layers | `rash/nn/spatial/resize2d.hpp`, `rash/nn/shape/reshape.hpp`, and `rash/detail/resize_coordinates.hpp` |

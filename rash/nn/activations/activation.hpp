@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "../../tensor.hpp"
+#include "../device_layer.hpp"
 
 namespace rash {
 /**
@@ -109,6 +110,16 @@ class ReLU : public Activation {
 
 namespace detail {
 
+#ifdef RASH_ENABLE_CUDA
+inline Tensor cudaActivation(const Tensor& input, const char* tag, cuda::Activation kind, double slope = 0.0) {
+    return nn::device_detail::unary(input, input.shape(), tag, [&](auto& output, bool) {
+        cuda::activation(input.impl->deviceData(), output, kind, slope);
+    }, [kind, slope](const TensorImpl& node, const auto& incoming, auto& dx) {
+        cuda::activationBackward(node.prev[0]->deviceData(), node.deviceData(), incoming, dx, kind, slope);
+    });
+}
+#endif
+
 template <typename Forward, typename Derivative>
 Tensor pointwiseActivation(const Tensor& t, const char* tag, Forward forward, Derivative derivative) {
     Tensor out(TensorMeta::transform(t.impl->hostData(), forward), recordOperation(t.impl->requiresGrad), tag);
@@ -134,6 +145,9 @@ Tensor pointwiseActivation(const Tensor& t, const char* tag, Forward forward, De
 class Sigmoid : public Activation {
    public:
     Tensor forward(const Tensor& t) override {
+#ifdef RASH_ENABLE_CUDA
+        if (t.device_idx() >= 0) return detail::cudaActivation(t, "sigmoid", detail::cuda::Activation::sigmoid);
+#endif
         return detail::pointwiseActivation(
             t, "sigmoid",
             [](double value) {
@@ -148,6 +162,9 @@ class Sigmoid : public Activation {
 class Tanh : public Activation {
    public:
     Tensor forward(const Tensor& t) override {
+#ifdef RASH_ENABLE_CUDA
+        if (t.device_idx() >= 0) return detail::cudaActivation(t, "tanh", detail::cuda::Activation::tanh);
+#endif
         return detail::pointwiseActivation(
             t, "tanh", [](double value) { return std::tanh(value); },
             [](double, double output) { return 1.0 - output * output; });
@@ -161,6 +178,9 @@ class LeakyReLU : public Activation {
 
     Tensor forward(const Tensor& t) override {
         const double slope = negativeSlope_;
+#ifdef RASH_ENABLE_CUDA
+        if (t.device_idx() >= 0) return detail::cudaActivation(t, "leaky_relu", detail::cuda::Activation::leakyRelu, slope);
+#endif
         return detail::pointwiseActivation(
             t, "leaky_relu", [slope](double value) { return value > 0.0 ? value : slope * value; },
             [slope](double input, double) { return input > 0.0 ? 1.0 : slope; });
@@ -176,17 +196,28 @@ class Softmax : public Activation {
     explicit Softmax(int axis = -1) : axis_(axis) {}
 
     Tensor forward(const Tensor& t) override {
-        const auto& input = t.impl->hostData();
-        const int axis = axis_ < 0 ? axis_ + input.ndim() : axis_;
-        if (axis < 0 || axis >= input.ndim()) {
+        const auto& dimensions = *t.impl;
+        const int axis = axis_ < 0 ? axis_ + dimensions.ndim() : axis_;
+        if (axis < 0 || axis >= dimensions.ndim()) {
             throw std::out_of_range("Softmax axis is out of range");
         }
 
-        auto shape = input.shape();
+        auto shape = dimensions.shape();
         Slices slices{static_cast<std::size_t>(shape[axis]), 1};
-        for (int dim = axis + 1; dim < input.ndim(); ++dim) {
+        for (int dim = axis + 1; dim < dimensions.ndim(); ++dim) {
             slices.stride *= shape[dim];
         }
+#ifdef RASH_ENABLE_CUDA
+        if (t.device_idx() >= 0) {
+            const int width = shape[axis];
+            return nn::device_detail::unary(t, std::move(shape), "softmax", [&](auto& output, bool) {
+                detail::cuda::softmax(t.impl->deviceData(), output, width, slices.stride);
+            }, [width, slices](const TensorImpl& node, const auto& incoming, auto& dx) {
+                detail::cuda::softmaxBackward(node.deviceData(), incoming, dx, width, slices.stride);
+            });
+        }
+#endif
+        const auto& input = t.impl->hostData();
         TensorMeta values(std::move(shape));
         slices.forEach(values.rawData.size(), [&](std::size_t start) {
             double maxValue = input.rawData[start];

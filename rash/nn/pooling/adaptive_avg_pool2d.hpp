@@ -70,12 +70,19 @@ class AdaptiveAvgPool2d final : public Network {
     }
 
     Tensor forwardImpl(const Tensor& input, bool) override {
-        const auto& data = input.impl->hostData();
-        if (data.ndim() != 4 || data.size(2) <= 0 || data.size(3) <= 0) {
+        const auto& dimensions = *input.impl;
+        if (dimensions.ndim() != 4 || dimensions.size(2) <= 0 || dimensions.size(3) <= 0) {
             throw std::invalid_argument("AdaptiveAvgPool2d expects [N, C, H, W] with positive spatial dimensions");
         }
-        const Geometry geometry{data.size(2), data.size(3), output_,
-                                static_cast<std::size_t>(data.size(0)) * data.size(1)};
+        const Geometry geometry{dimensions.size(2), dimensions.size(3), output_,
+                                static_cast<std::size_t>(dimensions.size(0)) * dimensions.size(1)};
+#ifdef RASH_ENABLE_CUDA
+        if (input.device_idx() >= 0) {
+            return device_detail::spatial(input, {dimensions.size(0), dimensions.size(1), output_[0], output_[1]},
+                                          {geometry.height, geometry.width, output_[0], output_[1], 0, 0, 0, 0, 0, 0}, device_detail::cuda::SpatialTransform::adaptiveAvgPool, "adaptive_avg_pool2d");
+        }
+#endif
+        const auto& data = input.impl->hostData();
         TensorMeta values({data.size(0), data.size(1), output_[0], output_[1]});
         geometry.eachBin([&](std::size_t index, std::size_t base, Window rows, Window columns) {
             double sum = 0.0;

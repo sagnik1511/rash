@@ -42,7 +42,7 @@ class Flatten final : public Network {
 
     Tensor forwardImpl(const Tensor& input, bool) override {
         auto shape = input.shape();
-        if (shape.empty() && !input.impl->hostData().rawData.empty()) shape.push_back(1);
+        if (shape.empty() && input.impl->elements() != 0) shape.push_back(1);
         const int rank = static_cast<int>(shape.size());
         const int start = shape_detail::axisIndex(startDim_, rank);
         const int end = shape_detail::axisIndex(endDim_, rank);

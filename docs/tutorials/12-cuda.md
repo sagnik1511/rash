@@ -2,7 +2,7 @@
 
 [Tutorials](index.md) · [Device API](../api/devices.md#devices-and-detached-data)
 
-RASH has an optional FP64 CUDA backend for a dense network built from `Linear`, `ReLU`, mean squared error, and SGD with zero momentum. It runs the forward and backward computations, gradient accumulation, and parameter updates on the GPU. The CPU scheduler still determines the order of backward operations.
+RASH has an optional FP64 CUDA backend for all built-in neural network layers and activations. A model can run forward, mean squared error or multiclass cross-entropy, backward, gradient clipping, and SGD or Adam on GPU buffers. The CPU scheduler determines backward order. See [CUDA layer coverage](../api/devices.md#cuda-layer-coverage) for supported calls and per-layer details.
 
 ## When CUDA helps
 
@@ -14,51 +14,53 @@ In this sweep, the resident run placed inputs and targets on the GPU before timi
 
 ## Where the work runs
 
-![The CPU prepares batches and schedules the autograd graph. Model parameters, activations, and gradients stay in GPU memory during the step. Upload and host reads cross the device boundary.](../diagrams/cuda-training-placement.svg)
+![The CPU prepares batches and schedules the autograd graph. Model parameters, activations, gradients, and optimizer history stay in GPU memory during the step. Upload and host reads cross the device boundary.](../diagrams/cuda-training-placement.svg)
 
-Move the model once, then upload each input batch and target batch from `TensorDataLoader` as needed. The forward pass, loss, gradient calculations, and plain SGD updates operate on device buffers. Keep intermediate tensors on that device and fetch a snapshot when you need a metric, a prediction, or a loss value for logging. Uploads and host reads can wait on the CUDA stream, so a read in every training step changes the measured latency.
+Move the model once, then upload each input batch and target batch from `TensorDataLoader` as needed. The optimizer keeps shared parameter handles and applies its updates to the same device storage used by the model. The forward pass, loss, gradient calculations, and optimizer updates operate on device buffers. SGD velocity and Adam moments and bias corrections stay on CUDA between updates. Keep intermediate tensors on that device and fetch a snapshot when you need a metric, a prediction, or a loss value for logging. Uploads and host reads can wait on the CUDA stream, so a read in every training step changes the measured latency.
 
 ## Move the model and batch
 
-Call `to_gpu()` on the model and tensors to select the first visible CUDA GPU. Pass the same explicit index to all of them to use another device. Each model invocation uses one device. `Network::to_gpu()` moves registered parameters and buffers recursively, and existing tensor aliases see the move. Switching between GPUs currently stages the data through host memory.
+Call `to_gpu()` on the model and tensors to select the first visible CUDA GPU. Pass the same explicit index to all of them to use another device. Each model invocation uses one device. `Network::to_gpu()` moves registered parameters and buffers recursively, and existing tensor aliases see the move. Switching between GPUs stages the data through host memory. For classification, prepare class indices batch by batch and upload them alongside the inputs. The model can then compute the loss and update its weights without a host readback inside the step.
 
 ```cpp
-#include <iomanip>
 #include <iostream>
 #include <string_view>
 
 #include "rash/nn.hpp"
 
 int main(int argc, char** argv) {
-    if (argc > 2 || (argc == 2 && std::string_view(argv[1]) != "gpu")) {
+    const bool gpu = argc == 2 && std::string_view(argv[1]) == "gpu";
+    if (argc != 1 && !gpu) {
         std::cerr << "Usage: cuda-example [gpu]\n";
         return 1;
     }
 
-    rash::nn::Linear model(1, 1);
-    model.weight().updateData(rash::TensorMeta({0}, {1, 1}));
-    rash::Tensor batch({-1, 0, 1}, {3, 1}, false, "inputs");
-    rash::Tensor targets({-1, 1, 3}, {3, 1}, false, "targets");
+    rash::nn::Linear model(1, 2);
+    model.weight().updateData(rash::TensorMeta({0.0, 0.0}, {1, 2}));
+    rash::Tensor batch({-2, -1, 1, 2}, {4, 1}, false, "inputs");
+    rash::nn::criterion::CrossEntropyLabels labels({0, 0, 1, 1}, 2);
 
-    if (argc == 2) {
+    if (gpu) {
         model.to_gpu();
         batch.to_gpu();
-        targets.to_gpu();
+        labels.to_gpu();
     }
 
     model.train();
-    rash::nn::SGD optimizer(model.parameters(), 0.3);
-    for (int step = 0; step < 40; ++step) {
+    rash::nn::Adam optimizer(model.parameters(), 0.1);
+    // Momentum SGD is also supported using SGD(model.parameters(), 0.1, 0.9).
+    for (int step = 0; step < 60; ++step) {
         optimizer.zeroGrad();
-        auto loss = rash::nn::criterion::meanSquaredError(model(batch), targets);
+        auto loss = rash::nn::criterion::crossEntropy(model(batch), labels);
         loss.backward();
         optimizer.step();
     }
 
     model.infer();
-    const rash::TensorMeta predictions = model(batch).detach();
-    std::cout << std::fixed << std::setprecision(3);
-    for (const double value : predictions.rawData) std::cout << value << '\n';
+    const rash::TensorMeta logits = model(batch).detach();
+    for (int row = 0; row < 4; ++row) {
+        std::cout << (logits.rawData[2 * row + 1] > logits.rawData[2 * row]) << '\n';
+    }
 }
 ```
 
@@ -73,14 +75,14 @@ c++ -std=c++20 -O2 -DRASH_ENABLE_CUDA -I. $(pkg-config --cflags-only-I openblas)
 OPENBLAS_NUM_THREADS=1 build/cuda-example gpu
 ```
 
-The example prints `-1.000`, `1.000`, and `3.000` on separate lines.
+The example prints predicted classes `0`, `0`, `1`, and `1` on separate lines.
 
 | Situation | Handling |
 | --- | --- |
 | Select a device | Use `to_gpu(index)` for the model, inputs, and targets. Check a tensor with `device_idx()`, which returns `-1` on CPU. |
 | Read a value | `detach()` waits for the copy and returns an owning CPU `TensorMeta`. Use it for CPU metrics. `fetchData()` and `fetchGrad()` also return host snapshots. The original tensor keeps its device and gradient tracking. |
 | Change device or save a checkpoint | Move model state and batches between training steps, after backward has consumed the current graph. Call `model.to_cpu()` for the current checkpoint routines. |
-| Use CPU-only operations | Convolution, cross entropy, Adam, and general tensor arithmetic currently require CPU tensors. Keep a model using these operations on the CPU. Unsupported CUDA operations and mixed-device operands report errors. |
+| Compose layers and tensor operations | Use the [supported layer and training APIs](../api/devices.md#cuda-layer-coverage) for a GPU-resident graph. See the [loss API](../api/training.md#loss-functions) for placement requirements. Most general tensor arithmetic still requires CPU tensors. |
 | Build for an NVIDIA runtime | Use `RASH_ENABLE_CUDA=ON` with CUDA Toolkit 12 or newer and a device that supports stream-ordered allocation. A CPU build reports an error on `to_gpu()`. |
 
 ## Test and benchmark on Kaggle
@@ -101,14 +103,44 @@ cmake -S . -B build/kaggle-cuda \
   -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=20 \
   -DCMAKE_CUDA_ARCHITECTURES="$arch" \
   -DRASH_ENABLE_CUDA=ON -DRASH_BUILD_BACKEND_BENCHMARK=ON -DBUILD_TESTING=ON
-cmake --build build/kaggle-cuda --target cudaTensorTests rashBackendBench --parallel 2
+cmake --build build/kaggle-cuda --target cudaTensorTests rashBackendBench rashLayerBench rashTrainingBench --parallel 2
 ./build/kaggle-cuda/cudaTensorTests
 
 python3 benchmarks/compare_backends.py build/kaggle-cuda/rashBackendBench \
   --batch 128 --width 256 --steps 40 --repeats 5 --cpu-threads 1 --device 0
 ```
 
-On an image without OpenBLAS development files, install `libopenblas-dev` and `pkg-config` before configuring. The CUDA test compares predictions, losses, and gradients with the CPU path. With more than one visible GPU, it also exercises migration to the second device.
+On an image without OpenBLAS development files, install `libopenblas-dev` and `pkg-config` before configuring. The suite checks device placement, outputs, parameter and input gradients, attention modes, recurrent state gradients, and end-to-end classifier updates with Adam and momentum SGD. With two visible GPUs it also checks moving tensors, model state, and optimizer history to the second device.
+
+## Benchmark classification training
+
+Run these commands after building the Kaggle targets. Use the same batch size, width, and class count for CPU and CUDA. CUDA uploads the batch and prepared class indices before timing. The measured loop includes forward, cross-entropy, backward, and the optimizer update, with one final loss readback after timing.
+
+```bash
+export OPENBLAS_NUM_THREADS=1
+for optimizer in adam momentum; do
+  build/kaggle-cuda/rashTrainingBench cpu "$optimizer" 100 256 128 256
+  build/kaggle-cuda/rashTrainingBench cuda "$optimizer" 100 256 128 256
+done
+```
+
+## Profile individual layers
+
+Use `rashLayerBench` to time the same resident workload on CPU and CUDA. The timer includes forward and, in training mode, gradient reset and backward. The process reads the last output after timing. Embedding's immediate ID validation still waits for a device flag within each forward call.
+
+```bash
+export OPENBLAS_NUM_THREADS=1
+for layer in conv-tile attention-causal-long lstm batchnorm; do
+  for mode in train eval; do
+    for backend in cpu cuda; do
+      printf '%s %s %s ' "$layer" "$mode" "$backend"
+      build/kaggle-cuda/rashLayerBench "$layer" "$mode" "$backend"
+    done
+  done
+done
+```
+
+The probe prints total milliseconds, step count, a checksum, and host peak RSS. Compare the checksums within floating-point tolerance. For Dropout, CPU and CUDA use different random masks. The [performance page](../performance.md#cuda-layer-expansion) records the local CPU comparison and the status of GPU measurements.
 
 ## Test and benchmark in Colab
 

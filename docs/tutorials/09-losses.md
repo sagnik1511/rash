@@ -11,6 +11,8 @@ Each function in `rash::nn::criterion` returns a scalar mean you can pass to `ba
 | Binary or multilabel classification | `binaryCrossEntropyWithLogits` | Tensor with one value in `[0, 1]` per logit |
 | One class per example | `crossEntropy` | One zero-based class index per row of logits |
 
+Mean squared error and multiclass cross-entropy also support CUDA. The [CUDA tutorial](12-cuda.md#move-the-model-and-batch) shows how to prepare class indices and train with Adam or momentum SGD on the device.
+
 ## Backpropagate once through a weighted objective
 
 The first part of this program combines MSE and MAE on the same predictions. The second part shows how to call the two classification losses on raw logits. Save the program as `build/tutorials/losses.cpp`.

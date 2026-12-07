@@ -27,11 +27,11 @@ class GroupNorm final : public normalization_detail::Normalization {
     }
 
     Tensor forwardImpl(const Tensor& input, bool) override {
-        const auto& data = input.impl->hostData();
+        const auto& data = *input.impl;
         if (data.ndim() < 2 || data.size(1) != channels_) {
             throw std::invalid_argument("GroupNorm expects [N, C, ...] with the configured channel count");
         }
-        const auto spatial = data.rawData.empty() ? 1 : data.rawData.size() / data.size(0) / channels_;
+        const auto spatial = data.elements() == 0 ? 1 : data.elements() / data.size(0) / channels_;
         const auto width = static_cast<std::size_t>(channels_ / groups_) * spatial;
         return normalize(input, {width, spatial, static_cast<std::size_t>(channels_)}, "groupnorm");
     }

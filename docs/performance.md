@@ -1755,3 +1755,96 @@ callgrind_annotate --inclusive=yes build/profile/cpu-train-transfer.callgrind
 ```
 
 The run covers the dense FP64 training path and in-memory batch preparation. Long-run CUDA memory stability, CUDA C++17, a multithreaded CPU comparison, and real-data training remain open.
+
+## In-place gradient clipping
+
+Both clipping APIs work on the stored gradients. The CPU probe compares copying gradients with `fetchGrad()`, clipping the copies, and writing them back with `updateGrad()` against clipping in place. The norm versions use the same scaled L2 reduction. Each run clips four tensors with 131,072 doubles each, using a limit of 2. Gradient setup is outside the timer.
+
+| Metric | Details | Snapshot round trip | In place |
+| --- | --- | ---: | ---: |
+| Elapsed time | Global L2 norm | 59.00 ms | <span class="perf-result perf-gain"><strong>55.98 ms</strong> <small>↓ 5.1%</small></span> |
+| Peak RSS | Global L2 norm | 18.14 MiB | <span class="perf-result perf-gain"><strong>12.14 MiB</strong> <small>↓ 33.1%</small></span> |
+| Elapsed time | Per-element value | 8.78 ms | <span class="perf-result perf-gain"><strong>4.49 ms</strong> <small>↓ 48.8%</small></span> |
+| Peak RSS | Per-element value | 18.14 MiB | <span class="perf-result perf-gain"><strong>12.14 MiB</strong> <small>↓ 33.1%</small></span> |
+
+Results are medians of seven alternating runs for each method. The probe timed 50 calls after three warmups, with identical squared-gradient checksums. It used Apple Clang 21, C++20, `-O3 -DNDEBUG`, and one OpenBLAS thread on macOS arm64.
+
+The CUDA norm path reuses up to 16 KiB for partial reductions within a call and synchronizes once to read two doubles. CUDA value clipping queues one kernel per active gradient and uses the existing gradient buffers. NVIDIA execution and profiling of these new clipping paths remain pending.
+
+**Testing commands**
+
+```sh
+mkdir -p build/profile
+"${CXX:-c++}" -std=c++20 -O3 -DNDEBUG -I. \
+  benchmarks/gradientClipProfile.cpp $(pkg-config --cflags-only-I --libs openblas) \
+  -o build/profile/gradient-clip
+for method in norm value; do
+  OPENBLAS_NUM_THREADS=1 build/profile/gradient-clip "$method" snapshot
+  OPENBLAS_NUM_THREADS=1 build/profile/gradient-clip "$method" in-place
+done
+```
+
+The command prints elapsed milliseconds, peak RSS bytes on macOS, and a checksum for the clipped gradients.
+
+## CUDA layer expansion
+
+The new layer dispatches preserve the CPU kernels. On CUDA, attention reuses the score allocation for Softmax, direct convolution avoids an unfolded input buffer, and Dropout regenerates its mask from a saved seed. Recurrent layers batch the input projections across steps and keep the hidden and cell gradient carries on the device. Recurrent workspace grows with batch, sequence length, and gate width. Dense attention stores a score per query and key for every head.
+
+The table reports CPU-only medians from seven alternating runs per workload, with the same benchmark source compiled against the working tree before this change and against the final implementation. Both builds used Apple Clang 21, C++20, `-O3 -DNDEBUG`, and one OpenBLAS 0.3.29 thread on macOS arm64. The sampled checksums matched.
+
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Elapsed time | Conv2d, training | 127.85 ms | <span class="perf-result perf-slight-loss">128.28 ms</span> |
+| Peak RSS | Conv2d, training | 3.66 MiB | 3.66 MiB |
+| Elapsed time | Causal attention, training | 223.38 ms | <span class="perf-result perf-slight-gain"><strong>223.27 ms</strong></span> |
+| Peak RSS | Causal attention, training | 7.27 MiB | <span class="perf-result perf-slight-loss">7.28 MiB</span> |
+| Elapsed time | Lstm, training | 119.30 ms | <span class="perf-result perf-slight-gain"><strong>118.84 ms</strong></span> |
+| Peak RSS | Lstm, training | 3.36 MiB | 3.36 MiB |
+| Elapsed time | BatchNorm, training | 51.78 ms | <span class="perf-result perf-slight-gain"><strong>51.61 ms</strong></span> |
+| Peak RSS | BatchNorm, training | 3.52 MiB | <span class="perf-result perf-slight-loss">3.55 MiB</span> |
+| Elapsed time | Reshape, inference | 0.98 ms | <span class="perf-result perf-slight-gain"><strong>0.97 ms</strong></span> |
+| Peak RSS | Reshape, inference | 2.56 MiB | 2.56 MiB |
+
+The largest absolute timing difference was 0.46 ms over a complete run. Peak host RSS differed by at most 0.03 MiB across these cases.
+
+**Testing commands**
+
+```sh
+mkdir -p build/profile
+"${CXX:-c++}" -std=c++20 -O3 -DNDEBUG -I. \
+  benchmarks/layerProfile.cpp $(pkg-config --cflags-only-I --libs openblas) \
+  -o build/profile/layers
+export OPENBLAS_NUM_THREADS=1
+for layer in conv-tile attention-causal-long lstm batchnorm; do
+  build/profile/layers "$layer" train
+done
+build/profile/layers reshape eval
+```
+
+Use the [resident layer commands](tutorials/12-cuda.md#profile-individual-layers) to collect CUDA and CPU timings from the same NVIDIA build. GPU timings and device-memory measurements are pending.
+
+## CUDA classification with stateful optimizers
+
+Cross-entropy reduces each row on-device and saves its logits derivative only when backward is tracked. The loss callback scales and reuses that buffer, or adds its scaled values directly to an accumulated gradient. Prepared class indices upload once per batch. Adam updates its moments and weights in one kernel per parameter using alternating device slots for the beta powers. Momentum SGD updates velocity and weights together. Both use a cleared gradient as zero without writing a zero-filled gradient array.
+
+The CPU comparison uses the same benchmark source with the pre-change and updated library headers. These are medians from seven alternating runs per optimizer on macOS arm64, with Apple Clang 21, C++20, `-O3 -DNDEBUG`, and one OpenBLAS 0.3.29 thread. Each run times 1,200 classification steps after 10 warmups with batch 128, input width 32, and 128 classes. Final losses matched.
+
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Elapsed time | Adam | 659.07 ms | <span class="perf-result perf-slight-loss">675.44 ms</span> |
+| Peak host RSS | Adam | 3.25 MiB | <span class="perf-result perf-slight-gain"><strong>3.22 MiB</strong></span> |
+| Elapsed time | Momentum SGD | 571.77 ms | <span class="perf-result perf-slight-gain"><strong>552.00 ms</strong></span> |
+| Peak host RSS | Momentum SGD | 3.20 MiB | <span class="perf-result perf-slight-gain"><strong>3.16 MiB</strong></span> |
+
+**Testing commands**
+
+```sh
+cmake -S . -B build/classification-profile -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_CXX_STANDARD=20 -DRASH_BUILD_BACKEND_BENCHMARK=ON
+cmake --build build/classification-profile --target rashTrainingBench
+for optimizer in adam momentum; do
+  OPENBLAS_NUM_THREADS=1 build/classification-profile/rashTrainingBench cpu "$optimizer" 1200
+done
+```
+
+The [Kaggle benchmark](tutorials/12-cuda.md#benchmark-classification-training) measures the same stages on NVIDIA hardware. GPU timings and device-memory measurements are pending.

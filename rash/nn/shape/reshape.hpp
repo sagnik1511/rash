@@ -44,7 +44,7 @@ class Reshape final : public Network {
     int knownSize_ = 1;
 
     Tensor forwardImpl(const Tensor& input, bool) override {
-        const auto count = input.impl->hostData().rawData.size();
+        const auto count = input.impl->elements();
         const auto knownSize = static_cast<std::size_t>(knownSize_);
         if (inferred_ == shape_.size()) {
             if (count != knownSize) throw std::invalid_argument("Reshape must preserve the element count");

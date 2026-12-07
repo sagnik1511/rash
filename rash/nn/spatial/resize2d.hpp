@@ -66,12 +66,21 @@ class Resize2d final : public Network {
     }
 
     Tensor forwardImpl(const Tensor& input, bool) override {
-        const auto& source = input.impl->hostData();
+        const auto& source = *input.impl;
         if (source.ndim() != 4 || source.size(2) <= 0 || source.size(3) <= 0) {
             throw std::invalid_argument("Resize2d expects [N, C, H, W] with positive spatial dimensions");
         }
         if (source.size(2) == size_[0] && source.size(3) == size_[1]) return input.reshape(source.shape());
-        return mode_ == Mode::Nearest ? resize<true>(input, source) : resize<false>(input, source);
+#ifdef RASH_ENABLE_CUDA
+        if (input.device_idx() >= 0) {
+            const auto kind = mode_ == Mode::Nearest ? device_detail::cuda::SpatialTransform::nearest
+                                                    : device_detail::cuda::SpatialTransform::bilinear;
+            return device_detail::spatial(input, {source.size(0), source.size(1), size_[0], size_[1]},
+                                         {source.size(2), source.size(3), size_[0], size_[1], 0, 0, 0, 0, 0, 0}, kind, "resize2d");
+        }
+#endif
+        const auto& values = source.hostData();
+        return mode_ == Mode::Nearest ? resize<true>(input, values) : resize<false>(input, values);
     }
 
     template <bool Nearest>

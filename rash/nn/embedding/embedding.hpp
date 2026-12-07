@@ -46,12 +46,32 @@ class Embedding final : public Network {
     std::size_t offset(int index) const { return static_cast<std::size_t>(index) * dimensions_; }
 
     Tensor forwardImpl(const Tensor& input, bool) override {
-        const auto& indices = input.impl->hostData();
-        if (indices.ndim() == 0 && indices.rawData.empty()) {
+        const auto& dimensions = *input.impl;
+        if (dimensions.ndim() == 0 && dimensions.elements() == 0) {
             throw std::invalid_argument("Embedding requires an initialized token tensor");
         }
-        auto shape = indices.shape();
+        auto shape = dimensions.shape();
         shape.push_back(dimensions_);
+#ifdef RASH_ENABLE_CUDA
+        device_detail::requireDevice(input.device_idx(), {&weight_});
+        if (input.device_idx() >= 0) {
+            auto tokens = std::make_shared<device_detail::cuda::Buffer>();
+            return device_detail::layer(std::move(shape), input.device_idx(), "embedding", {weight_.impl},
+                                        [&](auto& output, bool track) {
+                device_detail::cuda::embedding(input.impl->deviceData(), weight_.impl->deviceData(),
+                                               output, vocabularySize_, dimensions_);
+                if (track) {
+                    *tokens = device_detail::cuda::Buffer(input.device_idx(), dimensions.elements());
+                    device_detail::cuda::copy(input.impl->deviceData(), *tokens);
+                }
+            }, [tokens, width = dimensions_, padding = paddingIndex_](const TensorImpl& node, const auto& incoming) {
+                device_detail::Gradients gradients(node.prev);
+                if (auto* dw = gradients[0]) device_detail::cuda::embeddingBackward(*tokens, incoming, *dw, width, padding);
+                gradients.accumulate();
+            });
+        }
+#endif
+        const auto& indices = input.impl->hostData();
         TensorMeta values(std::move(shape));
         const bool track = detail::recordOperation(weight_.impl->requiresGrad);
         std::vector<int> rows(track ? indices.rawData.size() : 0);

@@ -14,6 +14,7 @@
 #include "nn/normalization/fold_batchnorm.hpp"
 #include "nn/normalization/groupnorm.hpp"
 #include "nn/normalization/layernorm.hpp"
+#include "nn/optimizers/gradient_clipping.hpp"
 #include "nn/optimizers/optimizer.hpp"
 #include "nn/pooling/adaptive_avg_pool2d.hpp"
 #include "nn/pooling/pool2d.hpp"

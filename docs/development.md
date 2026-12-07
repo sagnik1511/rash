@@ -88,6 +88,10 @@ cmake --build build/sanitized --target tensorMetaTests tensorTests tensorRegress
 ctest --test-dir build/sanitized -L '^tensor$' --output-on-failure
 ```
 
+## Test CUDA layers
+
+With an NVIDIA runtime, configure with `-DRASH_ENABLE_CUDA=ON`, then build and run `cudaTensorTests`. This suite compares layer outputs, input and parameter gradients, and a composed training step against CPU results. It exercises train and inference modes, recurrent state, and invalid mixed-device calls. See the [Kaggle commands](tutorials/12-cuda.md#test-and-benchmark-on-kaggle).
+
 ## Compact build verification
 
 Fresh CMake builds enable compact linking for executables that link `RASH::rash` on supported macOS, Linux, and MinGW toolchains. The Makefile enables it on the same platforms. Use `-DRASH_SMALL_BINARIES=OFF` or `SMALL=0` when you need linker symbols for debugging.

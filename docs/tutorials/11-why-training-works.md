@@ -49,7 +49,16 @@ Use **Play**, **Next**, or the step slider to watch RASH record `Linear → MSE 
 
 [Open the animation on its own](../diagrams/quadratic-training-step.html).
 
-The RASH `SGD` step subtracts the learning rate times the gradient from each parameter. Enable the clipping comparison to see an extra, illustrative step that limits each gradient to `[−2, 2]` before SGD. With clipping, both first updates are `+1`, giving `w = 1` and `b = 2`. Gradient clipping limits the values used for the update. Clamping the weights or biases themselves would impose a range on the parameters after the update.
+Use the control to compare SGD with raw gradients, value clipping at ±2, or a global L2 norm limit of 2. Value clipping changes the first gradients to `[-2, -2]`, giving `w = 1` and `b = 2` after the update. Norm clipping measures the combined size, about 4.4340, then scales both gradients by `2 / 4.4340`. The resulting gradients are about `[-1.2279, -1.5787]`, giving `w = 0.6139` and `b = 1.7894`.
+
+To try the comparison in C++, put one of these calls between `loss.backward()` and `optimizer.step()` in the example below. The documented output uses the raw gradients.
+
+```cpp
+rash::nn::clipGradNorm(readout.parameters(), 2.0);
+// Alternatively, use rash::nn::clipGradValue(readout.parameters(), 2.0).
+```
+
+[Clipping parameters, return values, and device behavior](../api/training.md#gradient-clipping)
 
 ## Repeating the update brings the weights near the minimum
 

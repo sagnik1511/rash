@@ -31,7 +31,24 @@ class Dropout final : public Network {
         if (!train || probability_ == 0.0) return input;
 
         const auto& parent = input.impl;
-        if (parent->hostData().ndim() == 0) throw std::invalid_argument("Dropout requires an initialized tensor");
+        if (parent->ndim() == 0) throw std::invalid_argument("Dropout requires an initialized tensor");
+#ifdef RASH_ENABLE_CUDA
+        if (input.device_idx() >= 0) {
+            const double probability = probability_;
+            const double scale = probability == 1.0 ? 0.0 : 1.0 / (1.0 - probability);
+            unsigned long long seed = 0;
+            if (scale != 0.0 && parent->elements() != 0) {
+                auto& engine = engine_ ? *engine_ : detail::defaultRandomEngine();
+                const auto upper = static_cast<unsigned long long>(engine()) << 32;
+                seed = upper | engine();
+            }
+            return device_detail::unary(input, input.shape(), "dropout", [&](auto& output, bool) {
+                device_detail::cuda::dropout(parent->deviceData(), output, seed, probability, scale);
+            }, [seed, probability, scale](const TensorImpl&, const auto& incoming, auto& dx) {
+                device_detail::cuda::dropout(incoming, dx, seed, probability, scale);
+            });
+        }
+#endif
         const bool track = detail::recordOperation(parent->requiresGrad);
         TensorMeta values(parent->hostData().shape());
         const double scale = probability_ == 1.0 ? 0.0 : 1.0 / (1.0 - probability_);

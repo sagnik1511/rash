@@ -1,6 +1,8 @@
-#include "cuda.hpp"
+#include "cuda_layers.hpp"
+#include "cuda_internal.cuh"
 
 #include <algorithm>
+#include <cmath>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
@@ -9,36 +11,16 @@
 #include <cublas_v2.h>
 #include <cuda_runtime.h>
 
+#include "../detail/gradient_norm.hpp"
+
 namespace rash::detail::cuda {
 namespace {
-
-constexpr int threads = 256;
-
-void check(cudaError_t status) {
-    if (status != cudaSuccess) throw std::runtime_error(std::string("CUDA: ") + cudaGetErrorString(status));
-}
 
 void check(cublasStatus_t status) {
     if (status != CUBLAS_STATUS_SUCCESS) {
         throw std::runtime_error("cuBLAS failed with status " + std::to_string(static_cast<int>(status)));
     }
 }
-
-class Device {
-public:
-    explicit Device(int index) {
-        check(cudaGetDevice(&previous_));
-        if (previous_ != index) {
-            check(cudaSetDevice(index));
-            restore_ = true;
-        }
-    }
-    ~Device() { if (restore_) cudaSetDevice(previous_); }
-
-private:
-    int previous_;
-    bool restore_ = false;
-};
 
 struct BlasHandles {
     std::unordered_map<int, cublasHandle_t> handles;
@@ -68,23 +50,47 @@ struct BlasHandles {
     }
 };
 
-int blocks(std::size_t count) {
-    return static_cast<int>(std::min<std::size_t>(1024, (count + threads - 1) / threads));
+__device__ GradientNorm reduceNorm(GradientNorm value, double* scales, double* squares) {
+    scales[threadIdx.x] = value.scale;
+    squares[threadIdx.x] = value.squares;
+    __syncthreads();
+    for (int width = threads / 2; width > 0; width /= 2) {
+        if (threadIdx.x < width) {
+            value.merge({scales[threadIdx.x + width], squares[threadIdx.x + width]});
+            scales[threadIdx.x] = value.scale;
+            squares[threadIdx.x] = value.squares;
+        }
+        __syncthreads();
+    }
+    return value;
 }
 
-template <class Operation>
-__global__ void foreachElement(std::size_t count, Operation operation) {
+__global__ void gradientNormPartials(const double* gradient, std::size_t count, double* partials) {
+    __shared__ double scales[threads], squares[threads];
+    GradientNorm value{0.0, 0.0};
     for (std::size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < count; i += blockDim.x * gridDim.x) {
-        operation(i);
+        value.add(gradient[i]);
+    }
+    const auto blockNorm = reduceNorm(value, scales, squares);
+    if (threadIdx.x == 0) {
+        partials[2 * blockIdx.x] = blockNorm.scale;
+        partials[2 * blockIdx.x + 1] = blockNorm.squares;
     }
 }
 
-template <class Operation>
-void launch(const Buffer& output, Operation operation) {
-    if (!output.size()) return;
-    const Device device(output.device());
-    foreachElement<<<blocks(output.size()), threads, 0, cudaStreamLegacy>>>(output.size(), operation);
-    check(cudaGetLastError());
+__global__ void mergeGradientNorm(const double* partials, int count, double* total) {
+    __shared__ double scales[threads], squares[threads];
+    GradientNorm value{0.0, 0.0};
+    for (int i = threadIdx.x; i < count; i += blockDim.x) {
+        value.merge({partials[2 * i], partials[2 * i + 1]});
+    }
+    const auto tensorNorm = reduceNorm(value, scales, squares);
+    if (threadIdx.x == 0) {
+        GradientNorm global{total[0], total[1]};
+        global.merge(tensorNorm);
+        total[0] = global.scale;
+        total[1] = global.squares;
+    }
 }
 
 __global__ void squaredErrorKernel(const double* prediction, const double* target, std::size_t count,
@@ -158,6 +164,38 @@ void fill(Buffer& values, double value) {
     launch(values, [=] __device__ (std::size_t i) { out[i] = value; });
 }
 
+std::size_t gradientNormWorkspaceSize(std::size_t count) {
+    return 2 * static_cast<std::size_t>(blocks(count));
+}
+
+void accumulateGradientNorm(const Buffer& gradient, Buffer& partials, Buffer& total) {
+    if (!gradient.size()) return;
+    const Device current(gradient.device());
+    const int count = blocks(gradient.size());
+    gradientNormPartials<<<count, threads, 0, cudaStreamLegacy>>>(
+        gradient.data(), gradient.size(), partials.data());
+    check(cudaGetLastError());
+    mergeGradientNorm<<<1, threads, 0, cudaStreamLegacy>>>(partials.data(), count, total.data());
+    check(cudaGetLastError());
+}
+
+void rescaleGradient(Buffer& gradient, double divisor, double multiplier) {
+    auto* values = gradient.data();
+    if (divisor == 1.0) {
+        launch(gradient, [=] __device__ (std::size_t i) { values[i] *= multiplier; });
+    } else {
+        launch(gradient, [=] __device__ (std::size_t i) { values[i] = (values[i] / divisor) * multiplier; });
+    }
+}
+
+void clipGradientValue(Buffer& gradient, double limit) {
+    auto* values = gradient.data();
+    launch(gradient, [=] __device__ (std::size_t i) {
+        const double value = values[i];
+        values[i] = value < -limit ? -limit : value > limit ? limit : value;
+    });
+}
+
 void copy(const Buffer& input, Buffer& output) {
     if (!output.size()) return;
     const Device current(output.device());
@@ -178,21 +216,88 @@ void scale(const Buffer& input, Buffer& output, const Buffer& scalar) {
     launch(output, [=] __device__ (std::size_t i) { out[i] = source[i] * factor[0]; });
 }
 
-void matmul(const Buffer& a, const Buffer& b, Buffer& output, int rows, int shared,
-            int columns, bool transposeA, bool transposeB) {
-    if (!output.size()) return;
-    if (shared == 0) {
-        fill(output, 0.0);
+void accumulateScaled(const Buffer& input, Buffer& output, const Buffer& scalar) {
+    const auto* source = input.data();
+    const auto* factor = scalar.data();
+    auto* out = output.data();
+    launch(output, [=] __device__ (std::size_t i) { out[i] += source[i] * factor[0]; });
+}
+
+void initializeOptimizerState(Buffer& state, std::size_t zeroValues) {
+    auto* values = state.data();
+    launch(state, [=] __device__ (std::size_t i) { values[i] = i < zeroValues ? 0.0 : 1.0; });
+}
+
+void momentumStep(Buffer& values, const Buffer* gradient, Buffer& velocity, double rate, double momentum) {
+    const auto* grad = gradient ? gradient->data() : nullptr;
+    auto* weights = values.data();
+    auto* history = velocity.data();
+    launch(values, [=] __device__ (std::size_t i) {
+        history[i] = momentum * history[i] + (grad ? grad[i] : 0.0);
+        weights[i] -= rate * history[i];
+    });
+}
+
+void adamStep(Buffer& values, const Buffer* gradient, Buffer& state, bool slot,
+              double rate, double beta1, double beta2, double epsilon) {
+    const auto count = values.size();
+    const auto* grad = gradient ? gradient->data() : nullptr;
+    auto* weights = values.data();
+    auto* moments = state.data();
+    // Every thread reads the old pair. One thread writes the next pair in a disjoint slot.
+    auto* powers = moments + 2 * count;
+    launch(values.device(), std::max<std::size_t>(count, 1), [=] __device__ (std::size_t i) {
+        const double power1 = powers[2 * slot] * beta1;
+        const double power2 = powers[2 * slot + 1] * beta2;
+        if (i == 0) {
+            powers[2 * !slot] = power1;
+            powers[2 * !slot + 1] = power2;
+        }
+        if (i >= count) return;
+        const double g = grad ? grad[i] : 0.0;
+        auto& first = moments[2 * i];
+        auto& second = moments[2 * i + 1];
+        first = beta1 * first + (1.0 - beta1) * g;
+        second = beta2 * second + (1.0 - beta2) * g * g;
+        weights[i] -= rate * (first / (1.0 - power1)) / (sqrt(second / (1.0 - power2)) + epsilon);
+    });
+}
+
+void gemm(int device, const double* a, const double* b, double* output, int rows, int shared,
+          int columns, bool transposeA, bool transposeB, double scale, double accumulate, int planes) {
+    if (!rows || !columns || !planes) return;
+    if (!shared) {
+        launch(device, static_cast<std::size_t>(planes) * rows * columns, [=] __device__ (std::size_t i) {
+            output[i] = accumulate == 0.0 ? 0.0 : accumulate * output[i];
+        });
         return;
     }
-    const Device current(output.device());
+    const Device current(device);
     static thread_local BlasHandles blas;
-    const double one = 1.0, zero = 0.0;
+    const auto opB = transposeB ? CUBLAS_OP_T : CUBLAS_OP_N;
+    const auto opA = transposeA ? CUBLAS_OP_T : CUBLAS_OP_N;
+    const int ldb = transposeB ? shared : columns, lda = transposeA ? rows : shared;
     // Column-major GEMM computes the transpose of the row-major result.
-    check(cublasDgemm(blas.get(output.device()), transposeB ? CUBLAS_OP_T : CUBLAS_OP_N,
-                      transposeA ? CUBLAS_OP_T : CUBLAS_OP_N, columns, rows, shared, &one,
-                      b.data(), transposeB ? shared : columns, a.data(), transposeA ? rows : shared,
-                      &zero, output.data(), columns));
+    if (planes == 1) {
+        check(cublasDgemm(blas.get(device), opB, opA, columns, rows, shared, &scale, b, ldb, a, lda,
+                          &accumulate, output, columns));
+    } else {
+        check(cublasDgemmStridedBatched(blas.get(device), opB, opA, columns, rows, shared, &scale,
+                       b, ldb, static_cast<long long>(shared) * columns, a, lda,
+                       static_cast<long long>(rows) * shared, &accumulate, output, columns,
+                       static_cast<long long>(rows) * columns, planes));
+    }
+}
+
+void matmul(const Buffer& a, const Buffer& b, Buffer& output, int rows, int shared,
+            int columns, bool transposeA, bool transposeB) {
+    gemm(output.device(), a.data(), b.data(), output.data(), rows, shared, columns, transposeA, transposeB);
+}
+
+void batchedMatmul(const Buffer& a, const Buffer& b, Buffer& output, int planes, int rows, int shared,
+                   int columns, bool transposeA, bool transposeB, double scale) {
+    gemm(output.device(), a.data(), b.data(), output.data(), rows, shared, columns,
+         transposeA, transposeB, scale, 0.0, planes);
 }
 
 void addBias(const Buffer& bias, Buffer& output, int columns) {

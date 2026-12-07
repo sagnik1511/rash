@@ -30,6 +30,10 @@ private:
 
 void synchronize(int device);
 void fill(Buffer& values, double value);
+std::size_t gradientNormWorkspaceSize(std::size_t count);
+void accumulateGradientNorm(const Buffer& gradient, Buffer& partials, Buffer& total);
+void rescaleGradient(Buffer& gradient, double divisor, double multiplier);
+void clipGradientValue(Buffer& gradient, double limit);
 void copy(const Buffer& input, Buffer& output);
 void addScaled(const Buffer& input, Buffer& output, double alpha);
 void scale(const Buffer& input, Buffer& output, const Buffer& scalar);
@@ -39,6 +43,12 @@ void addBias(const Buffer& bias, Buffer& output, int columns);
 void sumRows(const Buffer& input, Buffer& output, int rows, int columns);
 void relu(const Buffer& input, Buffer& output, Buffer* mask);
 void reluBackward(const Buffer& mask, const Buffer& incoming, Buffer& gradient);
+void accumulateScaled(const Buffer& input, Buffer& output, const Buffer& scalar);
+void initializeOptimizerState(Buffer& state, std::size_t zeroValues);
+void momentumStep(Buffer& values, const Buffer* gradient, Buffer& velocity, double rate, double momentum);
+void adamStep(Buffer& values, const Buffer* gradient, Buffer& state, bool slot,
+              double rate, double beta1, double beta2, double epsilon);
+
 void meanSquaredError(const Buffer& predictions, const Buffer& targets, Buffer& loss, Buffer* derivative);
 
 }  // namespace rash::detail::cuda

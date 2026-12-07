@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 388" role="img" aria-labelledby="title summary">
   <title id="title">CPU and GPU responsibilities in a RASH training step</title>
-  <desc id="summary">The CPU prepares each batch and holds tensor shapes and the autograd graph. The model is uploaded once and batches are uploaded as needed. The GPU keeps weights, activations, and gradients through forward, loss, backward, and SGD. Fetching or detaching returns a host snapshot.</desc>
+  <desc id="summary">The CPU prepares each batch and holds tensor shapes and the autograd graph. The model is uploaded once and batches are uploaded as needed. The GPU keeps weights, activations, gradients, and optimizer history through forward, loss, backward, and the optimizer update. Fetching or detaching returns a host snapshot.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto">
       <path d="M0 0 8 4 0 8Z" fill="#365471"/>
@@ -44,10 +44,10 @@
   <text x="495" y="158" class="label">Inputs and targets</text>
   <text x="495" y="178" class="detail">Stay here through the step</text>
   <text x="495" y="226" class="label">Forward → loss → backward</text>
-  <text x="495" y="248" class="label">→ SGD update</text>
-  <text x="495" y="274" class="detail">Activations and gradients stay</text>
-  <text x="495" y="294" class="detail">in device memory. SGD updates</text>
-  <text x="495" y="314" class="detail">the resident parameters.</text>
+  <text x="495" y="248" class="label">→ Optimizer update</text>
+  <text x="495" y="274" class="detail">Gradients and optimizer history</text>
+  <text x="495" y="294" class="detail">stay in device memory. Updates</text>
+  <text x="495" y="314" class="detail">apply to resident parameters.</text>
 
   <g text-anchor="middle" class="detail">
     <text x="385" y="89">Model upload</text>

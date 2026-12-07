@@ -106,10 +106,20 @@ class Pool2d final : public Network {
     }
 
     Tensor forwardImpl(const Tensor& input, bool) override {
+        const auto& dimensions = *input.impl;
+        if (dimensions.ndim() != 4) throw std::invalid_argument("Pooling expects [batch, channels, height, width]");
+        const Layout layout{makeAxis(dimensions.size(2), 0), makeAxis(dimensions.size(3), 1),
+                            static_cast<std::size_t>(dimensions.size(0)) * dimensions.size(1)};
+#ifdef RASH_ENABLE_CUDA
+        if (input.device_idx() >= 0) {
+            return device_detail::spatial(input, {dimensions.size(0), dimensions.size(1), layout.rows.output, layout.columns.output},
+                                          {layout.rows.input, layout.columns.input, layout.rows.output, layout.columns.output,
+                                           layout.rows.kernel, layout.columns.kernel, layout.rows.stride, layout.columns.stride,
+                                           layout.rows.padding, layout.columns.padding}, Max ? device_detail::cuda::SpatialTransform::maxPool : device_detail::cuda::SpatialTransform::avgPool,
+                                          Max ? "maxpool2d" : "avgpool2d");
+        }
+#endif
         const auto& source = input.impl->hostData();
-        if (source.ndim() != 4) throw std::invalid_argument("Pooling expects [batch, channels, height, width]");
-        const Layout layout{makeAxis(source.size(2), 0), makeAxis(source.size(3), 1),
-                            static_cast<std::size_t>(source.size(0)) * source.size(1)};
         TensorMeta values({source.size(0), source.size(1), layout.rows.output, layout.columns.output});
         const bool track = detail::recordOperation(input.impl->requiresGrad);
         std::vector<int> winners(Max && track ? values.rawData.size() : 0);

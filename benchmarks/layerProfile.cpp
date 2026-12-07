@@ -19,11 +19,13 @@
 #include <cstddef>
 #include <iostream>
 #include <random>
+#include <optional>
+#include <stdexcept>
 #include <string_view>
 #include <utility>
 #include <vector>
 
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__linux__)
 #include <sys/resource.h>
 #endif
 
@@ -45,6 +47,9 @@ class WithBatchNorm final : public rash::Network {
     }
 };
 
+// Missing backend preserves the historical CPU probe and its per-step checksum.
+std::optional<int> device;
+
 void run(rash::Network& layer, std::vector<int> shape, bool train, int steps, int vocabulary = 0) {
     rash::TensorMeta values(std::move(shape));
     for (std::size_t i = 0; i < values.rawData.size(); ++i) {
@@ -52,7 +57,18 @@ void run(rash::Network& layer, std::vector<int> shape, bool train, int steps, in
                                        : (static_cast<double>(i % 127) - 63.0) / 64.0;
     }
     rash::Tensor input(std::move(values), true, "input");
+    const bool gpu = device && *device >= 0;
+    if (gpu) {
+        layer.to_gpu(*device);
+        input.to_gpu(*device);
+    }
     auto params = layer.parameters();
+    std::optional<rash::Tensor> last;
+    const auto finish = [&] {
+#ifdef RASH_ENABLE_CUDA
+        if (gpu) rash::detail::cuda::synchronize(*device);
+#endif
+    };
     const auto loop = [&](int count) {
         double checksum = 0;
         for (int i = 0; i < count; ++i) {
@@ -62,21 +78,40 @@ void run(rash::Network& layer, std::vector<int> shape, bool train, int steps, in
                 for (auto& parameter : params) parameter.zeroGrad();
                 output.backward();
             }
-            const auto& data = output.impl->hostData().rawData;
-            checksum += data[static_cast<std::size_t>(i) % data.size()];
+            if (device) {
+                if (i == count - 1) last.emplace(std::move(output));
+            } else {
+                const auto& data = output.impl->hostData().rawData;
+                checksum += data[static_cast<std::size_t>(i) % data.size()];
+            }
         }
         return checksum;
     };
     loop(10);
+    finish();
+    last.reset();
     const auto start = std::chrono::steady_clock::now();
-    const double checksum = loop(steps);
+    double checksum = loop(steps);
+    finish();
     const auto elapsed = std::chrono::steady_clock::now() - start;
+    if (last) {
+        const auto values = last->detach();
+        for (double value : values.rawData) checksum += value;
+    }
     std::cout.precision(15);
     std::cout << "ms=" << std::chrono::duration<double, std::milli>(elapsed).count()
               << " checksum=" << checksum;
-#ifdef __APPLE__
+    if (device) std::cout << " steps=" << steps;
+#if defined(__APPLE__) || defined(__linux__)
     rusage usage{};
-    if (getrusage(RUSAGE_SELF, &usage) == 0) std::cout << " peak_rss_bytes=" << usage.ru_maxrss;
+    if (getrusage(RUSAGE_SELF, &usage) == 0) {
+#ifdef __linux__
+        constexpr long rssUnit = 1024;
+#else
+        constexpr long rssUnit = 1;
+#endif
+        std::cout << " peak_rss_bytes=" << rssUnit * usage.ru_maxrss;
+    }
 #endif
     std::cout << '\n';
 }
@@ -84,13 +119,25 @@ void run(rash::Network& layer, std::vector<int> shape, bool train, int steps, in
 }  // namespace
 
 int main(int argc, char** argv) {
-    if (argc != 3) {
-        std::cerr << "Usage: layerProfile LAYER train|eval\n";
+    if (argc < 3 || argc > 4) {
+        std::cerr << "Usage: layerProfile LAYER train|eval [cpu|cuda]\n";
         return 1;
     }
     const std::string_view name = argv[1], mode = argv[2];
     if (mode != "train" && mode != "eval") return 1;
     const bool train = mode == "train";
+    if (argc == 4) {
+        const std::string_view backend = argv[3];
+        if (backend == "cpu") device = -1;
+        else if (backend == "cuda") {
+#ifdef RASH_ENABLE_CUDA
+            device = 0;
+#else
+            std::cerr << "CUDA requires a build with RASH_ENABLE_CUDA=ON\n";
+            return 1;
+#endif
+        } else return 1;
+    }
     rash::detail::defaultRandomEngine().seed(534);
     if (name == "fold-linear" || name == "batchnorm-after-linear") {
         if (train) return 1;

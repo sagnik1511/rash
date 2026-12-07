@@ -677,6 +677,23 @@ void crossEntropyLoss() {
     const double p = 1.0 / (1.0 + std::exp(-1.0));
     expect(logits.fetchGrad(), {2, 1, 2}, {-0.5, 0.5, p, -p});
 
+    criterion::CrossEntropyLabels prepared({0, 1}, 2);
+    const Tensor labelTensor({0, 1}, {2, 1}, true, "fixed class indices");
+    const auto expected = loss.fetchData().rawData;
+    for (const auto& labels : {criterion::crossEntropy(logits, prepared), criterion::crossEntropy(logits, labelTensor)}) {
+        expect(labels.fetchData(), {1}, expected);
+        logits.zeroGrad();
+        auto objective = labels;
+        objective.backward();
+        expect(logits.fetchGrad(), {2, 1, 2}, {-0.25, 0.25, p / 2, -p / 2});
+    }
+    require(!labelTensor.impl->hasGradient(), "Class indices received a gradient");
+    expectError<std::out_of_range>(
+        [&] { (void)criterion::crossEntropy(logits, Tensor({0, 0.5}, {2}, false, "fractional label")); },
+        "Cross-entropy accepted a fractional class index");
+    expectError<std::invalid_argument>([&] { (void)criterion::crossEntropy(logits, criterion::CrossEntropyLabels({0, 1}, 3)); },
+                                       "Cross-entropy accepted prepared labels with a different class count");
+
     const auto single = criterion::crossEntropy(Tensor(1200.0, false, "single class"), {0});
     expect(single.fetchData(), {1}, {0});
     expect(rash::nn::crossEntropy(Tensor(1200.0, false, "legacy cross entropy"), {0}).fetchData(), {1}, {0});

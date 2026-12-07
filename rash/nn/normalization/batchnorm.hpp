@@ -76,12 +76,33 @@ class BatchNorm final : public Network {
 
     Tensor forwardImpl(const Tensor& batch, bool train) override {
         const auto& input = batch.impl;
-        const auto& data = input->hostData();
-        if (data.ndim() < 2 || data.size(1) != channels_ || data.rawData.empty()) {
+        const auto& dimensions = *input;
+        if (dimensions.ndim() < 2 || dimensions.size(1) != channels_ || dimensions.elements() == 0) {
             throw std::invalid_argument("BatchNorm expects nonempty [batch, channels, ...] data");
         }
-        const auto count = data.rawData.size() / static_cast<std::size_t>(channels_);
-        const Layout layout{data.size(0), channels_, count / static_cast<std::size_t>(data.size(0))};
+        const auto count = dimensions.elements() / static_cast<std::size_t>(channels_);
+        const Layout layout{dimensions.size(0), channels_, count / static_cast<std::size_t>(dimensions.size(0))};
+#ifdef RASH_ENABLE_CUDA
+        device_detail::requireDevice(batch.device_idx(), {&weight_, &bias_, &runningMean_, &runningVariance_});
+        if (batch.device_idx() >= 0) {
+            const auto channels = static_cast<std::size_t>(channels_);
+            const device_detail::cuda::Normalization geometry{channels, count, layout.spatial, channels, true};
+            auto statistics = std::make_shared<device_detail::cuda::Buffer>();
+            return device_detail::layer(batch.shape(), batch.device_idx(), "batchnorm", {input, weight_.impl, bias_.impl},
+                                        [&](auto& output, bool track) {
+                if (track) *statistics = device_detail::cuda::Buffer(output.device(), 2 * channels);
+                device_detail::cuda::normalize(input->deviceData(), &weight_.impl->deviceData(), &bias_.impl->deviceData(),
+                    output, *statistics, &runningMean_.impl->deviceData(), &runningVariance_.impl->deviceData(),
+                    geometry, epsilon_, momentum_, train);
+            }, [geometry, train, statistics](const TensorImpl& node, const auto& incoming) {
+                device_detail::Gradients gradients(node.prev);
+                device_detail::cuda::normalizeBackward(node.prev[0]->deviceData(), &node.prev[1]->deviceData(),
+                    incoming, *statistics, gradients[0], gradients[1], gradients[2], geometry, train);
+                gradients.accumulate();
+            });
+        }
+#endif
+        const auto& data = input->hostData();
         const bool track = detail::recordOperation(input->requiresGrad || weight_.impl->requiresGrad ||
                                                    bias_.impl->requiresGrad);
         TensorMeta values(data.shape());

@@ -51,21 +51,9 @@ inline Tensor meanSquaredError(const Tensor& prediction, const Tensor& target) {
         if (!values.size() || prediction.shape() != target.shape()) {
             throw std::invalid_argument("Loss requires nonempty prediction and target tensors of the same shape");
         }
-        const bool track = detail::recordOperation(prediction.impl->requiresGrad);
-        detail::cuda::Buffer output(values.device(), 1);
-        auto derivative = track ? std::make_shared<detail::cuda::Buffer>(values.device(), values.size()) : nullptr;
-        detail::cuda::meanSquaredError(values, target.impl->deviceData(), output, derivative.get());
-        auto loss = Tensor::fromDevice({1}, std::move(output), track, "mean squared error");
-        if (track) {
-            loss.impl->prev = {prediction.impl};
-            loss.impl->setCudaBackward([saved = std::move(derivative)](
-                                           const TensorImpl& node, const detail::cuda::Buffer& incoming) {
-                detail::cuda::Buffer gradient(saved->device(), saved->size());
-                detail::cuda::scale(*saved, gradient, incoming);
-                node.prev[0]->accumulateDeviceGradient(std::move(gradient));
-            });
-        }
-        return loss;
+        return criterion_detail::deviceLoss(prediction, "mean squared error", [&](auto& output, auto* derivative) {
+            detail::cuda::meanSquaredError(values, target.impl->deviceData(), output, derivative);
+        });
     }
 #endif
     return criterion_detail::meanPointwiseLoss(prediction, target, "mean squared error",

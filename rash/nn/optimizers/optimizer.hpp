@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "../../tensor.hpp"
+#include "state.hpp"
 
 namespace rash {
 namespace detail {
@@ -63,15 +64,22 @@ class SGD {
             return;
         }
 
-#ifdef RASH_ENABLE_CUDA
-        for (const auto& parameter : parameters_) parameter->requireHost();
-#endif
         for (std::size_t p = 0; p < parameters_.size(); ++p) {
             auto& parameter = *parameters_[p];
             if (!parameter.hasGradient()) continue;
+            auto& state = velocity_[p];
+            state.validateSize(parameter.elements());
+#ifdef RASH_ENABLE_CUDA
+            if (parameter.device_idx() >= 0) {
+                const auto* gradient = parameter.hasActiveGradient() ? &parameter.deviceGradient() : nullptr;
+                detail::cuda::momentumStep(parameter.deviceData(), gradient, state.onGpu(parameter.device_idx()),
+                                           learningRate_, momentum_);
+                continue;
+            }
+#endif
             auto& values = parameter.hostData().rawData;
             const auto& gradients = parameter.gradientForRead().rawData;
-            auto& velocity = velocity_[p];
+            auto* velocity = state.onCpu();
             for (std::size_t i = 0; i < values.size(); ++i) {
                 velocity[i] = momentum_ * velocity[i] + gradients[i];
                 values[i] -= learningRate_ * velocity[i];
@@ -87,14 +95,14 @@ class SGD {
         if (momentum_ == 0.0) return;
         velocity_.reserve(parameters_.size());
         for (const auto& parameter : parameters_) {
-            velocity_.emplace_back(parameter->hostData().rawData.size(), 0.0);
+            velocity_.emplace_back(parameter->elements());
         }
     }
 
     double learningRate_;
     double momentum_;
     std::vector<std::shared_ptr<TensorImpl>> parameters_;
-    std::vector<std::vector<double>> velocity_;
+    std::vector<detail::OptimizerState> velocity_;
 };
 
 /// Adam with bias-corrected first and second moments.
@@ -114,27 +122,41 @@ class Adam {
 
     /// Apply the stored gradients in place after backward.
     void step() {
-#ifdef RASH_ENABLE_CUDA
-        for (const auto& parameter : parameters_) parameter->requireHost();
-#endif
         for (std::size_t p = 0; p < parameters_.size(); ++p) {
             auto& parameter = *parameters_[p];
             if (!parameter.hasGradient()) continue;
             auto& state = state_[p];
-            state.beta1Power *= beta1_;
-            state.beta2Power *= beta2_;
-            const double firstCorrection = 1.0 - state.beta1Power;
-            const double secondCorrection = 1.0 - state.beta2Power;
+            const auto count = parameter.elements();
+            state.history.validateSize(2 * count);
+#ifdef RASH_ENABLE_CUDA
+            if (parameter.device_idx() >= 0) {
+                const auto* gradient = parameter.hasActiveGradient() ? &parameter.deviceGradient() : nullptr;
+                detail::cuda::adamStep(parameter.deviceData(), gradient, state.history.onGpu(parameter.device_idx()),
+                                       state.slot, learningRate_, beta1_, beta2_, epsilon_);
+                state.slot = !state.slot;
+                continue;
+            }
+#endif
+            auto* moments = state.history.onCpu();
+            auto* powers = moments + 2 * count;
+            const double beta1Power = powers[2 * state.slot] * beta1_;
+            const double beta2Power = powers[2 * state.slot + 1] * beta2_;
+            state.slot = !state.slot;
+            powers[2 * state.slot] = beta1Power;
+            powers[2 * state.slot + 1] = beta2Power;
+            const double firstCorrection = 1.0 - beta1Power;
+            const double secondCorrection = 1.0 - beta2Power;
 
             auto& values = parameter.hostData().rawData;
             const auto& gradients = parameter.gradientForRead().rawData;
             for (std::size_t i = 0; i < values.size(); ++i) {
                 const double gradient = gradients[i];
-                auto& moments = state.moments[i];
-                moments.first = beta1_ * moments.first + (1.0 - beta1_) * gradient;
-                moments.second = beta2_ * moments.second + (1.0 - beta2_) * gradient * gradient;
-                const double correctedFirst = moments.first / firstCorrection;
-                const double correctedSecond = moments.second / secondCorrection;
+                auto& first = moments[2 * i];
+                auto& second = moments[2 * i + 1];
+                first = beta1_ * first + (1.0 - beta1_) * gradient;
+                second = beta2_ * second + (1.0 - beta2_) * gradient * gradient;
+                const double correctedFirst = first / firstCorrection;
+                const double correctedSecond = second / secondCorrection;
                 values[i] -= learningRate_ * correctedFirst / (std::sqrt(correctedSecond) + epsilon_);
             }
         }
@@ -154,21 +176,15 @@ class Adam {
 
         state_.reserve(parameters_.size());
         for (const auto& parameter : parameters_) {
-            state_.emplace_back(parameter->hostData().rawData.size());
+            state_.emplace_back(parameter->elements());
         }
     }
 
-    struct Moments {
-        double first = 0.0;
-        double second = 0.0;
-    };
-
     struct ParameterState {
-        explicit ParameterState(std::size_t size) : moments(size) {}
+        explicit ParameterState(std::size_t count) : history(2 * count, 4) {}
 
-        std::vector<Moments> moments;
-        double beta1Power = 1.0;
-        double beta2Power = 1.0;
+        detail::OptimizerState history;
+        bool slot = false;
     };
 
     double learningRate_;

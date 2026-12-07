@@ -42,7 +42,7 @@ class Recurrent : public Network {
     }
 
     Tensor runSequence(const Tensor& input, const Tensor* hidden, const Tensor* cell, bool returnCell) const {
-        const auto& data = input.impl->hostData();
+        const auto& data = *input.impl;
         if (data.ndim() != 3 || data.size(2) != inputSize_ || data.size(1) == 0) {
             throw std::invalid_argument("Recurrent input must be [batch, positive steps, inputSize]");
         }
@@ -55,13 +55,18 @@ class Recurrent : public Network {
                             inputSize_, hiddenSize_, gateWidth_};
         validateState(hidden, layout);
         validateState(cell, layout);
+#ifdef RASH_ENABLE_CUDA
+        device_detail::requireDevice(input.device_idx(), {&inputWeight_, &hiddenWeight_, &inputBias_, &hiddenBias_,
+                                                          hidden, cell});
+        if (input.device_idx() >= 0) return deviceSequence(input, hidden, cell, layout);
+#endif
         TensorMeta result({batches, layout.outputSteps, hiddenSize_});
         const bool track = detail::recordOperation(input.impl->requiresGrad ||
                            inputWeight_.impl->requiresGrad || hiddenWeight_.impl->requiresGrad ||
                            inputBias_.impl->requiresGrad || hiddenBias_.impl->requiresGrad ||
                            (hidden && hidden->impl->requiresGrad) || (cell && cell->impl->requiresGrad));
         Tape tape(layout, track);
-        if (batches != 0) runSteps(data, hidden, cell, layout, tape, result, track);
+        if (batches != 0) runSteps(data.hostData(), hidden, cell, layout, tape, result, track);
 
         Tensor output(std::move(result), track, tag());
         if (track) {
@@ -109,6 +114,39 @@ class Recurrent : public Network {
               cells(track && Kind == Cell::lstm ? (static_cast<std::size_t>(layout.batches) * layout.steps) * layout.hidden : 0) {}
     };
 
+#ifdef RASH_ENABLE_CUDA
+    Tensor deviceSequence(const Tensor& input, const Tensor* hidden, const Tensor* cell, const Layout& layout) const {
+        namespace cuda = device_detail::cuda;
+        constexpr auto kind = Kind == Cell::lstm ? cuda::Cell::lstm :
+                              Kind == Cell::gru ? cuda::Cell::gru : cuda::Cell::rnn;
+        const cuda::Sequence geometry{layout.batches, layout.steps, layout.outputSteps, layout.input,
+                                      layout.hidden, layout.projected, kind};
+        auto tape = std::make_shared<cuda::Buffer>();
+        device_detail::Parents parents{input.impl, inputWeight_.impl, hiddenWeight_.impl, inputBias_.impl, hiddenBias_.impl};
+        if (hidden) parents.push_back(hidden->impl);
+        if (cell) parents.push_back(cell->impl);
+        return device_detail::layer({layout.batches, layout.outputSteps, layout.hidden}, input.device_idx(),
+                                    tag(), std::move(parents), [&](auto& output, bool track) {
+            if (track && savedGates) {
+                constexpr int saved = savedGates + (Kind == Cell::lstm ? 1 : 0);
+                *tape = cuda::Buffer(output.device(), static_cast<std::size_t>(layout.batches) *
+                                     layout.steps * layout.hidden * saved);
+            }
+            cuda::recurrent(input.impl->deviceData(), inputWeight_.impl->deviceData(), hiddenWeight_.impl->deviceData(),
+                            inputBias_.impl->deviceData(), hiddenBias_.impl->deviceData(), device_detail::values(hidden),
+                            device_detail::values(cell), output, tape.get(), geometry);
+        }, [geometry, tape](const TensorImpl& node, const auto& incoming) {
+            const auto& p = node.prev;
+            device_detail::Gradients gradients(p);
+            cuda::recurrentBackward(p[0]->deviceData(), p[1]->deviceData(), p[2]->deviceData(),
+                p.size() > 5 ? &p[5]->deviceData() : nullptr, p.size() > 6 ? &p[6]->deviceData() : nullptr,
+                node.deviceData(), incoming, tape.get(), gradients[0], gradients[1], gradients[2], gradients[3],
+                gradients[4], gradients[5], gradients[6], geometry);
+            gradients.accumulate();
+        });
+    }
+#endif
+
     int inputSize_;
     int hiddenSize_;
     int gateWidth_;
@@ -137,7 +175,7 @@ class Recurrent : public Network {
 
     static void validateState(const Tensor* state, const Layout& layout) {
         if (!state) return;
-        const auto& data = state->impl->hostData();
+        const auto& data = *state->impl;
         if (data.ndim() != 2 || data.size(0) != layout.batches || data.size(1) != layout.hidden) {
             throw std::invalid_argument("Recurrent state must be [batch, hiddenSize]");
         }

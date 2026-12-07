@@ -235,17 +235,40 @@ class Convolution : public Network {
 
     Tensor forwardImpl(const Tensor& batch, bool) override {
         const auto& input = batch.impl;
-        const auto& source = input->hostData();
+        const auto& dimensions = *input;
         constexpr int rank = OneDimensional ? 3 : 4;
-        if (source.ndim() != rank || source.size(1) != inChannels_) {
+        if (dimensions.ndim() != rank || dimensions.size(1) != inChannels_) {
             throw std::invalid_argument(OneDimensional ? "Conv1d expects [batch, channels, length]"
                                                      : "Conv2d expects [batch, channels, height, width]");
         }
-        const int height = OneDimensional ? 1 : source.size(2);
-        const int width = source.size(rank - 1);
-        const Geometry g{source.size(0), inChannels_, outChannels_, height, width,
+        const int height = OneDimensional ? 1 : dimensions.size(2);
+        const int width = dimensions.size(rank - 1);
+        const Geometry g{dimensions.size(0), inChannels_, outChannels_, height, width,
                          OneDimensional ? 1 : outputSize(height, 0), outputSize(width, 1),
                          kernel_, stride_, padding_};
+#ifdef RASH_ENABLE_CUDA
+        device_detail::requireDevice(batch.device_idx(), {&weight_, &bias_});
+        if (batch.device_idx() >= 0) {
+            const device_detail::cuda::Spatial spatial{g.height, g.width, g.outHeight, g.outWidth,
+                                                       kernel_[0], kernel_[1], stride_[0], stride_[1],
+                                                       padding_[0], padding_[1]};
+            device_detail::Parents parents;
+            if (!inferenceOnly_) parents = {input, weight_.impl, bias_.impl};
+            return device_detail::layer(spatialShape(g.batches, g.outputs, g.outHeight, g.outWidth),
+                                        batch.device_idx(), OneDimensional ? "conv1d" : "conv2d", std::move(parents),
+                                        [&](auto& values, bool) {
+                device_detail::cuda::convolution(input->deviceData(), weight_.impl->deviceData(), bias_.impl->deviceData(),
+                                                 values, spatial, g.inputs, g.outputs);
+            }, [spatial, inputs = g.inputs, outputs = g.outputs](const TensorImpl& node, const auto& incoming) {
+                device_detail::Gradients gradients(node.prev);
+                device_detail::cuda::convolutionBackward(node.prev[0]->deviceData(), node.prev[1]->deviceData(),
+                                                         incoming, gradients[0], gradients[1], gradients[2],
+                                                         spatial, inputs, outputs);
+                gradients.accumulate();
+            });
+        }
+#endif
+        const auto& source = input->hostData();
         TensorMeta values(spatialShape(g.batches, g.outputs, g.outHeight, g.outWidth));
         const auto& weights = weight_.impl->hostData().rawData;
         const auto& bias = bias_.impl->hostData().rawData;

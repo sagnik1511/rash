@@ -2,7 +2,7 @@
 
 [All tutorials](index.md) · [Layer API](../api/spatial-sequence.md#convolution-attention-batchnorm-and-dropout) · [Pooling API](../api/shape-feature.md#pooling) · [Embedding and normalization API](../api/shape-feature.md#embedding-and-normalization) · [Next lesson](09-losses.md)
 
-A layer can own trainable parameters. Register it with `addModule` so the parent can set the training or inference mode of its children.
+A layer can own trainable parameters. Register it with `addModule` so the parent can set the training or inference mode of its children. The same layers and activations run on CUDA when you move the model and input to one GPU. See the [CUDA training example and coverage](12-cuda.md).
 
 ```text
 Image [N, C, H, W] → Conv2d → BatchNorm → ReLU → Dropout

@@ -40,8 +40,34 @@ class Normalization : public Network {
     }
 
     Tensor normalize(const Tensor& input, Layout layout, const char* tag) const {
-        const auto& data = input.impl->hostData();
         const bool affine = weight_.has_value();
+#ifdef RASH_ENABLE_CUDA
+        device_detail::requireDevice(input.device_idx(), {affine ? &*weight_ : nullptr, affine ? &*bias_ : nullptr});
+        if (input.device_idx() >= 0) {
+            const device_detail::cuda::Normalization geometry{input.impl->elements() / layout.width, layout.width,
+                                                              layout.span, layout.parameters, false};
+            auto statistics = std::make_shared<device_detail::cuda::Buffer>();
+            device_detail::Parents parents{input.impl};
+            if (affine) {
+                parents.push_back(weight_->impl);
+                parents.push_back(bias_->impl);
+            }
+            return device_detail::layer(input.shape(), input.device_idx(), tag, std::move(parents),
+                                        [&](auto& output, bool track) {
+                if (track) *statistics = device_detail::cuda::Buffer(output.device(), 2 * geometry.groups);
+                device_detail::cuda::normalize(input.impl->deviceData(), device_detail::values(affine ? &*weight_ : nullptr),
+                                               device_detail::values(affine ? &*bias_ : nullptr), output, *statistics,
+                                               nullptr, nullptr, geometry, epsilon_, 0.0, true);
+            }, [geometry, affine, statistics](const TensorImpl& node, const auto& incoming) {
+                device_detail::Gradients gradients(node.prev);
+                device_detail::cuda::normalizeBackward(node.prev[0]->deviceData(),
+                    affine ? &node.prev[1]->deviceData() : nullptr, incoming, *statistics,
+                    gradients[0], gradients[1], gradients[2], geometry, true);
+                gradients.accumulate();
+            });
+        }
+#endif
+        const auto& data = input.impl->hostData();
         const bool track = detail::recordOperation(input.impl->requiresGrad ||
                           (affine && (weight_->impl->requiresGrad || bias_->impl->requiresGrad)));
         TensorMeta values(data.shape());

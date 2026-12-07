@@ -69,6 +69,9 @@ class TensorImpl {
     }
 
     std::vector<int> shape() const { return data_.shape(); }
+    int ndim() const { return data_.ndim(); }
+    static int checkedElements(const std::vector<int>& shape) { return TensorMeta::checkedNumel(shape); }
+    std::size_t elements() const { return static_cast<std::size_t>(data_.numel); }
     int size(int axis) const { return data_.size(axis); }
     bool hasSameShape(const TensorMeta& other) const { return data_.hasSameShape(other); }
 
@@ -158,6 +161,7 @@ class TensorImpl {
 
     const auto& deviceData() const noexcept { return deviceData_; }
     auto& deviceData() noexcept { return deviceData_; }
+    auto& deviceGradient() noexcept { return deviceGradient_; }
 
     using CudaBackward = std::function<void(const TensorImpl&, const detail::cuda::Buffer&)>;
     void setCudaBackward(CudaBackward callback) { cudaBackward_ = std::move(callback); }
@@ -170,6 +174,26 @@ class TensorImpl {
         } else {
             detail::cuda::addScaled(contribution, deviceGradient_, 1.0);
         }
+    }
+
+    void accumulateDeviceLossGradient(detail::cuda::Buffer& derivative, const detail::cuda::Buffer& scalar) {
+        if (hasActiveGradient()) {
+            detail::cuda::accumulateScaled(derivative, deviceGradient_, scalar);
+        } else {
+            detail::cuda::scale(derivative, derivative, scalar);
+            accumulateDeviceGradient(std::move(derivative));
+        }
+    }
+
+    void copyDeviceGradient(const detail::cuda::Buffer& incoming) {
+        if (hasGrad && !gradientIsZero) {
+            detail::cuda::addScaled(incoming, deviceGradient_, 1.0);
+            return;
+        }
+        if (!hasGrad) deviceGradient_ = detail::cuda::Buffer(incoming.device(), incoming.size());
+        detail::cuda::copy(incoming, deviceGradient_);
+        hasGrad = true;
+        gradientIsZero = false;
     }
 
     TensorImpl(std::vector<int> shape, detail::cuda::Buffer values, bool track, std::string tensorTag)
@@ -286,6 +310,7 @@ class TensorImpl {
     }
 
     bool hasGradient() const { return hasGrad; }
+    bool hasActiveGradient() const noexcept { return hasGrad && !gradientIsZero; }
 
     // Optimizers may need an explicit zero gradient to advance their moment estimates.
     const TensorMeta& gradientForRead() {
@@ -726,6 +751,26 @@ class Tensor {
 
     /// Change the shape without changing element order.
     Tensor reshape(std::vector<int> shape) const {
+#ifdef RASH_ENABLE_CUDA
+        if (device_idx() >= 0) {
+            const auto count = TensorMeta::checkedNumel(shape);
+            if (static_cast<std::size_t>(count) != impl->elements()) {
+                throw std::invalid_argument("Reshape must preserve the element count");
+            }
+            const bool track = detail::recordOperation(impl->requiresGrad);
+            detail::cuda::Buffer values(device_idx(), count);
+            detail::cuda::copy(impl->deviceData(), values);
+            auto result = fromDevice(std::move(shape), std::move(values), track, "reshape");
+            if (track) {
+                result.impl->prev = {impl};
+                result.impl->setCudaBackward([](const TensorImpl& node, const detail::cuda::Buffer& incoming) {
+                    const auto& parent = node.prev[0];
+                    if (parent->requiresGrad) parent->copyDeviceGradient(incoming);
+                });
+            }
+            return result;
+        }
+#endif
         Tensor out(impl->hostData().reshape(std::move(shape)), detail::recordOperation(impl->requiresGrad), "reshape");
         if (out.impl->requiresGrad) {
             out.impl->prev = {impl};
