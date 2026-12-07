@@ -641,7 +641,7 @@ Moving the activation and optimizer headers into family folders produced byte-id
 
 ## Shared image and training operations
 
-The cats-versus-dogs experiment moved area averaging, differentiable reshape, and cross-entropy into RASH and switched to the built-in flip and Softmax helpers. It used the same 700 training, 150 validation, and 150 test images with seed 2027. The workload uses 32 × 32 RGB input, a three-convolution classifier, and 27 training epochs including validation. The old and new experiment builds produced identical checkpoint, summary, and prediction files. Both achieved 136 correct predictions of 150.
+An image-classifier benchmark switched to RASH's area averaging, differentiable reshape, cross-entropy, flip, and Softmax helpers. Both builds used 32 × 32 RGB inputs and ran 27 training epochs including validation. Their checkpoints, summaries, and prediction files matched byte for byte.
 
 | Workload | Local helpers | Shared helpers |
 | --- | ---: | ---: |
@@ -654,18 +654,17 @@ The builds used Apple Clang 21, C++20, `-O3 -DNDEBUG`, and single-thread OpenBLA
 
 ## Streaming classification metrics
 
-The cats-versus-dogs experiment replaced its local metric counters with a shared classification accumulator. The prior and updated experiments trained with seed 2027 on the same 700 training, 150 validation, and 150 test images. Both finished 27 epochs and selected epoch 19. The saved checkpoint, summary, and prediction CSV matched byte for byte.
+An image-classifier benchmark replaced local metric counters with a shared classification accumulator. The prior and updated experiments trained with seed 2027 on the same 700 training, 150 validation, and 150 test images. Both finished 27 epochs and selected epoch 19. The saved checkpoint, summary, and prediction CSV matched byte for byte.
 
 Median warm-cache epoch time was 0.2669 s before and 0.2668 s after, measured over epochs 2–27 in one matched training run per build. Across seven alternating replays of 150 predictions, including PNG decoding, the medians were 0.6369 s and 0.6321 s with ranges 0.6344–0.6497 s and 0.6301–0.6442 s. Median peak RSS was 7.172 and 7.203 MiB. Both builds used Apple Clang 21, C++20, `-O3 -DNDEBUG`, and single-thread OpenBLAS on macOS arm64. The replay timing ranges overlap.
 
 
 ## Model checkpoint I/O
 
-The cats-versus-dogs experiment switched from its local text checkpoint to `rash::nn::saveModel` and `loadModel`. Both files contained the same 23,450 parameter values bit for bit. The restored model produced the same 150 test prediction rows byte for byte.
+An image classifier switched from a text checkpoint to `rash::nn::saveModel` and `loadModel`. Both formats restored identical parameter values and produced the same prediction rows byte for byte.
 
 | Checkpoint operation | Experiment text | RASH binary |
 | --- | ---: | ---: |
-| File size | 502,192 bytes | 188,010 bytes |
 | Save | 8.301 ms | 0.477 ms |
 | Load | 6.130 ms | 0.054 ms |
 | Median process peak RSS | 2.938 MiB | 3.047 MiB |
@@ -678,7 +677,7 @@ The pre-refactor `ClassificationMetrics` class updated a separate correct-count 
 
 With 1.5 million batches of 16 samples and two scores per sample, the median time to update classification counts and mean loss was 48.14 ms before and 44.83 ms after. Five alternating runs per build used Apple Clang 21, C++20, and `-O3 -DNDEBUG`. The fixed labels alternate between classes, each score row uses the row index modulo 3 and 4, and the first score varies by batch index modulo 3. Each batch reports a mean loss of 0.25. Both builds reported accuracy 0.6875 and mean loss 0.25.
 
-The cat/dog experiment used the same dataset, seed 2027, and a single OpenBLAS 0.3.29 thread on macOS arm64. Both builds selected epoch 19 and reproduced the saved model, summary, and 150 test predictions byte for byte.
+An image-classifier benchmark used the same dataset and seed with a single OpenBLAS 0.3.29 thread on macOS arm64. Both builds selected epoch 19 and reproduced the saved model, summary, and 150 test predictions byte for byte.
 
 | Workload | Before | After |
 | --- | ---: | ---: |
@@ -691,11 +690,9 @@ Warm epoch medians cover epochs 2 through 27. The seven alternating replay runs 
 Build each version of the experiment with the same C++20 compiler, `-O3 -DNDEBUG`, and the PNG adapter enabled. Reproduce the comparison from the repository root using each executable in turn and a fresh run directory for each training invocation.
 
 ```sh
-experiment=experiments/cats-dogs
-saved="$experiment/runs/seed-2027"
-OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 "$binary" train "$experiment" "$fresh_run" 40
-OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 "$binary" predict "$experiment" \
-  "$experiment/splits/test.csv" "$saved/model.rash" "$replay_csv"
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 "$binary" train "$dataset" "$fresh_run" 40
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 "$binary" predict "$dataset" \
+  "$dataset/splits/test.csv" "$saved/model.rash" "$replay_csv"
 cmp "$replay_csv" "$saved/test_predictions.csv"
 ```
 
@@ -749,16 +746,16 @@ OPENBLAS_NUM_THREADS=1 build/profile/criterion-after mse 10000 chained
 
 Use `backward` for the unweighted loss backward only, or `step` for the full loop. Pass `cross` in place of `mse` to exercise multiclass cross-entropy.
 
-## Cat/dog tutorial script
+## Image-classifier script simplification
 
-The tutorial assumes dataset-provided split CSVs. It retains the three-convolution architecture, area resize, resized-image cache, and prediction CSV. Training reads the supplied order without random flips, picks the best validation accuracy, and writes a checkpoint and test predictions.
+The measured simplification uses dataset-provided split CSVs and keeps area resize and a resized-image cache. Training follows the supplied sample order, picks the checkpoint by validation accuracy, and writes test predictions.
 
 | Workload | Median time before → after | Median peak RSS before → after |
 | --- | ---: | ---: |
 | Replay 150 saved predictions | 0.621 → 0.612 s | 7.23 → 7.22 MiB |
 | Train and evaluate for three epochs | 5.702 → 5.398 s | 12.78 → 12.50 MiB |
 
-The baseline is the experiment code immediately before the tutorial edit. Both builds used Apple Clang 21, C++20, `-O3 -DNDEBUG`, and one OpenBLAS 0.3.29 thread on macOS arm64. Five alternating prediction runs per build used the same checkpoint and produced byte-identical CSVs. The ranges overlapped. Three alternating training runs per build included checkpoint writing, reload, and test evaluation. Trainer times also overlapped, and the training policies differed. The tutorial's fresh checkpoint reproduced the predictions from its own training run.
+The timings use the two script revisions from that simplification pass. Both builds used Apple Clang 21, C++20, `-O3 -DNDEBUG`, and one OpenBLAS 0.3.29 thread on macOS arm64. Five alternating prediction runs per build used the same checkpoint and produced byte-identical CSVs. The ranges overlapped. Three alternating training runs per build included checkpoint writing, reload, and test evaluation. Trainer times also overlapped, and the training policies differed. The tutorial's fresh checkpoint reproduced the predictions from its own training run.
 
 Build both versions with the Makefile command in the experiment README and pass `CXXFLAGS="-O3 -DNDEBUG"`. Set `binary` to the executable under measurement and `dataset` to the supplied root. Use an empty run directory for each training measurement.
 
@@ -768,11 +765,11 @@ OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 "$binary" predict "$dataset" \
   "$dataset/splits/test.csv" "$saved/model.rash" "$replay_csv"
 ```
 
-## Building the cat/dog tutorial
+## Building a PNG training example
 
 The teaching script turns on its PNG support, and the positional Makefile finds `vendor/stb/stb_image.h` beside the source. Both `make experiments/cats-dogs/train.cpp` and `make compile experiments/cats-dogs/train.cpp` build only the tutorial. A bare `make` still builds the ANN example.
 
-Three alternating GCC 14 C++20 builds on macOS arm64 compared the previous explicit PNG flags with the new source-local setup. Median build time was 5.35 s before and 5.62 s after, with overlapping ranges of 5.08–6.96 s and 5.59–6.31 s. Median peak build RSS was 472 MiB before and 437 MiB after, also with overlapping ranges. Both executables occupied 276,600 bytes. The C++17 and C++20 tutorial builds reproduced the 150 saved predictions from the existing checkpoint.
+Three alternating GCC 14 C++20 builds on macOS arm64 compared the previous explicit PNG flags with the new source-local setup. Median build time was 5.35 s before and 5.62 s after, with overlapping ranges of 5.08–6.96 s and 5.59–6.31 s. Median peak build RSS was 472 MiB before and 437 MiB after, also with overlapping ranges. Both executables in that build comparison occupied 276,600 bytes. The C++17 and C++20 tutorial builds reproduced the 150 saved predictions from the existing checkpoint.
 
 From the repository root, reproduce the new build with `make experiments/cats-dogs/train.cpp`. The older version needed `CPPFLAGS="-DRASH_ENABLE_STB_IMAGE -isystem experiments/cats-dogs/vendor/stb"` for the same source target.
 
@@ -780,7 +777,7 @@ From the repository root, reproduce the new build with `make experiments/cats-do
 
 Single-input network callbacks receive a reference to the batch tensor. The direct call avoids constructing a one-element list and copying its tensor handle. The list callback still supports multi-input layers and earlier subclasses.
 
-Five alternating cat/dog prediction runs with the saved checkpoint reproduced all 150 prediction rows byte for byte. Median replay time moved from 0.616 to 0.611 s, with overlapping ranges of 0.607–0.763 s and 0.604–0.619 s. Median peak RSS moved from 7.20 to 7.23 MiB. The replay includes PNG decoding and model inference. Both builds used Apple Clang 21, C++20, `-O3 -DNDEBUG`, and a single OpenBLAS 0.3.29 thread on macOS arm64.
+Five alternating image-classifier runs with a fixed checkpoint reproduced all 150 prediction rows byte for byte. Median replay time moved from 0.616 to 0.611 s, with overlapping ranges of 0.607–0.763 s and 0.604–0.619 s. Median peak RSS moved from 7.20 to 7.23 MiB. The replay includes PNG decoding and model inference. Both builds used Apple Clang 21, C++20, `-O3 -DNDEBUG`, and a single OpenBLAS 0.3.29 thread on macOS arm64.
 
 Build the pre-change and direct-input sources with the same flags, then run each executable against the same checkpoint and test manifest.
 
@@ -811,7 +808,7 @@ With the same 2,048 metadata samples and flags as the preceding benchmark, nine 
 
 `train()` and `infer()` update the model and its registered descendants at the mode switch. A forward call reads the stored mode and uses the same graph recording guard as an explicit call.
 
-Five alternating runs replayed the same cat/dog checkpoint over 150 test images. The explicit-mode and persistent-mode trainers wrote byte-identical predictions. Median elapsed time was 0.629 s in both builds, with overlapping ranges of 0.622–0.802 s and 0.620–0.631 s. Median peak RSS was 7.25 and 7.20 MiB, respectively. Both builds used Apple Clang 21, C++20, `-O3 -DNDEBUG`, and single-thread OpenBLAS 0.3.29 on macOS arm64.
+Five alternating runs used a fixed checkpoint to evaluate 150 test images. The explicit-mode and persistent-mode trainers wrote byte-identical predictions. Median elapsed time was 0.629 s in both builds, with overlapping ranges of 0.622–0.802 s and 0.620–0.631 s. Median peak RSS was 7.25 and 7.20 MiB, respectively. Both builds used Apple Clang 21, C++20, `-O3 -DNDEBUG`, and single-thread OpenBLAS 0.3.29 on macOS arm64.
 
 To reproduce, build the versions before and after the mode change with the same settings and run `predict ROOT MANIFEST CHECKPOINT OUTPUT_CSV` with the same inputs.
 
@@ -839,4 +836,28 @@ OPENBLAS_NUM_THREADS=1 build/profile/after batched-matmul-small
 
 The other workload names are `batched-matmul-large`, `permute-singleton`, `permute-spatial`, `reshape-backward`, and `training`.
 
-The cat/dog test replay produced byte-identical predictions for all 150 images. With the same checkpoint and seven alternating runs, replay medians were 0.635 s before and 0.637 s after, and peak RSS medians were 7.20 and 7.25 MiB. The replay includes PNG decoding and model inference.
+An image-classifier replay produced byte-identical predictions for all 150 images. With the same checkpoint and seven alternating runs, replay medians were 0.635 s before and 0.637 s after, and peak RSS medians were 7.20 and 7.25 MiB. The replay includes PNG decoding and model inference.
+
+## Two-convolution cat/dog classifier
+
+The tutorial uses two stride-2 convolutions with ReLU and a linear head on the flattened `[16, 8, 8]` features.
+
+| Metric | Result |
+| --- | ---: |
+| Trainable parameters | 3,442 |
+| Best validation accuracy | 125/150 (83.33%) |
+| Median fit time | 11.56 s |
+| Median total time including checkpoint reload and test inference | 12.45 s |
+| Median peak process RSS | 11.41 MiB |
+| Test accuracy after reload | 127/150 (84.67%) |
+| Checkpoint size | 27,788 bytes |
+
+Three runs used 40 epochs, batch size 32, seed 2027, and Adam at 0.0015 on the same 700/150/150 train/validation/test images in CSV order. The builds used Apple Clang 21, C++20, `-O3 -DNDEBUG`, and one OpenBLAS 0.3.29 thread on macOS arm64. Fit time includes image decoding, training, validation, and checkpoint writes. The saved run is in `experiments/cats-dogs/runs/tutorial-two-conv/`.
+
+To reproduce the total time from the repository root, choose a fresh run directory and run:
+
+```sh
+experiment=experiments/cats-dogs
+make "$experiment/train.cpp" SMALL=0 CXX=clang++ CXXFLAGS="-O3 -DNDEBUG"
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 /usr/bin/time -p ./build/bin/train train "$experiment" "$fresh_run" 40
+```
