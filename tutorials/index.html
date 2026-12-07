@@ -1539,7 +1539,7 @@
 </tr>
 <tr>
 <td><a href="08-layers/">Build with neural network layers</a></td>
-<td>Compose Conv2d, BatchNorm, and Dropout, and run multi-head attention.</td>
+<td>Compose Conv2d, BatchNorm, and Dropout, resize and reshape feature maps, build token features, and train a Conv1d–Gru sequence model.</td>
 </tr>
 <tr>
 <td><a href="09-losses/">Choose and combine loss functions</a></td>
@@ -1552,7 +1552,7 @@
 </tbody>
 </table>
 <h2 id="build-and-run-a-lesson">Build and run a lesson<a class="headerlink" href="#build-and-run-a-lesson" title="Permanent link">&para;</a></h2>
-<p>Install a C++17 or C++20 compiler, OpenBLAS, and <code>pkg-config</code>. Run these commands from the RASH repository root. Save the lesson's C++ block as <code>build/tutorials/main.cpp</code> before compiling.</p>
+<p>Install a C++17 or C++20 compiler, OpenBLAS, and <code>pkg-config</code>. Run these commands from the RASH repository root. Save the C++ block for the example you want to run as <code>build/tutorials/main.cpp</code> before compiling.</p>
 <div class="highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>build/tutorials
 make<span class="w"> </span>build/tutorials/main.cpp<span class="w"> </span><span class="nv">OUTPUT</span><span class="o">=</span>build/tutorials/lesson
 <span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>./build/tutorials/lesson

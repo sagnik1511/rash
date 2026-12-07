@@ -617,6 +617,84 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#downsample-with-pooling" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Downsample with pooling
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#resize-feature-maps-and-reshape-tensors" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Resize feature maps and reshape tensors
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#build-image-and-token-features" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Build image and token features
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#train-a-signal-sequence-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Train a signal sequence model
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Train a signal sequence model">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#backpropagate-through-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Backpropagate through time
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Backpropagate through time">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#follow-the-two-lstm-gradient-paths" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Follow the two Lstm gradient paths
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#choose-a-loss" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1485,6 +1563,84 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#downsample-with-pooling" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Downsample with pooling
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#resize-feature-maps-and-reshape-tensors" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Resize feature maps and reshape tensors
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#build-image-and-token-features" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Build image and token features
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#train-a-signal-sequence-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Train a signal sequence model
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Train a signal sequence model">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#backpropagate-through-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Backpropagate through time
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Backpropagate through time">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#follow-the-two-lstm-gradient-paths" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Follow the two Lstm gradient paths
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#choose-a-loss" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1543,8 +1699,8 @@
 
 
 <h1 id="build-with-neural-network-layers">Build with neural network layers<a class="headerlink" href="#build-with-neural-network-layers" title="Permanent link">&para;</a></h1>
-<p><a href="../">All tutorials</a> · <a href="../../api/#convolution-attention-batchnorm-and-dropout">Layer API</a> · <a href="../09-losses/">Next lesson</a></p>
-<p>A layer owns its trainable parameters. Register it with <code>addModule</code> so the parent can set the training or inference mode of its children.</p>
+<p><a href="../">All tutorials</a> · <a href="../../api/#convolution-attention-batchnorm-and-dropout">Layer API</a> · <a href="../../api/#pooling">Pooling API</a> · <a href="../../api/#embedding-and-normalization">Embedding and normalization API</a> · <a href="../09-losses/">Next lesson</a></p>
+<p>A layer can own trainable parameters. Register it with <code>addModule</code> so the parent can set the training or inference mode of its children.</p>
 <div class="highlight"><pre><span></span><code>Image [N, C, H, W] → Conv2d → BatchNorm → ReLU → Dropout
 model.train() → model(image) → loss.backward() → optimizer.step()
 model.infer() → model(image) → prediction
@@ -1613,6 +1769,199 @@ Image parameter tensors 4
 Attention output 1 3 4
 </code></pre></div>
 <p>The attention layer takes batch-first tensors. Passing one tensor uses it as the input for all three projections. Call <code>attention.forward({query, key, value})</code> for cross-attention, where key and value have the same token count and query may have a different count. Set the constructor's third argument to <code>true</code> for causal attention and provide equal query and key lengths. Each query then sees its own position and earlier positions.</p>
+<h3 id="downsample-with-pooling">Downsample with pooling<a class="headerlink" href="#downsample-with-pooling" title="Permanent link">&para;</a></h3>
+<p>Use a pooling layer after an activation to reduce the height and width of a feature map. A kernel of 2 uses a 2 × 2 window and defaults to stride 2. In this example, both layers turn one image with one channel into a <code>[1, 1, 1, 1]</code> tensor. Max pooling takes the strongest value in the window. Average pooling summarizes all four values.</p>
+<p><img alt="A window with values 1, 2, 3, and 4 produces a max of 4 or an average of 2.5. With an incoming gradient of 1, max pooling sends 1 to the location of 4, while average pooling sends one quarter to each location." src="../../diagrams/pool2d.svg" /></p>
+<div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;iostream&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/nn.hpp"</span>
+
+<span class="kt">void</span><span class="w"> </span><span class="nf">print</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">TensorMeta</span><span class="o">&amp;</span><span class="w"> </span><span class="n">values</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">values</span><span class="p">.</span><span class="n">rawData</span><span class="p">)</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">' '</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">value</span><span class="p">;</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">'\n'</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="n">image</span><span class="p">({</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">},</span><span class="w"> </span><span class="nb">true</span><span class="p">,</span><span class="w"> </span><span class="s">"image"</span><span class="p">);</span>
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">MaxPool2d</span><span class="w"> </span><span class="n">maxPool</span><span class="p">(</span><span class="mi">2</span><span class="p">);</span>
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">AvgPool2d</span><span class="w"> </span><span class="n">avgPool</span><span class="p">(</span><span class="mi">2</span><span class="p">);</span>
+
+<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">maximum</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">maxPool</span><span class="p">(</span><span class="n">image</span><span class="p">);</span>
+<span class="w">    </span><span class="n">maximum</span><span class="p">.</span><span class="n">backward</span><span class="p">();</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">"Max"</span><span class="p">;</span>
+<span class="w">    </span><span class="n">print</span><span class="p">(</span><span class="n">maximum</span><span class="p">.</span><span class="n">fetchData</span><span class="p">());</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">"Max gradient"</span><span class="p">;</span>
+<span class="w">    </span><span class="n">print</span><span class="p">(</span><span class="n">image</span><span class="p">.</span><span class="n">fetchGrad</span><span class="p">());</span>
+
+<span class="w">    </span><span class="n">image</span><span class="p">.</span><span class="n">zeroGrad</span><span class="p">();</span>
+<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">average</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">avgPool</span><span class="p">(</span><span class="n">image</span><span class="p">);</span>
+<span class="w">    </span><span class="n">average</span><span class="p">.</span><span class="n">backward</span><span class="p">();</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">"Average"</span><span class="p">;</span>
+<span class="w">    </span><span class="n">print</span><span class="p">(</span><span class="n">average</span><span class="p">.</span><span class="n">fetchData</span><span class="p">());</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">"Average gradient"</span><span class="p">;</span>
+<span class="w">    </span><span class="n">print</span><span class="p">(</span><span class="n">image</span><span class="p">.</span><span class="n">fetchGrad</span><span class="p">());</span>
+<span class="p">}</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>Max 4
+Max gradient 0 0 0 1
+Average 2.5
+Average gradient 0.25 0.25 0.25 0.25
+</code></pre></div>
+<p>Both layers pool each channel independently. If you add padding, each window uses only the values that overlap the original image. For example, an average window that touches just one real pixel returns that pixel's value.</p>
+<h3 id="resize-feature-maps-and-reshape-tensors">Resize feature maps and reshape tensors<a class="headerlink" href="#resize-feature-maps-and-reshape-tensors" title="Permanent link">&para;</a></h3>
+<p>Use <code>Resize2d</code> when a layer expects a specific image height and width. It resamples the values in each channel. Use <code>Reshape</code> after you have the values you want and need a different layout. It preserves their number and order. Both can be registered in a network with <code>addModule</code>, and both work with backward.</p>
+<p><img alt="A two-by-two feature map is resized to a three-by-three map using bilinear interpolation. Reshape then lays the nine values out in a single row." src="../../diagrams/resize-reshape-layers.svg" /></p>
+<div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;iostream&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/nn.hpp"</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="n">image</span><span class="p">({</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">},</span><span class="w"> </span><span class="nb">true</span><span class="p">,</span><span class="w"> </span><span class="s">"image"</span><span class="p">);</span>
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">Resize2d</span><span class="w"> </span><span class="n">resize</span><span class="p">({</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">});</span>
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">Reshape</span><span class="w"> </span><span class="n">reshape</span><span class="p">({</span><span class="mi">-1</span><span class="p">,</span><span class="w"> </span><span class="mi">9</span><span class="p">});</span>
+
+<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">features</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">reshape</span><span class="p">(</span><span class="n">resize</span><span class="p">(</span><span class="n">image</span><span class="p">));</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">"Features"</span><span class="p">;</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">features</span><span class="p">.</span><span class="n">fetchData</span><span class="p">().</span><span class="n">rawData</span><span class="p">)</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">' '</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">value</span><span class="p">;</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">'\n'</span><span class="p">;</span>
+
+<span class="w">    </span><span class="n">features</span><span class="p">.</span><span class="n">backward</span><span class="p">();</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">"Input gradients"</span><span class="p">;</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">image</span><span class="p">.</span><span class="n">fetchGrad</span><span class="p">().</span><span class="n">rawData</span><span class="p">)</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">' '</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">value</span><span class="p">;</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">'\n'</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>Features 1 1.5 2 2 2.5 3 3 3.5 4
+Input gradients 2.25 2.25 2.25 2.25
+</code></pre></div>
+<p>Calling <code>backward()</code> on the feature row seeds each of its nine values with a gradient of one. Reshape puts those gradients back in the 3 × 3 spatial layout. Bilinear resize then distributes each gradient to the input pixels that contributed to that value. The gradient at the center output <code>2.5</code> contributes one quarter to each input pixel. Select <code>Resize2d::Mode::Nearest</code> to send each output gradient to the single input pixel it sampled.</p>
+<h3 id="build-image-and-token-features">Build image and token features<a class="headerlink" href="#build-image-and-token-features" title="Permanent link">&para;</a></h3>
+<p>Adaptive average pooling gives images a fixed spatial output, even when batches arrive at different resolutions. Flatten then turns the channel and spatial axes into the feature axis expected by a classifier. GroupNorm computes statistics within each image, so the normalization of one image is independent of the others in the batch.</p>
+<p>An embedding table converts token IDs into feature vectors. LayerNorm can normalize each token's features while preserving the batch and token axes. Use the same pattern to feed the vectors into an attention layer.</p>
+<p><img alt="Image features pass through GroupNorm, adaptive pooling, and flattening. Token IDs pass through Embedding and LayerNorm." src="../../diagrams/image-token-layers.svg" /></p>
+<div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;iostream&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/nn.hpp"</span>
+
+<span class="k">class</span><span class="w"> </span><span class="nc">TokenFeatures</span><span class="w"> </span><span class="k">final</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">Network</span><span class="w"> </span><span class="p">{</span>
+<span class="k">public</span><span class="o">:</span>
+<span class="w">    </span><span class="n">TokenFeatures</span><span class="p">()</span>
+<span class="w">        </span><span class="o">:</span><span class="w"> </span><span class="n">embedding_</span><span class="p">(</span><span class="n">addModule</span><span class="o">&lt;</span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">Embedding</span><span class="o">&gt;</span><span class="p">(</span><span class="s">"embedding"</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">)),</span>
+<span class="w">          </span><span class="n">norm_</span><span class="p">(</span><span class="n">addModule</span><span class="o">&lt;</span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">LayerNorm</span><span class="o">&gt;</span><span class="p">(</span><span class="s">"norm"</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">))</span><span class="w"> </span><span class="p">{}</span>
+
+<span class="k">private</span><span class="o">:</span>
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">Embedding</span><span class="o">&amp;</span><span class="w"> </span><span class="n">embedding_</span><span class="p">;</span>
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">LayerNorm</span><span class="o">&amp;</span><span class="w"> </span><span class="n">norm_</span><span class="p">;</span>
+
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="nf">forwardImpl</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="o">&amp;</span><span class="w"> </span><span class="n">ids</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">norm_</span><span class="p">(</span><span class="n">embedding_</span><span class="p">(</span><span class="n">ids</span><span class="p">));</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">};</span>
+
+<span class="kt">void</span><span class="w"> </span><span class="nf">printShape</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">label</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="o">&amp;</span><span class="w"> </span><span class="n">tensor</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">label</span><span class="p">;</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">extent</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">tensor</span><span class="p">.</span><span class="n">shape</span><span class="p">())</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">' '</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">extent</span><span class="p">;</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">'\n'</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">GroupNorm</span><span class="w"> </span><span class="n">imageNorm</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">);</span>
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">AdaptiveAvgPool2d</span><span class="w"> </span><span class="n">pool</span><span class="p">({</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">});</span>
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">Flatten</span><span class="w"> </span><span class="n">flatten</span><span class="p">;</span>
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">Unflatten</span><span class="w"> </span><span class="n">restore</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">});</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="n">image</span><span class="p">({</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">},</span><span class="w"> </span><span class="nb">true</span><span class="p">,</span><span class="w"> </span><span class="s">"image"</span><span class="p">);</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">features</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">flatten</span><span class="p">(</span><span class="n">pool</span><span class="p">(</span><span class="n">imageNorm</span><span class="p">(</span><span class="n">image</span><span class="p">)));</span>
+<span class="w">    </span><span class="n">printShape</span><span class="p">(</span><span class="s">"Image features"</span><span class="p">,</span><span class="w"> </span><span class="n">features</span><span class="p">);</span>
+<span class="w">    </span><span class="n">printShape</span><span class="p">(</span><span class="s">"Feature map"</span><span class="p">,</span><span class="w"> </span><span class="n">restore</span><span class="p">(</span><span class="n">features</span><span class="p">));</span>
+
+<span class="w">    </span><span class="n">TokenFeatures</span><span class="w"> </span><span class="n">model</span><span class="p">;</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="n">ids</span><span class="p">({</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">},</span><span class="w"> </span><span class="nb">false</span><span class="p">,</span><span class="w"> </span><span class="s">"ids"</span><span class="p">);</span>
+<span class="w">    </span><span class="n">model</span><span class="p">.</span><span class="n">train</span><span class="p">();</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">encoded</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">model</span><span class="p">(</span><span class="n">ids</span><span class="p">);</span>
+<span class="w">    </span><span class="n">printShape</span><span class="p">(</span><span class="s">"Token features"</span><span class="p">,</span><span class="w"> </span><span class="n">encoded</span><span class="p">);</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="n">target</span><span class="p">(</span><span class="n">encoded</span><span class="p">.</span><span class="n">shape</span><span class="p">(),</span><span class="w"> </span><span class="nb">false</span><span class="p">);</span>
+<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">loss</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">criterion</span><span class="o">::</span><span class="n">meanSquaredError</span><span class="p">(</span><span class="n">encoded</span><span class="p">,</span><span class="w"> </span><span class="n">target</span><span class="p">);</span>
+<span class="w">    </span><span class="n">loss</span><span class="p">.</span><span class="n">backward</span><span class="p">();</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">"Token parameter tensors "</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">model</span><span class="p">.</span><span class="n">parameters</span><span class="p">().</span><span class="n">size</span><span class="p">()</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">'\n'</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>Image features 1 4
+Feature map 1 2 1 2
+Token features 2 3 4
+Token parameter tensors 3
+</code></pre></div>
+<p>The embedding weight, LayerNorm weight, and LayerNorm bias all belong to the token network and are available to an optimizer or checkpoint. Lookups of padding index 0 contribute zero gradient to that embedding row. If you pass the result into attention, padding IDs still occupy token positions.</p>
+<h3 id="train-a-signal-sequence-model">Train a signal sequence model<a class="headerlink" href="#train-a-signal-sequence-model" title="Permanent link">&para;</a></h3>
+<p><code>Conv1d</code> reads a signal as <code>[batch, channels, length]</code>. Rearrange its output to <code>[batch, steps, features]</code> before giving it to a recurrent layer. The convolution below shortens each six-step signal to three steps. The Gru returns a five-feature hidden state at each step. Backward carries the later steps' gradient contributions into the earlier steps that influenced them.</p>
+<p><img alt="Conv1d produces channel-first features. Permuting produces a batch-first sequence. Hidden state flows forward across three steps, and gradients flow backward in reverse order." src="../../diagrams/recurrent-sequence.svg" /></p>
+<div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;iostream&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/nn.hpp"</span>
+
+<span class="k">class</span><span class="w"> </span><span class="nc">SignalModel</span><span class="w"> </span><span class="k">final</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">Network</span><span class="w"> </span><span class="p">{</span>
+<span class="k">public</span><span class="o">:</span>
+<span class="w">    </span><span class="n">SignalModel</span><span class="p">()</span>
+<span class="w">        </span><span class="o">:</span><span class="w"> </span><span class="n">conv_</span><span class="p">(</span><span class="n">addModule</span><span class="o">&lt;</span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">Conv1d</span><span class="o">&gt;</span><span class="p">(</span><span class="s">"conv"</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">)),</span>
+<span class="w">          </span><span class="n">gru_</span><span class="p">(</span><span class="n">addModule</span><span class="o">&lt;</span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">Gru</span><span class="o">&gt;</span><span class="p">(</span><span class="s">"gru"</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="p">))</span><span class="w"> </span><span class="p">{}</span>
+
+<span class="k">private</span><span class="o">:</span>
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">Conv1d</span><span class="o">&amp;</span><span class="w"> </span><span class="n">conv_</span><span class="p">;</span>
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">Gru</span><span class="o">&amp;</span><span class="w"> </span><span class="n">gru_</span><span class="p">;</span>
+
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="nf">forwardImpl</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="o">&amp;</span><span class="w"> </span><span class="n">signal</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">gru_</span><span class="p">(</span><span class="n">conv_</span><span class="p">(</span><span class="n">signal</span><span class="p">).</span><span class="n">permute</span><span class="p">({</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">}));</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">};</span>
+
+<span class="kt">void</span><span class="w"> </span><span class="nf">printShape</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">label</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="o">&amp;</span><span class="w"> </span><span class="n">tensor</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">label</span><span class="p">;</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">extent</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">tensor</span><span class="p">.</span><span class="n">shape</span><span class="p">())</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">' '</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">extent</span><span class="p">;</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">'\n'</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="n">signal</span><span class="p">({</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="p">,</span><span class="w"> </span><span class="mi">6</span><span class="p">,</span><span class="w"> </span><span class="mi">6</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">6</span><span class="p">},</span><span class="w"> </span><span class="nb">false</span><span class="p">,</span><span class="w"> </span><span class="s">"signal"</span><span class="p">);</span>
+<span class="w">    </span><span class="n">SignalModel</span><span class="w"> </span><span class="n">model</span><span class="p">;</span>
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">SGD</span><span class="w"> </span><span class="n">optimizer</span><span class="p">(</span><span class="n">model</span><span class="p">.</span><span class="n">parameters</span><span class="p">(),</span><span class="w"> </span><span class="mf">0.01</span><span class="p">);</span>
+<span class="w">    </span><span class="n">model</span><span class="p">.</span><span class="n">train</span><span class="p">();</span>
+<span class="w">    </span><span class="n">optimizer</span><span class="p">.</span><span class="n">zeroGrad</span><span class="p">();</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">features</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">model</span><span class="p">(</span><span class="n">signal</span><span class="p">);</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="n">target</span><span class="p">(</span><span class="n">features</span><span class="p">.</span><span class="n">shape</span><span class="p">(),</span><span class="w"> </span><span class="nb">false</span><span class="p">);</span>
+<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">loss</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">criterion</span><span class="o">::</span><span class="n">meanSquaredError</span><span class="p">(</span><span class="n">features</span><span class="p">,</span><span class="w"> </span><span class="n">target</span><span class="p">);</span>
+<span class="w">    </span><span class="n">loss</span><span class="p">.</span><span class="n">backward</span><span class="p">();</span>
+<span class="w">    </span><span class="n">optimizer</span><span class="p">.</span><span class="n">step</span><span class="p">();</span>
+<span class="w">    </span><span class="n">printShape</span><span class="p">(</span><span class="s">"Gru sequence"</span><span class="p">,</span><span class="w"> </span><span class="n">features</span><span class="p">);</span>
+
+<span class="w">    </span><span class="c1">// Read the raw signal as a batch of six one-feature steps.</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">samples</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">signal</span><span class="p">.</span><span class="n">permute</span><span class="p">({</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">});</span>
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">Rnn</span><span class="w"> </span><span class="n">rnn</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="p">);</span>
+<span class="w">    </span><span class="n">rnn</span><span class="p">.</span><span class="n">infer</span><span class="p">();</span>
+<span class="w">    </span><span class="n">printShape</span><span class="p">(</span><span class="s">"Rnn sequence"</span><span class="p">,</span><span class="w"> </span><span class="n">rnn</span><span class="p">(</span><span class="n">samples</span><span class="p">));</span>
+
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">Lstm</span><span class="w"> </span><span class="n">lstm</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="p">);</span>
+<span class="w">    </span><span class="n">lstm</span><span class="p">.</span><span class="n">infer</span><span class="p">();</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">first</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">lstm</span><span class="p">.</span><span class="n">forwardWithState</span><span class="p">(</span><span class="n">samples</span><span class="p">.</span><span class="n">slice</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">));</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">last</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">lstm</span><span class="p">.</span><span class="n">forwardWithState</span><span class="p">(</span><span class="n">samples</span><span class="p">.</span><span class="n">slice</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">6</span><span class="p">),</span><span class="w"> </span><span class="n">first</span><span class="p">.</span><span class="n">hidden</span><span class="p">,</span><span class="w"> </span><span class="n">first</span><span class="p">.</span><span class="n">cell</span><span class="p">);</span>
+<span class="w">    </span><span class="n">printShape</span><span class="p">(</span><span class="s">"Lstm final hidden"</span><span class="p">,</span><span class="w"> </span><span class="n">last</span><span class="p">.</span><span class="n">hidden</span><span class="p">);</span>
+<span class="w">    </span><span class="n">printShape</span><span class="p">(</span><span class="s">"Lstm final cell"</span><span class="p">,</span><span class="w"> </span><span class="n">last</span><span class="p">.</span><span class="n">cell</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>Gru sequence 2 3 5
+Rnn sequence 2 6 5
+Lstm final hidden 2 5
+Lstm final cell 2 5
+</code></pre></div>
+<p>The two Lstm calls process consecutive chunks of the same batch. Passing their state tensors directly in training also lets gradients flow across the chunk boundary. Combine the losses for connected chunks and call backward once before updating the parameters.</p>
+<h4 id="backpropagate-through-time">Backpropagate through time<a class="headerlink" href="#backpropagate-through-time" title="Permanent link">&para;</a></h4>
+<p>The recurrent layers read a batch in <code>[batch, steps, features]</code> order. At each step, the cell combines the current input <code>x_t</code> with the previous hidden state <code>h_(t-1)</code> using the same weights and biases across time. <code>Rnn</code> applies <code>tanh</code> to the sum of the input and hidden projections. <code>Gru</code> blends the previous hidden state with a new candidate using the update gate. Its reset gate scales the hidden projection that goes into the candidate. <code>Lstm</code> also carries a cell state <code>c_t</code>. Its forget and input gates update that state, and its output gate controls how much of that state contributes to <code>h_t</code>.</p>
+<p>In training, RASH registers one backward callback for the whole recurrent sequence. It visits steps from last to first. At each step, it adds the gradient from the loss at this output to the hidden gradient carried back from the next step. It differentiates the cell with that sum, writes the gradient for <code>x_t</code> when tracked, and adds the step's contribution to the shared weights and biases. The backward carry lets a loss at step 3 affect inputs at steps 2 and 1 even when the loss reads only the last output.</p>
+<p>For <code>Rnn</code>, the combined hidden gradient goes through the derivative of <code>tanh</code>, then through the hidden projection to the previous state. For <code>Gru</code>, it also has a direct route through the update gate's blend with the previous state. That direct contribution adds to the gradient from differentiating the gates and candidate.</p>
+<h5 id="follow-the-two-lstm-gradient-paths">Follow the two Lstm gradient paths<a class="headerlink" href="#follow-the-two-lstm-gradient-paths" title="Permanent link">&para;</a></h5>
+<p>The diagram attaches the loss to <code>h_3</code> to show how both paths reach earlier steps. The Gru training example above instead computes mean squared error over every returned timestep.</p>
+<p><img alt="Lstm backward through three timesteps, with hidden gradients in the upper lane and cell gradients in the lower lane. The hidden gradient also contributes to the cell gradient at each step, and the cell gradient contributes to the previous hidden state through the recurrent gates." src="../../diagrams/lstm-backward.svg" /></p>
+<p><a href="../../diagrams/lstm-backward-steps.html">Step through the Lstm backward pass</a>.</p>
+<ol>
+<li><strong>Hidden path.</strong> At step <code>t</code>, the loss gradient and the hidden carry from step <code>t+1</code> combine into the gradient at <code>h_t</code>. This differentiates the output gate and sends part of the gradient into <code>c_t</code> through <code>h_t = o_t * tanh(c_t)</code>.</li>
+<li><strong>Cell path.</strong> That contribution adds to the cell carry arriving from step <code>t+1</code>. The accumulated gradient at <code>c_t</code> differentiates the forget, input, and candidate terms. Its direct contribution to <code>c_(t-1)</code> is the accumulated cell gradient multiplied elementwise by the forget gate <code>f_t</code>.</li>
+<li><strong>Carry both gradients back.</strong> The gate gradients pass through the recurrent weights to compute the gradient at <code>h_(t-1)</code>. The direct cell carry goes back separately to <code>c_(t-1)</code>, so the next backward step receives both.</li>
+</ol>
+<p>If a loss uses the final <code>cell</code> returned by <code>forwardWithState()</code>, its contribution seeds the cell carry before the backward loop starts. The gradients that reach the start accumulate into supplied initial hidden and cell tensors when those tensors track gradients.</p>
 <h3 id="choose-a-loss">Choose a loss<a class="headerlink" href="#choose-a-loss" title="Permanent link">&para;</a></h3>
 <p>The example combines mean squared error with half the mean absolute error against a zero target. For a real training batch, pass the expected values in a tensor with the same shape as the prediction.</p>
 <p><img alt="The prediction feeds MSE and MAE. Backward gives their derivatives weights of one and one half, then adds both contributions before continuing through the model." src="../../diagrams/criterion-loss-chain.svg" /></p>

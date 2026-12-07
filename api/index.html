@@ -902,6 +902,50 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#conv1d-and-recurrent-layers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Conv1d and recurrent layers
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pooling" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pooling
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#adaptive-pooling-and-shape-layers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Adaptive pooling and shape layers
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#embedding-and-normalization" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Embedding and normalization
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1850,6 +1894,50 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#conv1d-and-recurrent-layers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Conv1d and recurrent layers
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pooling" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pooling
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#adaptive-pooling-and-shape-layers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Adaptive pooling and shape layers
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#embedding-and-normalization" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Embedding and normalization
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2460,7 +2548,7 @@
 <p>Loading checks the file version, names, entry kinds, shapes, and element counts before updating the model. It preserves existing tensor handles and clears their gradients. Load before a new forward pass and select the model mode with <code>train()</code> or <code>infer()</code>. Construct the layer architecture separately and recreate the optimizer as needed. Checkpoints store model values rather than optimizer history, random generator state, or the recorded graph.</p>
 <p>Saving writes to a temporary sibling location before renaming the finished file. The binary format is versioned and stores double values as little-endian IEEE 754 binary64.</p>
 <h3 id="convolution-attention-batchnorm-and-dropout">Convolution, attention, BatchNorm, and Dropout<a class="headerlink" href="#convolution-attention-batchnorm-and-dropout" title="Permanent link">&para;</a></h3>
-<p>Include <code>rash/nn.hpp</code> for layers, activations, and optimizers in <code>rash::nn</code>. The full <code>rash/rash.hpp</code> include also provides them. The four newer layers use the <code>rash::nn::</code> prefix and the same call convention as <code>Linear</code>. Use a family header for a narrow include.</p>
+<p>Include <code>rash/nn.hpp</code> for layers, activations, and optimizers in <code>rash::nn</code>. The full <code>rash/rash.hpp</code> include also provides them. These layers use the <code>rash::nn::</code> prefix and the same call convention as <code>Linear</code>. Use a family header for a narrow include.</p>
 <table>
 <thead>
 <tr>
@@ -2524,6 +2612,139 @@
 <p>BatchNorm exposes trainable <code>weight()</code> and <code>bias()</code> handles and copies of its statistics through <code>runningMean()</code> and <code>runningVariance()</code>. Training uses population variance for normalization and updates the running variance with the unbiased estimate when a channel has more than one observation. A single observation contributes variance zero. The update weights the new estimate by <code>momentum</code>. Running statistics are outside the optimizer's parameter list.</p>
 <p>Dropout accepts probabilities from zero through one. Zero preserves the input and one produces zeros with zero input gradients during training. A seeded layer owns its random engine. Evaluation consumes no random draws.</p>
 <p>See the <a href="../tutorials/08-layers/">layer tutorial</a> for a convolution block and an attention example.</p>
+<h3 id="conv1d-and-recurrent-layers">Conv1d and recurrent layers<a class="headerlink" href="#conv1d-and-recurrent-layers" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Header</th>
+<th>Input and output</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Conv1d(inChannels, outChannels, kernelSize, stride = 1, padding = 0)</code></td>
+<td><code>rash/nn/convolution/conv1d.hpp</code></td>
+<td><code>[N, inChannels, L]</code> → <code>[N, outChannels, outL]</code></td>
+</tr>
+<tr>
+<td><code>Rnn(inputSize, hiddenSize)</code></td>
+<td><code>rash/nn/recurrent/rnn.hpp</code></td>
+<td><code>[N, T, inputSize]</code> → <code>[N, T, hiddenSize]</code></td>
+</tr>
+<tr>
+<td><code>Lstm(inputSize, hiddenSize)</code></td>
+<td><code>rash/nn/recurrent/lstm.hpp</code></td>
+<td><code>[N, T, inputSize]</code> → <code>[N, T, hiddenSize]</code></td>
+</tr>
+<tr>
+<td><code>Gru(inputSize, hiddenSize)</code></td>
+<td><code>rash/nn/recurrent/gru.hpp</code></td>
+<td><code>[N, T, inputSize]</code> → <code>[N, T, hiddenSize]</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>Conv1d</code> performs cross-correlation with zero padding and produces <code>outL = floor((L + 2 * padding - kernelSize) / stride) + 1</code>. Kernel and stride must be positive. Padding must be nonnegative, and the padded input must fit one kernel. The trainable <code>weight()</code> and <code>bias()</code> have shapes <code>[outChannels, inChannels, kernelSize]</code> and <code>[outChannels]</code>. Backward accumulates contributions from all windows that touch each input value or filter coefficient.</p>
+<p>The recurrent layers run one forward direction and require at least one timestep. Each call starts with zeros unless you pass explicit states. Use <code>layer.forward({sequence, hidden})</code> for any of the three or <code>lstm.forward({sequence, hidden, cell})</code> for both Lstm states. Each supplied state has shape <code>[N, hiddenSize]</code>. The ordinary call returns the hidden sequence, and its last timestep is the final hidden state. <code>lstm.forwardWithState(sequence)</code> and <code>lstm.forwardWithState(sequence, hidden, cell)</code> return <code>sequence</code>, <code>hidden</code>, and <code>cell</code> tensors in a <code>Lstm::Result</code>. Combine any losses on those outputs before calling backward once. Use <code>train()</code> or <code>infer()</code> to set the mode.</p>
+<p><code>Rnn</code> uses tanh. <code>Lstm</code> packs the input, forget, candidate, and output gates in that order. <code>Gru</code> packs reset, update, and candidate gates and applies the reset gate after the recurrent candidate projection, including its hidden bias. See <a href="https://docs.pytorch.org/docs/2.15/generated/torch.nn.GRU.html">PyTorch’s GRU equations</a>. The registered <code>inputWeight()</code> and <code>hiddenWeight()</code> tensors have shapes <code>[inputSize, gates * hiddenSize]</code> and <code>[hiddenSize, gates * hiddenSize]</code>. The two biases have shape <code>[gates * hiddenSize]</code>. All four handles participate in optimizers and model checkpoints. Backward traverses time in reverse and differentiates the sequence input, supplied states, and parameters when they track gradients.</p>
+<p>See the <a href="../tutorials/08-layers/#train-a-signal-sequence-model">sequence tutorial</a> for convolution followed by recurrence and the <a href="../tutorials/08-layers/#backpropagate-through-time">backward-through-time walkthrough</a> for the hidden and cell gradient paths.</p>
+<h3 id="pooling">Pooling<a class="headerlink" href="#pooling" title="Permanent link">&para;</a></h3>
+<p>Include <code>rash/nn/pooling/pool2d.hpp</code>, <code>rash/nn.hpp</code>, or <code>rash/rash.hpp</code>. Both layers pool each channel independently and map <code>[N, C, H, W]</code> to <code>[N, C, outH, outW]</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Forward</th>
+<th>Backward</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rash::nn::MaxPool2d</code></td>
+<td>Takes the maximum of the input values covered by each window.</td>
+<td>Sends each output gradient to the first maximum in row-major order.</td>
+</tr>
+<tr>
+<td><code>rash::nn::AvgPool2d</code></td>
+<td>Averages the input values covered by each window.</td>
+<td>Divides each output gradient equally among the values in its window.</td>
+</tr>
+</tbody>
+</table>
+<p>Pass <code>(kernel)</code>, <code>(kernel, stride)</code>, or <code>(kernel, stride, padding)</code> to either constructor. Use integers for square settings or <code>{height, width}</code> pairs for each argument. Stride defaults to the kernel size and padding defaults to zero. Each spatial axis has size <code>floor((input + 2 * padding - kernel) / stride) + 1</code>. Kernel and stride must be positive, padding must be in <code>[0, kernel)</code>, and each spatial input must be positive with enough padded extent for one window.</p>
+<p>Padding sets the boundaries of the window grid. Only values inside the original input can win the maximum or count toward the average. When windows overlap, backward adds their gradient contributions at shared positions. Both layers have no learnable parameters and follow the standard <code>train()</code> and <code>infer()</code> modes. See the <a href="../tutorials/08-layers/#downsample-with-pooling">pooling example</a>.</p>
+<h3 id="adaptive-pooling-and-shape-layers">Adaptive pooling and shape layers<a class="headerlink" href="#adaptive-pooling-and-shape-layers" title="Permanent link">&para;</a></h3>
+<p>These layers have no parameters. They run in either network mode and propagate gradients during training.</p>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Header</th>
+<th>Input and output</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>AdaptiveAvgPool2d(outputSize)</code></td>
+<td><code>rash/nn/pooling/adaptive_avg_pool2d.hpp</code></td>
+<td>Averages regions of <code>[N, C, H, W]</code> independently in each channel. Output size is an integer for a square or a <code>{height, width}</code> pair.</td>
+</tr>
+<tr>
+<td><code>Flatten(startDim = 1, endDim = -1)</code></td>
+<td><code>rash/nn/shape/flatten.hpp</code></td>
+<td>Replaces an inclusive range of axes with their product. The default keeps the batch axis. Use <code>Flatten(0)</code> to flatten the whole tensor.</td>
+</tr>
+<tr>
+<td><code>Unflatten(dim, sizes)</code></td>
+<td><code>rash/nn/shape/flatten.hpp</code></td>
+<td>Replaces one axis with dimensions whose product matches its size.</td>
+</tr>
+<tr>
+<td><code>Reshape(shape)</code></td>
+<td><code>rash/nn/shape/reshape.hpp</code></td>
+<td>Sets the complete output shape while preserving element count and order. Pass one <code>-1</code> to infer a dimension.</td>
+</tr>
+<tr>
+<td><code>Resize2d({height, width}, mode = Resize2d::Mode::Bilinear)</code></td>
+<td><code>rash/nn/spatial/resize2d.hpp</code></td>
+<td>Resamples each floating-point plane of <code>[N, C, H, W]</code> to the exact target height and width.</td>
+</tr>
+</tbody>
+</table>
+<p>Adaptive pooling takes positive input and output spatial dimensions. On each axis, bin <code>i</code> covers <code>[floor(i * input / output), ceil((i + 1) * input / output))</code>. Bins can overlap, so backward splits the incoming gradient across each bin and adds contributions at shared positions. An output size of 1 gives one spatial mean per channel. Flatten and Unflatten support negative axes and use differentiable reshape, preserving the flat element order.</p>
+<p>An inferred <code>Reshape</code> dimension must be uniquely determined by the input element count and the other target dimensions. For example, <code>Reshape({-1, 4})</code> maps <code>[2, 2, 2]</code> to <code>[2, 4]</code>. A literal zero denotes an empty axis. The layer uses <code>Tensor::reshape</code> and restores the input shape during backward.</p>
+<p><code>Resize2d</code> supports positive input and output spatial sizes and preserves the batch and channel axes. It uses pixel-center coordinates and clamps them to the input edges. <code>Mode::Nearest</code> selects the closest input pixel, rounding ties toward the higher index. <code>Mode::Bilinear</code> interpolates adjacent pixels and distributes gradients using the same interpolation weights. Contributions to a shared input pixel add together.</p>
+<p>See the <a href="../tutorials/08-layers/#resize-feature-maps-and-reshape-tensors">resize and reshape example</a>.</p>
+<h3 id="embedding-and-normalization">Embedding and normalization<a class="headerlink" href="#embedding-and-normalization" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Header</th>
+<th>Behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Embedding(vocabularySize, dimensions, paddingIndex = std::nullopt)</code></td>
+<td><code>rash/nn/embedding/embedding.hpp</code></td>
+<td>Looks up rows in a trainable <code>[vocabularySize, dimensions]</code> table and appends the feature axis to the token shape.</td>
+</tr>
+<tr>
+<td><code>LayerNorm(normalizedShape, epsilon = 1e-5, affine = true)</code></td>
+<td><code>rash/nn/normalization/layernorm.hpp</code></td>
+<td>Normalizes over the given trailing shape. Pass an integer to normalize over just the last axis.</td>
+</tr>
+<tr>
+<td><code>GroupNorm(groups, channels, epsilon = 1e-5, affine = true)</code></td>
+<td><code>rash/nn/normalization/groupnorm.hpp</code></td>
+<td>Normalizes <code>[N, C, ...]</code> independently per sample and group of channels, including any spatial axes. The group count must divide the channels.</td>
+</tr>
+</tbody>
+</table>
+<p>Embedding takes finite, whole-number token IDs from 0 through <code>vocabularySize - 1</code>. It initializes the table from a standard normal distribution. The optional padding row starts at zero and receives zero lookup gradient. A negative constructor padding index counts from the end of the table. Backward sums repeated lookups into the same weight row. Token IDs are fixed data. Use <code>weight()</code> to read or replace the registered table.</p>
+<p>Both normalization layers use population variance and the same statistics in training and inference. They register a scale initialized to one and a bias initialized to zero when affine parameters are enabled. LayerNorm has one pair per trailing feature position. GroupNorm has one pair per channel. Access them through <code>weight()</code> and <code>bias()</code> when affine parameters are enabled. Use the usual training order and update input and parameter values after backward.</p>
+<p>See the <a href="../tutorials/08-layers/#build-image-and-token-features">image and token feature examples</a> for a complete program.</p>
 <h2 id="loss-functions">Loss functions<a class="headerlink" href="#loss-functions" title="Permanent link">&para;</a></h2>
 <p>Include <code>rash/nn/criterion.hpp</code>, <code>rash/nn.hpp</code>, or <code>rash/rash.hpp</code>. Each function in <code>rash::nn::criterion</code> returns one scalar mean. Call <code>backward()</code> on the loss to differentiate the prediction or logits. Tensor targets are treated as fixed data, even if they track gradients elsewhere.</p>
 <table>

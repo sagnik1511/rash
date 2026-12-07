@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 310" width="760" height="310" role="img" aria-labelledby="title description">
+  <title id="title">Lstm backward through three timesteps</title>
+  <desc id="description">Start with a loss on the hidden output at step 3. Hidden gradients go left through the recurrent gates. Cell gradients go left through the forget gates. Within each step, the hidden gradient contributes to the cell gradient. The cell gradient also contributes to the previous hidden gradient through the gates.</desc>
+  <defs>
+    <marker id="hidden-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill="#225986"/>
+    </marker>
+    <marker id="cell-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill="#813d73"/>
+    </marker>
+  </defs>
+  <style>
+    text { font: 15px system-ui, sans-serif; fill: #1c344b; }
+    .caption { font-size: 13px; }
+    .state { fill: #eaf3fb; stroke: #9bb8d3; }
+    .cell-state { fill: #f8edf6; stroke: #c5a0be; }
+    .hidden { fill: none; stroke: #225986; stroke-width: 2; marker-end: url(#hidden-arrow); }
+    .cell { fill: none; stroke: #813d73; stroke-width: 2; marker-end: url(#cell-arrow); }
+    .gate { stroke-dasharray: 5 4; }
+    .step { font-weight: 600; }
+    svg[data-active-step="1"] [data-origin]:not([data-origin="1"]) path,
+    svg[data-active-step="2"] [data-origin]:not([data-origin="2"]) path,
+    svg[data-active-step="3"] [data-origin]:not([data-origin="3"]) path { opacity: .36; }
+    svg[data-active-step="1"] [data-node-step="1"] rect,
+    svg[data-active-step="2"] [data-node-step="2"] rect,
+    svg[data-active-step="3"] [data-node-step="3"] rect { stroke-width: 2.5; }
+  </style>
+  <rect width="760" height="310" rx="12" fill="#f7fbff"/>
+  <g text-anchor="middle">
+    <text class="step" x="132" y="44">Initial states</text>
+    <text class="step" x="300" y="44">Step 1</text>
+    <text class="step" x="468" y="44">Step 2</text>
+    <text class="step" x="636" y="44">Step 3</text>
+  </g>
+  <text class="caption" x="20" y="109">Hidden</text>
+  <text class="caption" x="20" y="215">Cell</text>
+  <g data-origin="1">
+    <path class="hidden" d="M256 104H177"/>
+    <path class="hidden gate" d="M257 204L174 121"/>
+    <path class="cell" d="M256 210H177"/>
+    <path class="cell" d="M300 125V187"/>
+    <text class="caption" x="216" y="232" text-anchor="middle">× f₁</text>
+  </g>
+  <g data-origin="2">
+    <path class="hidden" d="M424 104H345"/>
+    <path class="hidden gate" d="M425 204L342 121"/>
+    <path class="cell" d="M424 210H345"/>
+    <path class="cell" d="M468 125V187"/>
+    <text class="caption" x="384" y="232" text-anchor="middle">× f₂</text>
+  </g>
+  <g data-origin="3">
+    <path class="hidden" d="M592 104H513"/>
+    <path class="hidden gate" d="M593 204L510 121"/>
+    <path class="cell" d="M592 210H513"/>
+    <path class="cell" d="M636 125V187"/>
+    <path class="hidden" d="M636 71V82"/>
+    <text class="caption" x="636" y="67" text-anchor="middle">Loss at h₃</text>
+    <text class="caption" x="552" y="232" text-anchor="middle">× f₃</text>
+  </g>
+  <g text-anchor="middle">
+    <rect class="state" x="88" y="84" width="88" height="40" rx="8"/>
+    <text x="132" y="110">∂L/∂h₀</text>
+    <rect class="cell-state" x="88" y="190" width="88" height="40" rx="8"/>
+    <text x="132" y="216">∂L/∂c₀</text>
+    <g data-node-step="1">
+      <rect class="state" x="256" y="84" width="88" height="40" rx="8"/>
+      <text x="300" y="110">∂L/∂h₁</text>
+      <rect class="cell-state" x="256" y="190" width="88" height="40" rx="8"/>
+      <text x="300" y="216">∂L/∂c₁</text>
+    </g>
+    <g data-node-step="2">
+      <rect class="state" x="424" y="84" width="88" height="40" rx="8"/>
+      <text x="468" y="110">∂L/∂h₂</text>
+      <rect class="cell-state" x="424" y="190" width="88" height="40" rx="8"/>
+      <text x="468" y="216">∂L/∂c₂</text>
+    </g>
+    <g data-node-step="3">
+      <rect class="state" x="592" y="84" width="88" height="40" rx="8"/>
+      <text x="636" y="110">∂L/∂h₃</text>
+      <rect class="cell-state" x="592" y="190" width="88" height="40" rx="8"/>
+      <text x="636" y="216">∂L/∂c₃</text>
+    </g>
+  </g>
+  <g class="caption">
+    <path class="hidden" d="M46 266H22"/>
+    <text x="55" y="271">Hidden → previous hidden via recurrent gates</text>
+    <path class="cell" d="M409 266H385"/>
+    <text x="418" y="271">Cell → previous cell via forget gate</text>
+    <path class="hidden gate" d="M46 290H22"/>
+    <text x="55" y="295">Cell → previous hidden via recurrent gates</text>
+    <path class="cell" d="M397 280V294"/>
+    <text x="418" y="295">Hidden → cell at the same step</text>
+  </g>
+</svg>

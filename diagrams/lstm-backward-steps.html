@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lstm backward through time</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { margin: 1rem auto; max-width: 52rem; padding: 0 1rem; font: 1rem/1.5 system-ui, sans-serif; }
+    h1 { font-size: 1.5rem; }
+    fieldset { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; }
+    label { display: flex; align-items: center; min-height: 2.75rem; gap: .4rem; }
+    figure { margin: 1rem 0; }
+    object { display: block; width: 100%; aspect-ratio: 76 / 31; }
+    figcaption { margin-top: .75rem; min-height: 3em; }
+  </style>
+</head>
+<body>
+  <h1>Lstm backward through time</h1>
+  <fieldset>
+    <legend>Process steps in reverse order</legend>
+    <label><input type="radio" name="step" value="3" checked> Step 3</label>
+    <label><input type="radio" name="step" value="2"> Step 2</label>
+    <label><input type="radio" name="step" value="1"> Step 1</label>
+  </fieldset>
+  <figure>
+    <object id="gradient-paths" type="image/svg+xml" data="lstm-backward.svg" aria-label="Separate Lstm hidden and cell gradient paths">
+      <a href="lstm-backward.svg">Open the gradient diagram</a>
+    </object>
+    <figcaption id="step-summary" aria-live="polite">The loss at h₃ supplies the hidden gradient. The output gate passes part of it to c₃, and the recurrent gates and forget gate send separate gradients to step 2.</figcaption>
+  </figure>
+  <script>
+    const diagram = document.getElementById('gradient-paths');
+    const summary = document.getElementById('step-summary');
+    const stepInputs = document.querySelectorAll('input[name="step"]');
+    const descriptions = {
+      3: 'The loss at h₃ supplies the hidden gradient. The output gate passes part of it to c₃, and the recurrent gates and forget gate send separate gradients to step 2.',
+      2: 'Step 2 receives both gradients from step 3. The hidden path adds to the cell gradient at c₂ before the accumulated gradients flow back to step 1.',
+      1: 'Step 1 processes the gradients from step 2. When the initial states track gradients, they receive separate contributions for h₀ and c₀.'
+    };
+
+    function showStep() {
+      const step = document.querySelector('input[name="step"]:checked').value;
+      diagram.contentDocument?.documentElement?.setAttribute('data-active-step', step);
+      summary.textContent = descriptions[step];
+    }
+
+    diagram.addEventListener('load', showStep);
+    for (const input of stepInputs) input.addEventListener('change', showStep);
+    showStep();
+  </script>
+</body>
+</html>

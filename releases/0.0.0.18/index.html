@@ -1586,6 +1586,18 @@
 <li>
 <p>Reduce temporary work in batched matmul, storage-order-preserving permutations, and reshape backward. Public APIs and tensor ownership contracts are unchanged.</p>
 </li>
+<li>
+<p>Add <code>rash::nn::MaxPool2d</code> and <code>AvgPool2d</code> for spatial downsampling and backpropagation on NCHW tensors. See the <a href="../../tutorials/08-layers/#downsample-with-pooling">pooling example</a>.</p>
+</li>
+<li>
+<p>Add <code>AdaptiveAvgPool2d</code>, <code>Flatten</code>, <code>Unflatten</code>, <code>Embedding</code>, <code>LayerNorm</code>, and <code>GroupNorm</code> in <code>rash::nn</code>. See the <a href="../../tutorials/08-layers/#build-image-and-token-features">image and token feature tutorial</a>.</p>
+</li>
+<li>
+<p>Add <code>Conv1d</code>, <code>Rnn</code>, <code>Lstm</code>, and <code>Gru</code> in <code>rash::nn</code>, with backward through sequence and explicit state tensors. See the <a href="../../tutorials/08-layers/#train-a-signal-sequence-model">signal sequence tutorial</a>.</p>
+</li>
+<li>
+<p>Add <code>rash::nn::Resize2d</code> for nearest and bilinear interpolation and <code>rash::nn::Reshape</code> for fixed or inferred output shapes. See the <a href="../../tutorials/08-layers/#resize-feature-maps-and-reshape-tensors">resize and reshape example</a>.</p>
+</li>
 </ul>
 <h2 id="verification">Verification<a class="headerlink" href="#verification" title="Permanent link">&para;</a></h2>
 <p>All fifteen CTest entries passed locally on macOS with Apple Clang in C++17 mode and GCC 14 in C++20 mode. The loader and all four file-reader suites passed under AddressSanitizer and UndefinedBehaviorSanitizer. The CSV and PNG tutorial examples ran in both language modes, and the strict Zensical build passed. The optional adapter was also exercised locally with PNG and JPEG fixtures. Linux, Windows, and Docker verification remain in CI.</p>
@@ -1609,6 +1621,10 @@
 <p>The direct tensor return from <code>next()</code> passed the full C++17 and C++20 suites. The loader tests cover zero-row EOF, partial batches, and valid batches with empty sample axes. The updated tensor and audio batching examples ran in both modes.</p>
 <p>The persistent mode API passed the C++17 and C++20 CTest suites and the network sanitizer run. The updated tutorials reproduced their expected outputs in both modes. An image-classifier checkpoint reproduced its saved predictions.</p>
 <p>The tensor layout optimization pass passed all eighteen CTest entries in C++17 and C++20. The tensor and tensor metadata tests and the tensor regression suite passed AddressSanitizer and UndefinedBehaviorSanitizer.</p>
+<p>The pooling layers passed all eighteen default CTest entries on macOS with Apple Clang in C++17 and GCC 14 in C++20. The layer suite passed AddressSanitizer and UndefinedBehaviorSanitizer, the pooling example matched its documented output in both modes, and the strict Zensical build passed.</p>
+<p>The adaptive pooling, shape, embedding, and normalization layers passed all eighteen default CTest entries locally on macOS in Apple Clang C++17 and GCC 14 C++20. All twenty-one layer cases passed AddressSanitizer and UndefinedBehaviorSanitizer. The image and token feature tutorial matched its expected output in both modes, and the strict Zensical build passed.</p>
+<p>Conv1d and the recurrent layers passed all eighteen default CTest entries locally on macOS with Apple Clang C++17 and GCC 14 C++20. The twenty-six layer cases passed AddressSanitizer and UndefinedBehaviorSanitizer, including recurrent state gradients and graph release. The signal sequence tutorial matched its documented output in both modes, and the strict Zensical build passed.</p>
+<p>Resize2d and Reshape passed all eighteen default CTest entries on macOS with Apple Clang C++17 and GCC 14 C++20. The layer and image-file suites passed AddressSanitizer and UndefinedBehaviorSanitizer. The resize and reshape example matched its documented output in both language modes, and the strict Zensical build passed.</p>
 
 
 
