@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 590 226" width="590" height="226" role="img" aria-labelledby="title summary">
+  <title id="title">Loss backward buffer ownership before and after</title>
+  <desc id="summary">The earlier callback allocated a scaled derivative buffer and added it to the prediction gradient. The current callback scales and adds the saved derivative directly into the existing gradient, or transfers the saved buffer when the gradient is first created.</desc>
+  <style>
+    text { fill:#17364a; font:16px system-ui,sans-serif; }
+    .heading { font-size:18px; font-weight:650; }
+    .sub { font-size:14px; }
+  </style>
+  <rect width="590" height="226" rx="12" fill="#f6fbff"/>
+  <text class="heading" x="22" y="30">Before · Separate scaled copy</text>
+  <g stroke="#91aebf">
+    <rect x="22" y="46" width="172" height="38" rx="5" fill="#d9edf9"/>
+    <rect x="204" y="46" width="182" height="38" rx="5" fill="#fae6cf"/>
+    <rect x="396" y="46" width="172" height="38" rx="5" fill="#d9eee4"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="108" y="71">Saved derivative</text>
+    <text x="295" y="71">Scaled temporary</text>
+    <text x="482" y="71">Prediction gradient</text>
+  </g>
+  <text class="sub" x="22" y="107">One extra 32 KiB payload for the benchmark shape</text>
+  <path d="M22 121H568" stroke="#c6d8e4"/>
+  <text class="heading" x="22" y="149">After · Update or transfer the saved buffer</text>
+  <rect x="22" y="165" width="267" height="38" rx="5" fill="#d9edf9" stroke="#91aebf"/>
+  <rect x="300" y="165" width="268" height="38" rx="5" fill="#d9eee4" stroke="#91aebf"/>
+  <g text-anchor="middle">
+    <text x="155" y="190">Saved derivative</text>
+    <text x="434" y="190">Existing gradient, if present</text>
+  </g>
+</svg>

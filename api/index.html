@@ -65,6 +65,8 @@
     
       <link rel="stylesheet" href="../stylesheets/branding.css">
     
+      <link rel="stylesheet" href="../stylesheets/performance.css">
+    
     <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -896,6 +898,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Convolution, attention, BatchNorm, and Dropout
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fold-batchnorm-for-inference" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Fold BatchNorm for inference
       </span>
     </span>
   </a>
@@ -1895,6 +1908,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#fold-batchnorm-for-inference" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Fold BatchNorm for inference
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#conv1d-and-recurrent-layers" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2612,6 +2636,9 @@
 <p>BatchNorm exposes trainable <code>weight()</code> and <code>bias()</code> handles and copies of its statistics through <code>runningMean()</code> and <code>runningVariance()</code>. Training uses population variance for normalization and updates the running variance with the unbiased estimate when a channel has more than one observation. A single observation contributes variance zero. The update weights the new estimate by <code>momentum</code>. Running statistics are outside the optimizer's parameter list.</p>
 <p>Dropout accepts probabilities from zero through one. Zero preserves the input and one produces zeros with zero input gradients during training. A seeded layer owns its random engine. Evaluation consumes no random draws.</p>
 <p>See the <a href="../tutorials/08-layers/">layer tutorial</a> for a convolution block and an attention example.</p>
+<h3 id="fold-batchnorm-for-inference">Fold BatchNorm for inference<a class="headerlink" href="#fold-batchnorm-for-inference" title="Permanent link">&para;</a></h3>
+<p>Call <code>rash::nn::foldBatchNorm(layer, norm)</code> from <code>rash/nn/normalization/fold_batchnorm.hpp</code> or <code>rash/nn.hpp</code> when a <code>Linear</code>, <code>Conv1d</code>, or <code>Conv2d</code> feeds directly into <code>BatchNorm</code>. It returns a <code>std::unique_ptr</code> to a layer of the same type with the learned affine transformation and running statistics folded into its weights and bias.</p>
+<p>The result is an inference-only snapshot with no trainable parameters. The original layer and BatchNorm are independent of that snapshot, so changes to their values take effect in the folded layer when you build a new snapshot. Prepare it after training or checkpoint loading. A folded <code>Linear</code> accepts <code>[batch, features]</code>, where the last axis matches BatchNorm's channel axis. Keep the original layer for any branch that uses its pre-normalization output.</p>
 <h3 id="conv1d-and-recurrent-layers">Conv1d and recurrent layers<a class="headerlink" href="#conv1d-and-recurrent-layers" title="Permanent link">&para;</a></h3>
 <table>
 <thead>

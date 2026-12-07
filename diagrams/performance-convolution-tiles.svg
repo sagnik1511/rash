@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 590 307" width="590" height="307" role="img" aria-labelledby="title summary">
+  <title id="title">Direct and tiled convolution layouts</title>
+  <desc id="summary">The direct kernel reads overlapping windows for each filter. For eligible shapes the tiled kernel packs up to 64 windows, reuses the packed tile for all filters in one matrix multiplication, and writes a block of output positions.</desc>
+  <defs>
+    <pattern id="grid" width="15" height="15" patternUnits="userSpaceOnUse"><path d="M15 0H0V15" fill="none" stroke="#8aa9bf"/></pattern>
+    <pattern id="pack-grid" width="15" height="11" patternUnits="userSpaceOnUse"><path d="M15 0H0V11" fill="none" stroke="#85a6ba"/></pattern>
+  </defs>
+  <style>
+    text { fill:#17364a; font: 16px system-ui,sans-serif; }
+    .heading { font-weight:650; font-size:18px; }
+    .sub { font-size:14px; }
+    .equation { font-size:26px; font-weight:500; }
+  </style>
+  <rect width="590" height="307" rx="12" fill="#f6fbff"/>
+  <text class="heading" x="22" y="32">Before · Direct kernel</text>
+  <g transform="translate(22 50)">
+    <rect width="105" height="75" fill="#eaf3f9"/>
+    <rect x="15" y="15" width="45" height="45" fill="#9cc7e2"/>
+    <rect x="45" y="30" width="45" height="45" fill="#edba87" fill-opacity=".75"/>
+    <rect width="105" height="75" fill="url(#grid)" stroke="#8aa9bf"/>
+  </g>
+  <text x="151" y="78">Overlapping windows</text>
+  <text class="sub" x="151" y="101">Read from the input for each filter</text>
+  <path d="M22 145H568" stroke="#c6d8e4"/>
+  <text class="heading" x="22" y="174">After · Pack one tile, apply all filters</text>
+  <g transform="translate(22 190)">
+    <rect width="150" height="66" fill="#d9edf9"/>
+    <rect width="150" height="66" fill="url(#pack-grid)" stroke="#85a6ba"/>
+  </g>
+  <text class="equation" x="194" y="232">×</text>
+  <g transform="translate(234 190)">
+    <rect width="85" height="66" fill="#fae6cf"/>
+    <rect width="85" height="66" fill="url(#pack-grid)" stroke="#85a6ba"/>
+  </g>
+  <text class="equation" x="346" y="232">=</text>
+  <g transform="translate(388 190)">
+    <rect width="160" height="66" fill="#d9eee4"/>
+    <rect width="160" height="66" fill="url(#pack-grid)" stroke="#85a6ba"/>
+  </g>
+  <text x="22" y="279">Packed windows</text>
+  <text class="sub" x="22" y="298">Up to 64 output positions</text>
+  <text x="234" y="279">Filters</text>
+  <text x="388" y="279">Output tile</text>
+  <text class="sub" x="388" y="298">All output channels</text>
+</svg>

@@ -65,6 +65,8 @@
     
       <link rel="stylesheet" href="../stylesheets/branding.css">
     
+      <link rel="stylesheet" href="../stylesheets/performance.css">
+    
     <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -1737,7 +1739,7 @@
 <h3 id="gradient-contract">Gradient contract<a class="headerlink" href="#gradient-contract" title="Permanent link">&para;</a></h3>
 <ul>
 <li><code>backward()</code> seeds every element of the root with 1. For a tensor-valued root, the resulting gradients are the derivatives of the sum of its elements.</li>
-<li>Gradients accumulate across calls on fresh graphs using the same parameters. Call <code>zeroGrad()</code> before a training step when you want only that step's contribution. Before materialization, <code>fetchGrad()</code> returns a zero-filled snapshot.</li>
+<li>Gradients accumulate across calls on fresh graphs using the same parameters. Call <code>zeroGrad()</code> before a training step when you want only that step's contribution. After a reset, <code>fetchGrad()</code> returns a zero-filled snapshot until backward contributes a gradient. When that contribution matches the existing buffer layout, it can overwrite the storage. Later contributions add to it.</li>
 <li>Perform parameter updates after backward. Some derivatives read the forward input or output through a shared handle, so mutating those tensors between forward and backward can change the derivative.</li>
 <li>Backward follows operations on <code>Tensor</code>. Working on a <code>TensorMeta</code> snapshot, such as calling <code>loss.fetchData().sum()</code> for logging, leaves that calculation outside the graph.</li>
 </ul>

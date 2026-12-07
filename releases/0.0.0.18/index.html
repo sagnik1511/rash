@@ -63,6 +63,8 @@
     
       <link rel="stylesheet" href="../../stylesheets/branding.css">
     
+      <link rel="stylesheet" href="../../stylesheets/performance.css">
+    
     <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -1598,6 +1600,9 @@
 <li>
 <p>Add <code>rash::nn::Resize2d</code> for nearest and bilinear interpolation and <code>rash::nn::Reshape</code> for fixed or inferred output shapes. See the <a href="../../tutorials/08-layers/#resize-feature-maps-and-reshape-tensors">resize and reshape example</a>.</p>
 </li>
+<li>
+<p>Fuse affine outputs and attention intermediates, use bounded convolution and recurrent kernels, and reuse reset gradient storage. Add inference snapshots for a Conv or Linear followed by BatchNorm. See <a href="../../performance/#training-and-inference-optimization-pass">the optimization measurements</a>.</p>
+</li>
 </ul>
 <h2 id="verification">Verification<a class="headerlink" href="#verification" title="Permanent link">&para;</a></h2>
 <p>All fifteen CTest entries passed locally on macOS with Apple Clang in C++17 mode and GCC 14 in C++20 mode. The loader and all four file-reader suites passed under AddressSanitizer and UndefinedBehaviorSanitizer. The CSV and PNG tutorial examples ran in both language modes, and the strict Zensical build passed. The optional adapter was also exercised locally with PNG and JPEG fixtures. Linux, Windows, and Docker verification remain in CI.</p>
@@ -1625,6 +1630,7 @@
 <p>The adaptive pooling, shape, embedding, and normalization layers passed all eighteen default CTest entries locally on macOS in Apple Clang C++17 and GCC 14 C++20. All twenty-one layer cases passed AddressSanitizer and UndefinedBehaviorSanitizer. The image and token feature tutorial matched its expected output in both modes, and the strict Zensical build passed.</p>
 <p>Conv1d and the recurrent layers passed all eighteen default CTest entries locally on macOS with Apple Clang C++17 and GCC 14 C++20. The twenty-six layer cases passed AddressSanitizer and UndefinedBehaviorSanitizer, including recurrent state gradients and graph release. The signal sequence tutorial matched its documented output in both modes, and the strict Zensical build passed.</p>
 <p>Resize2d and Reshape passed all eighteen default CTest entries on macOS with Apple Clang C++17 and GCC 14 C++20. The layer and image-file suites passed AddressSanitizer and UndefinedBehaviorSanitizer. The resize and reshape example matched its documented output in both language modes, and the strict Zensical build passed.</p>
+<p>The six training and inference optimizations passed all eighteen default CTest entries on macOS in Apple Clang C++17 and GCC 14 C++20. The layer, tensor, tensor regression, and optimizer suites passed AddressSanitizer and UndefinedBehaviorSanitizer. The folded Conv and BatchNorm example matched its expected output in both modes, and the strict Zensical build passed.</p>
 
 
 

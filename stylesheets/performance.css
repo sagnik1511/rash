@@ -1,0 +1,55 @@
+.perf-result {
+  display: inline-block;
+  padding: 0.08em 0.38em;
+  border-radius: 0.25em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.perf-result strong {
+  color: inherit;
+}
+
+.perf-result small {
+  font-size: 0.82em;
+}
+
+.perf-gain {
+  color: #10462b;
+  background-color: #a7e5bd;
+}
+
+.perf-slight-gain {
+  color: #224936;
+  background-color: #e4f3e9;
+}
+
+.perf-loss {
+  color: #721c24;
+  background-color: #f9c1c5;
+}
+
+.perf-slight-loss {
+  color: #65350b;
+  background-color: #ffe8ca;
+}
+
+body[data-md-color-scheme="slate"] .perf-gain {
+  color: #e0fae9;
+  background-color: #22603c;
+}
+
+body[data-md-color-scheme="slate"] .perf-slight-gain {
+  color: #c7eed4;
+  background-color: #293f34;
+}
+
+body[data-md-color-scheme="slate"] .perf-loss {
+  color: #ffe7e9;
+  background-color: #812e39;
+}
+
+body[data-md-color-scheme="slate"] .perf-slight-loss {
+  color: #ffe7c8;
+  background-color: #573c27;
+}
