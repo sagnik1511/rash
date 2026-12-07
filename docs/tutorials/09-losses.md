@@ -1,6 +1,6 @@
 # Choose and combine loss functions
 
-[All tutorials](index.md) · [Loss API](../api.md#loss-functions) · [Next lesson](10-checkpoints-and-metrics.md)
+[All tutorials](index.md) · [Loss API](../api/training.md#loss-functions) · [Next lesson](10-checkpoints-and-metrics.md)
 
 Each function in `rash::nn::criterion` returns a scalar mean you can pass to `backward()`. Choose the function based on what your model predicts.
 

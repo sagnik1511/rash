@@ -2,7 +2,7 @@
 
 [Tutorials](index.md) · [Previous lesson](05-tensor-math.md)
 
-A `DataLoader` reads one batch at a time by calling the subclass's `fetch_item(int index)`. This example reads one row per call from a text stream. The loader discovers the dataset length when the reader reaches the end of the stream. Use [TensorDataLoader](../api.md#tensordataloader) when `next()` should return a single stacked tensor. The [file readers lesson](07-dataset-files.md) shows how to use the same loader with CSV, image, audio, and text files.
+A `DataLoader` reads one batch at a time by calling the subclass's `fetch_item(int index)`. This example reads one row per call from a text stream. The loader discovers the dataset length when the reader reaches the end of the stream. Use [TensorDataLoader](../api/data-loaders.md#tensordataloader) when `next()` should return a single stacked tensor. The [file readers lesson](07-dataset-files.md) shows how to use the same loader with CSV, image, audio, and text files.
 
 ## Fit a line with partial batches
 
@@ -101,7 +101,7 @@ prediction at x=5 11.0000
 
 The reader signals end of data with `std::nullopt`. The loader returns any samples already in the current batch, then `next()` returns `std::nullopt` and the loop exits. For the next epoch, the example rewinds both the stream and the loader. Use `setBatchSize()` to change the size of future batches at the current position.
 
-[Build this example](index.md#build-and-run-a-lesson) · [DataLoader API](../api.md#dataloader)
+[Build this example](index.md#build-and-run-a-lesson) · [DataLoader API](../api/data-loaders.md#dataloader)
 
 ## Batch existing tensors
 

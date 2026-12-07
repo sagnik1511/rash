@@ -63,6 +63,6 @@ logit gradients -0.3125 -0.0625 0.3750
 
 Each row sums to 1. The weights broadcast across both rows, and calling `backward()` on the weighted scores differentiates their sum. Within each row, increasing one logit changes the other class probabilities too. The gradients sum to zero across each row because shifting every logit in a row by the same amount leaves Softmax unchanged.
 
-See the [activation reference](../api.md#activations) for the other callables and axis options.
+See the [activation reference](../api/math.md#activations) for the other callables and axis options.
 
 [Build this example](index.md#build-and-run-a-lesson) · [Continue to training](04-training.md)

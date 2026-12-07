@@ -12,10 +12,10 @@
 | `rash/tensor.hpp` | Shared handles, graph recording, backward scheduling, and gradient accumulation. |
 | `rash/tensorMeta.hpp` | Owning row-major storage, shape operations, elementwise arithmetic, reductions, and CBLAS dispatch. |
 | `rash/nn/network.hpp`, `rash/nn/linear.hpp` | Named child layers, parameters and buffers, and forward modes. |
-| `rash/nn/checkpoint.hpp` | [Model persistence](api.md#save-and-load-a-checkpoint) for registered parameters and buffers. |
-| `rash/nn/criterion.hpp` | [Differentiable loss functions](api.md#loss-functions) and accumulation into prediction gradients. |
-| `rash/metrics/` | [Standalone evaluation functions](api.md#classification-metrics) for classification and sample-weighted loss reporting. |
-| `rash/nn/activations/activation.hpp` | The [activation interface and functions](api.md#activations). |
+| `rash/nn/checkpoint.hpp` | [Model persistence](api/networks.md#save-and-load-a-checkpoint) for registered parameters and buffers. |
+| `rash/nn/criterion.hpp` | [Differentiable loss functions](api/training.md#loss-functions) and accumulation into prediction gradients. |
+| `rash/metrics/` | [Standalone evaluation functions](api/metrics.md#classification-metrics) for classification and sample-weighted loss reporting. |
+| `rash/nn/activations/activation.hpp` | The [activation interface and functions](api/math.md#activations). |
 | `tests/` | Standalone examples and the tensor regression executable. |
 
 ### Storage and shape
@@ -68,7 +68,7 @@ The diagram shows `s = x + x` and `loss = (s + a) + (s + b)` with constant `a` a
 
 ![Forward splits a shared prediction into MSE and MAE, then forms MSE plus half MAE. Backward weights their derivatives by one and one half and adds both into the shared prediction gradient before continuing through the model.](diagrams/criterion-loss-chain.svg)
 
-Each loss callback scales its derivative by the gradient it receives from the objective. The prediction's callback waits for both contributions, then sends their sum through the model. See the [loss API](api.md#loss-functions) and the [gradient buffer flow](performance.md#loss-backward).
+Each loss callback scales its derivative by the gradient it receives from the objective. The prediction's callback waits for both contributions, then sends their sum through the model. See the [loss API](api/training.md#loss-functions) and the [gradient buffer flow](performance.md#loss-backward).
 
 ### Gradient contract
 

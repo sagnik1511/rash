@@ -82,7 +82,7 @@ The selected header and data fields follow the requested order. Use `CsvReader::
 
 For image and audio datasets, `fetch_item(index)` checks the manifest bounds before passing the selected path to the reader. Return `std::nullopt` when the manifest ends. A missing, invalid, or unsupported file raises an exception so a broken sample cannot silently stop the epoch.
 
-See the [file reader API](../api.md#file-readers) for headers, supported formats, and the optional JPEG/PNG adapter.
+See the [file reader API](../api/file-readers.md#file-readers) for headers, supported formats, and the optional JPEG/PNG adapter.
 
 Use `resizeImage(image, height, width, ImageInterpolation::Area)` when reducing a photo substantially. It averages the source region covered by each destination pixel and preserves the channel-first order. For example, a 512 × 512 image resized to 32 × 32 averages a 16 × 16 block for each output pixel.
 
@@ -268,4 +268,4 @@ The dashed line is the original waveform wherever it is overlaid. Cropping remov
 
 ![A raw line becomes four normalized words. Separate examples drop a word, swap adjacent words, truncate the list, and add a padding token.](../diagrams/augment-text.svg)
 
-The illustrated token deletion and swap are example outcomes. In a training pipeline, choose any random text changes before padding or truncating to the target length. Then map the resulting tokens to IDs before building a tensor. [Transform API](../api.md#dataset-transforms)
+The illustrated token deletion and swap are example outcomes. In a training pipeline, choose any random text changes before padding or truncating to the target length. Then map the resulting tokens to IDs before building a tensor. [Transform API](../api/file-readers.md#dataset-transforms)

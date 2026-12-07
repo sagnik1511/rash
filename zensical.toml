@@ -36,7 +36,19 @@ Tutorials = [
 Architecture = "architecture.md"
 
 [[project.nav]]
-"API reference" = "api.md"
+"API reference" = [
+    "api.md",
+    { "Tensors and layout" = "api/tensors.md" },
+    { "Tensor math and activations" = "api/math.md" },
+    { "Data loaders" = "api/data-loaders.md" },
+    { "File readers and transforms" = "api/file-readers.md" },
+    { "Networks and checkpoints" = "api/networks.md" },
+    { "Convolution, attention, and sequence layers" = "api/spatial-sequence.md" },
+    { "Pooling, shape, and feature layers" = "api/shape-feature.md" },
+    { "Losses and optimizers" = "api/training.md" },
+    { "Classification and loss metrics" = "api/metrics.md" },
+    { "Devices and CUDA" = "api/devices.md" },
+]
 
 [[project.nav]]
 "Performance and memory" = "performance.md"

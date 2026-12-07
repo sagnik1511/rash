@@ -85,6 +85,6 @@ The logged loss reduces a data snapshot for display. Backward starts each elemen
 
 Replace the SGD declaration with `rash::SGD optimizer(parameters, 0.003, 0.9);` to try momentum. Momentum carries part of the previous update direction into the next step. Try `rash::Adam optimizer(parameters, 0.05);` to give each parameter element its own gradient magnitude estimate. The rest of the training loop is the same. Learning rates here are for this example's sum of squared errors.
 
-See the [network API](../api.md#network-and-linear) for layer registration and the [optimizer reference](../api.md#optimizers) for defaults, gradient handling, and memory use.
+See the [network API](../api/networks.md#network-and-linear) for layer registration and the [optimizer reference](../api/training.md#optimizers) for defaults, gradient handling, and memory use.
 
 [Build this example](index.md#build-and-run-a-lesson) · [Run the two-layer ANN](../quickstart.md#run-the-ann-example) · [Why training improves predictions](11-why-training-works.md)

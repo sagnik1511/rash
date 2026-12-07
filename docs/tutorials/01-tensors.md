@@ -66,7 +66,7 @@ Each output cell of matrix multiplication pairs one row of the left matrix with 
 
 `Tensor({2, 3}, true)` allocates a zero-filled, trainable tensor. `init("normal", engine)` fills those six values in place. The two engines start from the same seed, so both calls produce the same values in this program. Reusing one engine for both calls would draw successive samples from the same stream.
 
-Try `init("uniform")` for values between 0 and 1, or `init("skewed")` for a positive, right-skewed distribution. See the [initialization API](../api.md#initialization) to choose an engine or supply your own distribution.
+Try `init("uniform")` for values between 0 and 1, or `init("skewed")` for a positive, right-skewed distribution. See the [initialization API](../api/tensors.md#initialization) to choose an engine or supply your own distribution.
 
 ![Uniform initialization spreads density evenly from zero to one. Normal initialization is centered at zero, and skewed initialization stays positive with a right tail.](../diagrams/tensor-initialization.svg)
 
@@ -106,7 +106,7 @@ selected 1 4 3 6
 gradient 1 0 1 1 0 1
 ```
 
-For an `N × C × H × W` batch, `images.slice({{}, {}, {top, bottom}, {left, right}})` crops height and width together. See the [full slicing API](../api.md#slicing-and-axis-order) for negative steps and open bounds.
+For an `N × C × H × W` batch, `images.slice({{}, {}, {top, bottom}, {left, right}})` crops height and width together. See the [full slicing API](../api/tensors.md#slicing-and-axis-order) for negative steps and open bounds.
 
 ### Track axes through a permutation
 

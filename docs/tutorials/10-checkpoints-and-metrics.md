@@ -1,6 +1,6 @@
 # Restore a model and evaluate it in batches
 
-[All tutorials](index.md) · [Previous lesson](09-losses.md) · [Checkpoint API](../api.md#save-and-load-a-checkpoint) · [Metrics API](../api.md#classification-metrics)
+[All tutorials](index.md) · [Previous lesson](09-losses.md) · [Checkpoint API](../api/networks.md#save-and-load-a-checkpoint) · [Metrics API](../api/metrics.md#classification-metrics)
 
 Train a small classifier with BatchNorm, reload its checkpoint into a fresh model, and score five validation examples in batches of two. The last batch has one example, which is why the mean loss uses each batch's actual sample count.
 

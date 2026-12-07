@@ -1,6 +1,6 @@
 # Run a RASH model on CUDA
 
-[Tutorials](index.md) · [Device API](../api.md#devices-and-detached-data)
+[Tutorials](index.md) · [Device API](../api/devices.md#devices-and-detached-data)
 
 RASH has an optional FP64 CUDA backend for a dense network built from `Linear`, `ReLU`, mean squared error, and SGD with zero momentum. It runs the forward and backward computations, gradient accumulation, and parameter updates on the GPU. The CPU scheduler still determines the order of backward operations.
 

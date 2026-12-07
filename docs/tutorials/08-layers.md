@@ -1,6 +1,6 @@
 # Build with neural network layers
 
-[All tutorials](index.md) · [Layer API](../api.md#convolution-attention-batchnorm-and-dropout) · [Pooling API](../api.md#pooling) · [Embedding and normalization API](../api.md#embedding-and-normalization) · [Next lesson](09-losses.md)
+[All tutorials](index.md) · [Layer API](../api/spatial-sequence.md#convolution-attention-batchnorm-and-dropout) · [Pooling API](../api/shape-feature.md#pooling) · [Embedding and normalization API](../api/shape-feature.md#embedding-and-normalization) · [Next lesson](09-losses.md)
 
 A layer can own trainable parameters. Register it with `addModule` so the parent can set the training or inference mode of its children.
 
@@ -321,12 +321,12 @@ The example combines mean squared error with half the mean absolute error agains
 
 ![The prediction feeds MSE and MAE. Backward gives their derivatives weights of one and one half, then adds both contributions before continuing through the model.](../diagrams/criterion-loss-chain.svg)
 
-For classification, return logits from the final `Linear` layer and train with `rash::nn::criterion::crossEntropy(logits, classIndices)`. Use one zero-based class index per row. Call `loss.backward()` before stepping the optimizer. Apply `rash::nn::Softmax` when you need probabilities for reporting. For binary or multilabel classification, use `rash::nn::criterion::binaryCrossEntropyWithLogits(logits, targets)` with one target in `[0, 1]` for each logit. See the [loss API](../api.md#loss-functions).
+For classification, return logits from the final `Linear` layer and train with `rash::nn::criterion::crossEntropy(logits, classIndices)`. Use one zero-based class index per row. Call `loss.backward()` before stepping the optimizer. Apply `rash::nn::Softmax` when you need probabilities for reporting. For binary or multilabel classification, use `rash::nn::criterion::binaryCrossEntropyWithLogits(logits, targets)` with one target in `[0, 1]` for each logit. See the [loss API](../api/training.md#loss-functions).
 
 
 ### Report classification metrics
 
-Call `rash::metrics::accuracy(predictions, labels)` when you already have all the predicted class indices. To evaluate one batch at a time, create a `rash::metrics::ConfusionMatrix` with the number of classes. Feed each batch's flat logits and labels to `updateConfusionMatrixFromScores`, then call `accuracy(matrix)` or `macroF1(matrix)` after the last batch. To report loss, pass each batch's mean and sample count to `addBatchLoss` and read it with `meanLoss`. A smaller final batch contributes only its actual number of samples. See the [metrics API](../api.md#classification-metrics).
+Call `rash::metrics::accuracy(predictions, labels)` when you already have all the predicted class indices. To evaluate one batch at a time, create a `rash::metrics::ConfusionMatrix` with the number of classes. Feed each batch's flat logits and labels to `updateConfusionMatrixFromScores`, then call `accuracy(matrix)` or `macroF1(matrix)` after the last batch. To report loss, pass each batch's mean and sample count to `addBatchLoss` and read it with `meanLoss`. A smaller final batch contributes only its actual number of samples. See the [metrics API](../api/metrics.md#classification-metrics).
 
 
 ### Run a folded Conv and BatchNorm
@@ -356,7 +356,7 @@ int main() {
 11.7331
 ```
 
-Rebuild the folded layer after loading a different checkpoint. See the [folding API](../api.md#fold-batchnorm-for-inference) for supported input layouts.
+Rebuild the folded layer after loading a different checkpoint. See the [folding API](../api/spatial-sequence.md#fold-batchnorm-for-inference) for supported input layouts.
 
 ### Save a trained model
 

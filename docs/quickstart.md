@@ -97,7 +97,7 @@ OPENBLAS_NUM_THREADS=1 ./build/cpp17/aSimpleANNNetwork 20000
 
 CMake defaults to C++17. For a C++20 build, configure a fresh directory with `-B build/cpp20 -DCMAKE_CXX_STANDARD=20`.
 
-The example trains a two-layer [network](api.md#network-and-linear) to approximate `sin(x)` using [SGD](api.md#optimizers) over the full dataset. It prints the sum of squared errors every 1,000 steps and at the final step. Pass a positive iteration count for a short smoke run, or omit it to use the default configured in `tests/aSimpleANNNetwork.cpp`. Weight initialization and data order are randomized.
+The example trains a two-layer [network](api/networks.md#network-and-linear) to approximate `sin(x)` using [SGD](api/training.md#optimizers) over the full dataset. It prints the sum of squared errors every 1,000 steps and at the final step. Pass a positive iteration count for a short smoke run, or omit it to use the default configured in `tests/aSimpleANNNetwork.cpp`. Weight initialization and data order are randomized.
 
 ![One ANN step. The code reuses inputs and parameters, clears parameter gradients, runs the forward pass, backpropagates from squared errors, and updates the parameters.](diagrams/training-loop.svg)
 
@@ -124,9 +124,9 @@ int main() {
 
 Use `requiresGrad = false` for inference inputs and constants that do not need gradients. Inference skips backward graph recording when all operands have gradients disabled. Each backward pass consumes its recorded graph. To train again, clear parameter gradients, build a fresh graph, call backward, and then update the parameters. See the [gradient contract](architecture.md#gradient-contract).
 
-For training, see the [loss functions](api.md#loss-functions) and [model checkpoints](api.md#save-and-load-a-checkpoint). The focused [classification metrics headers](api.md#classification-metrics) compile with the standard library alone.
+For training, see the [loss functions](api/training.md#loss-functions) and [model checkpoints](api/networks.md#save-and-load-a-checkpoint). The focused [classification metrics headers](api/metrics.md#classification-metrics) compile with the standard library alone.
 
-For file-only programs, the built-in [file-reader headers](api.md#file-readers) and `rash/dataLoader.hpp` compile with the standard library alone. See the [dataset tutorial](tutorials/07-dataset-files.md) for connecting an on-disk dataset to batches and enabling JPEG or PNG.
+For file-only programs, the built-in [file-reader headers](api/file-readers.md#file-readers) and `rash/dataLoader.hpp` compile with the standard library alone. See the [dataset tutorial](tutorials/07-dataset-files.md) for connecting an on-disk dataset to batches and enabling JPEG or PNG.
 
 ## Train, save, and evaluate a classifier
 

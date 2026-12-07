@@ -102,4 +102,4 @@ Sine and cosine are periodic. Tangent has branches between its poles. The real i
 
 ![Curves for sine, cosine, tangent, the three inverse trigonometric functions, and hyperbolic sine and cosine.](../diagrams/tensor-trig.svg)
 
-[Build this example](index.md#build-and-run-a-lesson) · [Unary math](../api.md#unary-math) · [Two-argument arctangent](../api.md#two-argument-arctangent)
+[Build this example](index.md#build-and-run-a-lesson) · [Unary math](../api/math.md#unary-math) · [Two-argument arctangent](../api/math.md#two-argument-arctangent)
