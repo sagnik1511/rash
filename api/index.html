@@ -504,6 +504,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../tutorials/12-cuda/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Run a RASH model on CUDA
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../tutorials/05-tensor-math/" class="md-nav__link">
         
   
@@ -894,6 +921,17 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#devices-and-detached-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Devices and detached data
+      </span>
+    </span>
+  </a>
   
 </li>
       
@@ -1901,6 +1939,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#devices-and-detached-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Devices and detached data
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#network-and-linear" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2535,6 +2584,34 @@
 </tbody>
 </table>
 <p>Images stay in <code>C × H × W</code> order. Audio stays interleaved as <code>{frames, channels}</code>. Configure augmentation inside the dataset so the same reader can supply training and evaluation samples. <a href="../tutorials/07-dataset-files/#prepare-and-augment-samples">Runnable preprocessing and augmentation example</a> · <a href="../tutorials/07-dataset-files/#image-transforms">Image examples</a> · <a href="../tutorials/07-dataset-files/#audio-transforms">Audio waveforms</a> · <a href="../tutorials/07-dataset-files/#text-transforms">Text examples</a></p>
+<h2 id="devices-and-detached-data">Devices and detached data<a class="headerlink" href="#devices-and-detached-data" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Call</th>
+<th>Semantics</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tensor.to_gpu(index = 0)</code>, <code>tensor.to_cpu()</code></td>
+<td>Move shared tensor storage and any accumulated gradient in place. The GPU index selects a visible CUDA device.</td>
+</tr>
+<tr>
+<td><code>tensor.device_idx()</code></td>
+<td>Returns <code>-1</code> for CPU or the CUDA index of the current storage.</td>
+</tr>
+<tr>
+<td><code>model.to_gpu(index = 0)</code>, <code>model.to_cpu()</code></td>
+<td>Move the model's unique registered parameter and buffer tensors, including state in child layers.</td>
+</tr>
+<tr>
+<td><code>tensor.detach()</code></td>
+<td>Returns an owning CPU <code>TensorMeta</code> snapshot. GPU reads synchronize and copy to host memory. <code>fetchData()</code> and <code>fetchGrad()</code> also return host snapshots.</td>
+</tr>
+</tbody>
+</table>
+<p>CUDA is optional and requires CMake with <code>RASH_ENABLE_CUDA=ON</code>. The first backend supports <code>Linear</code>, <code>ReLU</code>, mean squared error, and SGD with zero momentum. Move the model and data to the same device before building a graph. See the <a href="../tutorials/12-cuda/">CUDA tutorial and Colab benchmark</a>.</p>
 <h2 id="network-and-linear">Network and Linear<a class="headerlink" href="#network-and-linear" title="Permanent link">&para;</a></h2>
 <p>Derive from <code>rash::nn::Network</code>. For a single input, override <code>Tensor forwardImpl(const Tensor&amp; input, bool train)</code> and call the model as <code>model(input)</code> or <code>model.forward(input)</code>. The callback receives the supplied tensor by reference, including the entire batch from <code>TensorDataLoader</code>.</p>
 <p>For multiple inputs, override <code>Tensor forwardImpl(Inputs inputs, bool train)</code> and call <code>model.forward({first, second})</code>. <code>Inputs</code> is a <code>std::initializer_list&lt;Tensor&gt;</code>. Existing list-based callbacks can still receive one tensor through either calling form.</p>
@@ -2868,7 +2945,7 @@
 </code></pre></div>
 <ul>
 <li><code>accuracy(predictions, labels)</code> compares equally sized vectors of nonnegative class indices directly. <code>confusionMatrix(predictions, labels, classes)</code> builds counts for a fixed number of classes. Update an existing matrix across batches with <code>updateConfusionMatrix</code> or <code>updateConfusionMatrixFromScores</code>.</li>
-<li>Supply finite, flat row-major scores with one score per class in each row, such as <code>logits.impl-&gt;data_.rawData</code>. Both <code>predictClasses(scores, classes)</code> and the score-based update choose the lowest class index on ties.</li>
+<li>Supply finite, flat row-major scores with one score per class in each row, such as <code>logits.detach().rawData</code>. Both <code>predictClasses(scores, classes)</code> and the score-based update choose the lowest class index on ties.</li>
 <li><code>accuracy(matrix)</code>, <code>precision(matrix, label)</code>, <code>recall(matrix, label)</code>, <code>f1(matrix, label)</code>, and <code>macroF1(matrix)</code> operate on the same counts. A zero denominator yields zero. Macro F1 averages over all configured classes, including absent classes.</li>
 <li>Read one cell with <code>confusionCount(matrix, actual, predicted)</code> or the total number of correct predictions with <code>correctCount(matrix)</code>. Use <code>matrix.samples()</code> for the total number of predictions and <code>matrix.counts()</code> for all counts in row-major order with actual classes as rows. This storage is also available to custom metric functions. Use <code>resetConfusionMatrix(matrix)</code> before another pass.</li>
 <li><code>addBatchLoss(loss, batchMean, sampleCount)</code> accumulates a sample-weighted mean independently of classification. <code>meanLoss(loss)</code> returns <code>std::nullopt</code> until samples have been recorded. Assign <code>loss = {}</code> to reset it.</li>

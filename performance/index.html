@@ -504,6 +504,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../tutorials/12-cuda/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Run a RASH model on CUDA
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../tutorials/05-tensor-math/" class="md-nav__link">
         
   
@@ -1592,6 +1619,84 @@
       </span>
     </span>
   </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#optional-cuda-backend-cpu-comparison" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Optional CUDA backend CPU comparison
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Optional CUDA backend CPU comparison">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#explicit-gpu-and-cpu-transfer-methods" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Explicit GPU and CPU transfer methods
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#kaggle-cuda-dense-benchmarks" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Kaggle CUDA dense benchmarks
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Kaggle CUDA dense benchmarks">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#dense-training-and-inference-throughput" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Dense training and inference throughput
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dense-training-phase-sweep" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Dense training phase sweep
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dense-training-profiler-results" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Dense training profiler results
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -3097,6 +3202,84 @@
       </span>
     </span>
   </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#optional-cuda-backend-cpu-comparison" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Optional CUDA backend CPU comparison
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Optional CUDA backend CPU comparison">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#explicit-gpu-and-cpu-transfer-methods" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Explicit GPU and CPU transfer methods
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#kaggle-cuda-dense-benchmarks" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Kaggle CUDA dense benchmarks
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Kaggle CUDA dense benchmarks">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#dense-training-and-inference-throughput" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Dense training and inference throughput
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dense-training-phase-sweep" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Dense training phase sweep
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dense-training-profiler-results" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Dense training profiler results
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -6814,6 +6997,489 @@ make<span class="w"> </span>experiments/cats-dogs/train.cpp
 make<span class="w"> </span><span class="s2">"</span><span class="nv">$experiment</span><span class="s2">/train.cpp"</span><span class="w"> </span><span class="nv">SMALL</span><span class="o">=</span><span class="m">0</span><span class="w"> </span><span class="nv">CXX</span><span class="o">=</span>clang++<span class="w"> </span><span class="nv">CXXFLAGS</span><span class="o">=</span><span class="s2">"-O3 -DNDEBUG"</span>
 <span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">OMP_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>/usr/bin/time<span class="w"> </span>-p<span class="w"> </span>./build/bin/train<span class="w"> </span>train<span class="w"> </span><span class="s2">"</span><span class="nv">$experiment</span><span class="s2">"</span><span class="w"> </span><span class="s2">"</span><span class="nv">$fresh_run</span><span class="s2">"</span><span class="w"> </span><span class="m">40</span>
 </code></pre></div>
+<h2 id="optional-cuda-backend-cpu-comparison">Optional CUDA backend CPU comparison<a class="headerlink" href="#optional-cuda-backend-cpu-comparison" title="Permanent link">&para;</a></h2>
+<p>CUDA can keep dense model inputs, weights, activations, gradients, and updates on the device. This check measures the existing CPU build before and after adding the backend. Both builds disabled CUDA. The runs used Apple Clang 21, C++20, <code>-O3 -DNDEBUG</code>, and OpenBLAS 0.3.29 with one thread on macOS arm64. Values are medians from seven alternating runs against baseline <code>b79d957</code>. Output checksums matched across the pairs.</p>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Details</th>
+<th style="text-align: right;">Before</th>
+<th style="text-align: right;">After</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Elapsed time</td>
+<td><code>linear-small</code> inference</td>
+<td style="text-align: right;"><strong>13.22 ms</strong></td>
+<td style="text-align: right;"><span class="perf-result perf-slight-loss">13.27 ms</span></td>
+</tr>
+<tr>
+<td>Peak RSS</td>
+<td><code>linear-small</code> inference</td>
+<td style="text-align: right;">2.22 MiB</td>
+<td style="text-align: right;">2.22 MiB</td>
+</tr>
+<tr>
+<td>Elapsed time</td>
+<td><code>linear-batch</code> forward and backward</td>
+<td style="text-align: right;"><strong>242.65 ms</strong></td>
+<td style="text-align: right;"><span class="perf-result perf-slight-loss">247.53 ms</span></td>
+</tr>
+<tr>
+<td>Peak RSS</td>
+<td><code>linear-batch</code> forward and backward</td>
+<td style="text-align: right;"><strong>3.39 MiB</strong></td>
+<td style="text-align: right;"><span class="perf-result perf-slight-loss">3.41 MiB</span></td>
+</tr>
+<tr>
+<td>Elapsed time</td>
+<td><code>conv-tile</code> forward and backward</td>
+<td style="text-align: right;">126.43 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-slight-gain"><strong>126.41 ms</strong></span></td>
+</tr>
+<tr>
+<td>Peak RSS</td>
+<td><code>conv-tile</code> forward and backward</td>
+<td style="text-align: right;"><strong>3.64 MiB</strong></td>
+<td style="text-align: right;"><span class="perf-result perf-slight-loss">3.66 MiB</span></td>
+</tr>
+</tbody>
+</table>
+<p>The table above describes the existing CPU layer probes, whose training timings exclude optimizer updates. The <a href="#kaggle-cuda-dense-benchmarks">Kaggle CUDA dense benchmarks</a> include complete training steps.</p>
+<p><strong>Testing commands</strong> · <a href="#build-the-layer-benchmark">Build the layer benchmark</a></p>
+<div class="highlight"><pre><span></span><code><span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>build/profile/layers<span class="w"> </span>linear-small<span class="w"> </span><span class="nb">eval</span>
+<span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>build/profile/layers<span class="w"> </span>linear-batch<span class="w"> </span>train
+<span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>build/profile/layers<span class="w"> </span>conv-tile<span class="w"> </span>train
+</code></pre></div>
+<h3 id="explicit-gpu-and-cpu-transfer-methods">Explicit GPU and CPU transfer methods<a class="headerlink" href="#explicit-gpu-and-cpu-transfer-methods" title="Permanent link">&para;</a></h3>
+<p>The benchmark now calls <code>to_gpu(index)</code> only for CUDA work. Seven alternating CPU runs per case with batch 8, width 32, and 12,000 timed steps found matching checksums and median changes below 1.5%. The CUDA kernels were outside this comparison.</p>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Details</th>
+<th style="text-align: right;">Before</th>
+<th style="text-align: right;">After</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Elapsed time</td>
+<td>Inference, resident</td>
+<td style="text-align: right;"><strong>18.23 ms</strong></td>
+<td style="text-align: right;"><span class="perf-result perf-slight-loss">18.49 ms</span></td>
+</tr>
+<tr>
+<td>Elapsed time</td>
+<td>Inference, transfer</td>
+<td style="text-align: right;">20.99 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-slight-gain"><strong>20.80 ms</strong></span></td>
+</tr>
+<tr>
+<td>Elapsed time</td>
+<td>Training, resident</td>
+<td style="text-align: right;">73.16 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-slight-gain"><strong>72.51 ms</strong></span></td>
+</tr>
+<tr>
+<td>Elapsed time</td>
+<td>Training, transfer</td>
+<td style="text-align: right;">77.25 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-slight-gain"><strong>76.90 ms</strong></span></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Testing commands</strong></p>
+<div class="highlight"><pre><span></span><code>cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build/bench-cpu<span class="w"> </span>-DCMAKE_BUILD_TYPE<span class="o">=</span>Release<span class="w"> </span>-DCMAKE_CXX_STANDARD<span class="o">=</span><span class="m">20</span><span class="w"> </span>-DRASH_BUILD_BACKEND_BENCHMARK<span class="o">=</span>ON
+cmake<span class="w"> </span>--build<span class="w"> </span>build/bench-cpu<span class="w"> </span>--target<span class="w"> </span>rashBackendBench
+<span class="k">for</span><span class="w"> </span>mode<span class="w"> </span><span class="k">in</span><span class="w"> </span>infer<span class="w"> </span>train<span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<span class="w">  </span><span class="k">for</span><span class="w"> </span>placement<span class="w"> </span><span class="k">in</span><span class="w"> </span>resident<span class="w"> </span>transfer<span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<span class="w">    </span><span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>build/bench-cpu/rashBackendBench<span class="w"> </span>cpu<span class="w"> </span><span class="s2">"</span><span class="nv">$mode</span><span class="s2">"</span><span class="w"> </span><span class="m">8</span><span class="w"> </span><span class="m">32</span><span class="w"> </span><span class="m">12000</span><span class="w"> </span><span class="s2">"</span><span class="nv">$placement</span><span class="s2">"</span>
+<span class="w">  </span><span class="k">done</span>
+<span class="k">done</span>
+</code></pre></div>
+<h2 id="kaggle-cuda-dense-benchmarks">Kaggle CUDA dense benchmarks<a class="headerlink" href="#kaggle-cuda-dense-benchmarks" title="Permanent link">&para;</a></h2>
+<p>Kaggle built commit <code>6dcb504</code> with GCC 13.3, C++20, CUDA Toolkit 13.0.88, and OpenBLAS 0.3.26. The benchmarks used one Tesla T4 and one OpenBLAS CPU thread. The CUDA correctness binary passed in the two-T4 environment. The timing workloads use seeded synthetic FP64 inputs and targets. The CUDA backend benchmark validated CPU and GPU checksums. The local run record is <code>experiments/cuda-test-1/rash-cuda-test-1.ipynb</code>.</p>
+<h3 id="dense-training-and-inference-throughput">Dense training and inference throughput<a class="headerlink" href="#dense-training-and-inference-throughput" title="Permanent link">&para;</a></h3>
+<p>The benchmark uses two Linear layers with ReLU between them. Training includes gradient reset, forward, mean squared error, backward, and SGD. Resident runs place data before timing and read one result afterward. Transfer runs prepare each batch, upload inputs and targets on CUDA, and fetch a host result each step. Model setup and five warmup steps are excluded. Values are medians in milliseconds per step. Batch 128 × width 256 appears in both the five-run check and the three-run sweep.</p>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Batch × width · timing</th>
+<th style="text-align: right;">CPU</th>
+<th style="text-align: right;">CUDA</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Inference, resident</td>
+<td>128 × 256 · 40 steps, 5 runs</td>
+<td style="text-align: right;">0.831 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>0.414 ms</strong> <small>2.01×</small></span></td>
+</tr>
+<tr>
+<td>Inference, transfer</td>
+<td>128 × 256 · 40 steps, 5 runs</td>
+<td style="text-align: right;">0.900 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>0.673 ms</strong> <small>1.34×</small></span></td>
+</tr>
+<tr>
+<td>Training, resident</td>
+<td>128 × 256 · 40 steps, 5 runs</td>
+<td style="text-align: right;">3.514 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>1.412 ms</strong> <small>2.49×</small></span></td>
+</tr>
+<tr>
+<td>Training, transfer</td>
+<td>128 × 256 · 40 steps, 5 runs</td>
+<td style="text-align: right;">3.096 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>1.375 ms</strong> <small>2.25×</small></span></td>
+</tr>
+<tr>
+<td>Inference, resident</td>
+<td>512 × 512 · 40 steps, 3 runs</td>
+<td style="text-align: right;">11.755 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>4.200 ms</strong> <small>2.80×</small></span></td>
+</tr>
+<tr>
+<td>Inference, transfer</td>
+<td>512 × 512 · 40 steps, 3 runs</td>
+<td style="text-align: right;">11.358 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>4.113 ms</strong> <small>2.76×</small></span></td>
+</tr>
+<tr>
+<td>Training, resident</td>
+<td>512 × 512 · 40 steps, 3 runs</td>
+<td style="text-align: right;">37.692 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>8.326 ms</strong> <small>4.53×</small></span></td>
+</tr>
+<tr>
+<td>Training, transfer</td>
+<td>512 × 512 · 40 steps, 3 runs</td>
+<td style="text-align: right;">35.668 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>9.863 ms</strong> <small>3.62×</small></span></td>
+</tr>
+<tr>
+<td>Inference, resident</td>
+<td>128 × 256 · 40 steps, 3 runs</td>
+<td style="text-align: right;">0.855 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>0.392 ms</strong> <small>2.18×</small></span></td>
+</tr>
+<tr>
+<td>Inference, transfer</td>
+<td>128 × 256 · 40 steps, 3 runs</td>
+<td style="text-align: right;">0.851 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>0.650 ms</strong> <small>1.31×</small></span></td>
+</tr>
+<tr>
+<td>Training, resident</td>
+<td>128 × 256 · 40 steps, 3 runs</td>
+<td style="text-align: right;">3.445 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>1.289 ms</strong> <small>2.67×</small></span></td>
+</tr>
+<tr>
+<td>Training, transfer</td>
+<td>128 × 256 · 40 steps, 3 runs</td>
+<td style="text-align: right;">3.011 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>1.373 ms</strong> <small>2.19×</small></span></td>
+</tr>
+<tr>
+<td>Inference, resident</td>
+<td>512 × 256 · 30 steps, 3 runs</td>
+<td style="text-align: right;">3.079 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>1.667 ms</strong> <small>1.85×</small></span></td>
+</tr>
+<tr>
+<td>Inference, transfer</td>
+<td>512 × 256 · 30 steps, 3 runs</td>
+<td style="text-align: right;">3.356 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>2.602 ms</strong> <small>1.29×</small></span></td>
+</tr>
+<tr>
+<td>Training, resident</td>
+<td>512 × 256 · 30 steps, 3 runs</td>
+<td style="text-align: right;">11.173 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>4.387 ms</strong> <small>2.55×</small></span></td>
+</tr>
+<tr>
+<td>Training, transfer</td>
+<td>512 × 256 · 30 steps, 3 runs</td>
+<td style="text-align: right;">10.769 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>3.657 ms</strong> <small>2.94×</small></span></td>
+</tr>
+<tr>
+<td>Inference, resident</td>
+<td>2,048 × 256 · 20 steps, 3 runs</td>
+<td style="text-align: right;">12.551 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>5.159 ms</strong> <small>2.43×</small></span></td>
+</tr>
+<tr>
+<td>Inference, transfer</td>
+<td>2,048 × 256 · 20 steps, 3 runs</td>
+<td style="text-align: right;">13.407 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>5.883 ms</strong> <small>2.28×</small></span></td>
+</tr>
+<tr>
+<td>Training, resident</td>
+<td>2,048 × 256 · 20 steps, 3 runs</td>
+<td style="text-align: right;">42.282 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>10.593 ms</strong> <small>3.99×</small></span></td>
+</tr>
+<tr>
+<td>Training, transfer</td>
+<td>2,048 × 256 · 20 steps, 3 runs</td>
+<td style="text-align: right;">43.377 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>12.212 ms</strong> <small>3.55×</small></span></td>
+</tr>
+<tr>
+<td>Inference, resident</td>
+<td>8,192 × 256 · 12 steps, 3 runs</td>
+<td style="text-align: right;">60.472 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>13.620 ms</strong> <small>4.44×</small></span></td>
+</tr>
+<tr>
+<td>Inference, transfer</td>
+<td>8,192 × 256 · 12 steps, 3 runs</td>
+<td style="text-align: right;">64.402 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>23.273 ms</strong> <small>2.77×</small></span></td>
+</tr>
+<tr>
+<td>Training, resident</td>
+<td>8,192 × 256 · 12 steps, 3 runs</td>
+<td style="text-align: right;">196.607 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>27.167 ms</strong> <small>7.24×</small></span></td>
+</tr>
+<tr>
+<td>Training, transfer</td>
+<td>8,192 × 256 · 12 steps, 3 runs</td>
+<td style="text-align: right;">185.463 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>40.255 ms</strong> <small>4.61×</small></span></td>
+</tr>
+<tr>
+<td>Inference, resident</td>
+<td>32,768 × 256 · 6 steps, 3 runs</td>
+<td style="text-align: right;">369.763 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>36.824 ms</strong> <small>10.04×</small></span></td>
+</tr>
+<tr>
+<td>Inference, transfer</td>
+<td>32,768 × 256 · 6 steps, 3 runs</td>
+<td style="text-align: right;">483.277 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>135.587 ms</strong> <small>3.56×</small></span></td>
+</tr>
+<tr>
+<td>Training, resident</td>
+<td>32,768 × 256 · 6 steps, 3 runs</td>
+<td style="text-align: right;">951.691 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>105.801 ms</strong> <small>9.00×</small></span></td>
+</tr>
+<tr>
+<td>Training, transfer</td>
+<td>32,768 × 256 · 6 steps, 3 runs</td>
+<td style="text-align: right;">1,056.194 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>257.951 ms</strong> <small>4.09×</small></span></td>
+</tr>
+<tr>
+<td>Inference, resident</td>
+<td>512 × 1,024 · 12 steps, 3 runs</td>
+<td style="text-align: right;">40.777 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>10.720 ms</strong> <small>3.80×</small></span></td>
+</tr>
+<tr>
+<td>Inference, transfer</td>
+<td>512 × 1,024 · 12 steps, 3 runs</td>
+<td style="text-align: right;">40.029 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>13.368 ms</strong> <small>2.99×</small></span></td>
+</tr>
+<tr>
+<td>Training, resident</td>
+<td>512 × 1,024 · 12 steps, 3 runs</td>
+<td style="text-align: right;">116.865 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>26.067 ms</strong> <small>4.48×</small></span></td>
+</tr>
+<tr>
+<td>Training, transfer</td>
+<td>512 × 1,024 · 12 steps, 3 runs</td>
+<td style="text-align: right;">117.944 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>28.841 ms</strong> <small>4.09×</small></span></td>
+</tr>
+<tr>
+<td>Inference, resident</td>
+<td>1,024 × 2,048 · 6 steps, 3 runs</td>
+<td style="text-align: right;">300.876 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>74.482 ms</strong> <small>4.04×</small></span></td>
+</tr>
+<tr>
+<td>Inference, transfer</td>
+<td>1,024 × 2,048 · 6 steps, 3 runs</td>
+<td style="text-align: right;">302.626 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>84.902 ms</strong> <small>3.56×</small></span></td>
+</tr>
+<tr>
+<td>Training, resident</td>
+<td>1,024 × 2,048 · 6 steps, 3 runs</td>
+<td style="text-align: right;">859.798 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>182.274 ms</strong> <small>4.72×</small></span></td>
+</tr>
+<tr>
+<td>Training, transfer</td>
+<td>1,024 × 2,048 · 6 steps, 3 runs</td>
+<td style="text-align: right;">851.076 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>196.333 ms</strong> <small>4.33×</small></span></td>
+</tr>
+</tbody>
+</table>
+<p>At batch 32,768 and width 256, GPU training went from 105.801 ms resident to 257.951 ms per step with transfers. The 152.150 ms difference includes host preparation and result readback as well as input and target uploads. The GPU retained a 4.09× advantage over the tested CPU baseline in transfer mode.</p>
+<p><strong>Testing commands</strong> · <a href="../tutorials/12-cuda/#test-and-benchmark-in-colab">Build on NVIDIA hardware</a></p>
+<div class="highlight"><pre><span></span><code><span class="nv">bench</span><span class="o">=</span>build/kaggle-cuda/rashBackendBench
+python3<span class="w"> </span>benchmarks/compare_backends.py<span class="w"> </span><span class="s2">"</span><span class="nv">$bench</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--batch<span class="w"> </span><span class="m">128</span><span class="w"> </span>--width<span class="w"> </span><span class="m">256</span><span class="w"> </span>--steps<span class="w"> </span><span class="m">40</span><span class="w"> </span>--repeats<span class="w"> </span><span class="m">5</span><span class="w"> </span>--cpu-threads<span class="w"> </span><span class="m">1</span><span class="w"> </span>--device<span class="w"> </span><span class="m">0</span>
+
+<span class="k">while</span><span class="w"> </span><span class="nb">read</span><span class="w"> </span>-r<span class="w"> </span>batch<span class="w"> </span>width<span class="w"> </span>steps<span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<span class="w">  </span>python3<span class="w"> </span>benchmarks/compare_backends.py<span class="w"> </span><span class="s2">"</span><span class="nv">$bench</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--batch<span class="w"> </span><span class="s2">"</span><span class="nv">$batch</span><span class="s2">"</span><span class="w"> </span>--width<span class="w"> </span><span class="s2">"</span><span class="nv">$width</span><span class="s2">"</span><span class="w"> </span>--steps<span class="w"> </span><span class="s2">"</span><span class="nv">$steps</span><span class="s2">"</span><span class="w"> </span>--repeats<span class="w"> </span><span class="m">3</span><span class="w"> </span>--cpu-threads<span class="w"> </span><span class="m">1</span><span class="w"> </span>--device<span class="w"> </span><span class="m">0</span>
+<span class="k">done</span><span class="w"> </span><span class="s">&lt;&lt;'CASES'</span>
+<span class="s">512   512   40</span>
+<span class="s">128   256   40</span>
+<span class="s">512   256   30</span>
+<span class="s">2048  256   20</span>
+<span class="s">8192  256   12</span>
+<span class="s">32768 256    6</span>
+<span class="s">512   1024  12</span>
+<span class="s">1024  2048   6</span>
+<span class="s">CASES</span>
+</code></pre></div>
+<h3 id="dense-training-phase-sweep">Dense training phase sweep<a class="headerlink" href="#dense-training-phase-sweep" title="Permanent link">&para;</a></h3>
+<p>The notebook's standalone phase sweep holds input and output widths at 512 and 128 and varies batch size, hidden width, and hidden depth. Each configuration uses 16 seeded, in-memory batches. The table gives mean milliseconds per full step over 20 steps after five warmups, with upload and loss readback enabled. Full-step timing leaves phase synchronization disabled. Every configuration matched final loss across CPU and CUDA within the harness tolerance of <code>1e-8</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Batch × hidden width × hidden layers</th>
+<th style="text-align: right;">CPU</th>
+<th style="text-align: right;">CUDA</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Full step</td>
+<td>64 × 512 × 2 · 590,976 parameters</td>
+<td style="text-align: right;">8.454 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>3.586 ms</strong> <small>2.36×</small></span></td>
+</tr>
+<tr>
+<td>Full step</td>
+<td>256 × 512 × 2 · 590,976 parameters</td>
+<td style="text-align: right;">25.753 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>8.724 ms</strong> <small>2.95×</small></span></td>
+</tr>
+<tr>
+<td>Full step</td>
+<td>1,024 × 512 × 2 · 590,976 parameters</td>
+<td style="text-align: right;">121.590 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>20.746 ms</strong> <small>5.86×</small></span></td>
+</tr>
+<tr>
+<td>Full step</td>
+<td>256 × 1,024 × 2 · 1,706,112 parameters</td>
+<td style="text-align: right;">68.871 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>16.536 ms</strong> <small>4.16×</small></span></td>
+</tr>
+<tr>
+<td>Full step</td>
+<td>256 × 1,536 × 2 · 3,345,536 parameters</td>
+<td style="text-align: right;">123.852 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>25.080 ms</strong> <small>4.94×</small></span></td>
+</tr>
+<tr>
+<td>Full step</td>
+<td>256 × 1,024 × 4 · 3,805,312 parameters</td>
+<td style="text-align: right;">148.675 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>30.202 ms</strong> <small>4.92×</small></span></td>
+</tr>
+</tbody>
+</table>
+<p>The 3.8-million-parameter configuration spent 28.718 of its 29.751 phase-timed GPU milliseconds in forward and backward, about 97%. At fixed width 512, raising the batch from 64 to 1,024 increased GPU upload from 0.133 to 1.248 ms per step. Changing the hidden width at a fixed batch size leaves the input and target shapes unchanged.</p>
+<table>
+<thead>
+<tr>
+<th>Phase, batch 256 × width 1,024 × depth 4</th>
+<th style="text-align: right;">CPU</th>
+<th style="text-align: right;">CUDA</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Batch prep</td>
+<td style="text-align: right;">0.194 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-slight-gain"><strong>0.156 ms</strong></span></td>
+</tr>
+<tr>
+<td>Input and target upload</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">0.412 ms</td>
+</tr>
+<tr>
+<td>Forward</td>
+<td style="text-align: right;">51.837 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>10.013 ms</strong></span></td>
+</tr>
+<tr>
+<td>Loss</td>
+<td style="text-align: right;">0.193 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>0.029 ms</strong></span></td>
+</tr>
+<tr>
+<td>Backward</td>
+<td style="text-align: right;">91.620 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>18.705 ms</strong></span></td>
+</tr>
+<tr>
+<td>SGD reset and update</td>
+<td style="text-align: right;">5.327 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>0.411 ms</strong></span></td>
+</tr>
+<tr>
+<td>Scalar loss readback</td>
+<td style="text-align: right;"><strong>0.001 ms</strong></td>
+<td style="text-align: right;"><span class="perf-result perf-slight-loss">0.017 ms</span></td>
+</tr>
+<tr>
+<td>Full step with phase timing</td>
+<td style="text-align: right;">149.178 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-gain"><strong>29.751 ms</strong></span></td>
+</tr>
+</tbody>
+</table>
+<p>The detailed phase run waits for CUDA at phase boundaries. Use the full-step column for backend speed comparisons. The notebook contains a second sweep with the same configurations. Batch 1,024 and hidden width 512 varied from 92.491 to 121.590 ms on CPU across the two sweeps, so the ratios describe the recorded runs and can vary between sessions.</p>
+<p><strong>Testing command</strong> · Build the standalone C++ phase harness from the notebook's final code cell against <code>build/kaggle-cuda/librash_cuda.a</code>, then run it with the same arguments.</p>
+<div class="highlight"><pre><span></span><code><span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>/kaggle/working/rash-phases/phase_sweep<span class="w"> </span><span class="m">20</span><span class="w"> </span>/kaggle/working/rash-phases/phase-sweep.csv
+</code></pre></div>
+<h3 id="dense-training-profiler-results">Dense training profiler results<a class="headerlink" href="#dense-training-profiler-results" title="Permanent link">&para;</a></h3>
+<p>Nsight Systems and Callgrind profiled the two-layer model at batch 512 and width 512. In the CUDA trace, FP64 GEMM accounted for about 95% of recorded GPU kernel time. In the CPU transfer profile, <code>cblas_dgemm</code> accounted for about 86% of Callgrind instruction counts. The CUDA memory trace recorded 8.397 MB of uploads in resident mode and 192.946 MB in transfer mode, including setup and warmups.</p>
+<p>One <code>cudaMallocAsync</code> call took 218.852 ms out of 219.743 ms across all 636 resident-trace allocation calls. The median was 0.980 µs. The trace includes startup. A warmed-up capture would isolate recurring allocation cost. The allocation and synchronization figures are CUDA API durations, and Callgrind percentages are instruction counts.</p>
+<p><strong>Testing commands</strong></p>
+<div class="highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span>
+mkdir<span class="w"> </span>-p<span class="w"> </span>build/profile
+<span class="k">for</span><span class="w"> </span>placement<span class="w"> </span><span class="k">in</span><span class="w"> </span>resident<span class="w"> </span>transfer<span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<span class="w">  </span><span class="nv">trace</span><span class="o">=</span><span class="s2">"build/profile/cuda-train-</span><span class="nv">$placement</span><span class="s2">"</span>
+<span class="w">  </span>nsys<span class="w"> </span>profile<span class="w"> </span>--trace<span class="o">=</span>cuda,osrt<span class="w"> </span>--sample<span class="o">=</span>none<span class="w"> </span>--cpuctxsw<span class="o">=</span>none<span class="w"> </span>--force-overwrite<span class="o">=</span><span class="nb">true</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>-o<span class="w"> </span><span class="s2">"</span><span class="nv">$trace</span><span class="s2">"</span><span class="w"> </span>build/kaggle-cuda/rashBackendBench<span class="w"> </span>cuda<span class="w"> </span>train<span class="w"> </span><span class="m">512</span><span class="w"> </span><span class="m">512</span><span class="w"> </span><span class="m">40</span><span class="w"> </span><span class="s2">"</span><span class="nv">$placement</span><span class="s2">"</span><span class="w"> </span><span class="m">0</span>
+<span class="w">  </span>nsys<span class="w"> </span>stats<span class="w"> </span>--force-export<span class="o">=</span><span class="nb">true</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--report<span class="w"> </span>cuda_api_sum,cuda_gpu_kern_sum,cuda_gpu_mem_time_sum,cuda_gpu_mem_size_sum<span class="w"> </span><span class="s2">"</span><span class="nv">$trace</span><span class="s2">.nsys-rep"</span>
+<span class="k">done</span>
+
+cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build/kaggle-cpu-profile<span class="w"> </span>-DCMAKE_BUILD_TYPE<span class="o">=</span>RelWithDebInfo<span class="w"> </span>-DCMAKE_CXX_STANDARD<span class="o">=</span><span class="m">20</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-DRASH_ENABLE_CUDA<span class="o">=</span>OFF<span class="w"> </span>-DRASH_SMALL_BINARIES<span class="o">=</span>OFF<span class="w"> </span>-DRASH_BUILD_BACKEND_BENCHMARK<span class="o">=</span>ON<span class="w"> </span>-DBUILD_TESTING<span class="o">=</span>OFF
+cmake<span class="w"> </span>--build<span class="w"> </span>build/kaggle-cpu-profile<span class="w"> </span>--target<span class="w"> </span>rashBackendBench<span class="w"> </span>--parallel<span class="w"> </span><span class="m">2</span>
+valgrind<span class="w"> </span>--tool<span class="o">=</span>callgrind<span class="w"> </span>--callgrind-out-file<span class="o">=</span>build/profile/cpu-train-transfer.callgrind<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>build/kaggle-cpu-profile/rashBackendBench<span class="w"> </span>cpu<span class="w"> </span>train<span class="w"> </span><span class="m">512</span><span class="w"> </span><span class="m">512</span><span class="w"> </span><span class="m">10</span><span class="w"> </span>transfer
+callgrind_annotate<span class="w"> </span>--inclusive<span class="o">=</span>yes<span class="w"> </span>build/profile/cpu-train-transfer.callgrind
+</code></pre></div>
+<p>The run covers the dense FP64 training path and in-memory batch preparation. Long-run CUDA memory stability, CUDA C++17, a multithreaded CPU comparison, and real-data training remain open.</p>
 
 
 

@@ -504,6 +504,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../tutorials/12-cuda/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Run a RASH model on CUDA
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../tutorials/05-tensor-math/" class="md-nav__link">
         
   
@@ -765,6 +792,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Network forward modes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#optional-cuda-storage" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Optional CUDA storage
       </span>
     </span>
   </a>
@@ -1596,6 +1634,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#optional-cuda-storage" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Optional CUDA storage
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#reverse-mode-autograd" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1756,6 +1805,9 @@
 <p>A single-input module receives the batch tensor by reference through <code>forwardImpl(const Tensor&amp;, bool)</code>. Multi-input modules use the list callback, for example when attention receives separate query, key, and value tensors.</p>
 <p><code>model.train()</code> and <code>model.infer()</code> set the mode for the model and all registered descendants. A child added later inherits the parent's mode. Each forward call uses that mode unless it is supplied explicitly.</p>
 <p>An inference call scopes gradient recording to the current thread for the duration of forward. Standard tensor operations and activations skip graph construction inside that scope, including nested child calls. A layer's parameter handles retain their gradient-tracking flags for later training calls.</p>
+<h2 id="optional-cuda-storage">Optional CUDA storage<a class="headerlink" href="#optional-cuda-storage" title="Permanent link">&para;</a></h2>
+<p><code>TensorMeta</code> remains an owning host snapshot. With CUDA enabled, a <code>TensorImpl</code> can instead keep its values and gradients in device buffers while the shape and graph edges stay on the host. The backend orders allocation, operations, and release on one CUDA stream per device. Backward dispatches CUDA callbacks using the same dependency counts as CPU callbacks. Model transfers stage all registered state before replacing the existing buffers.</p>
+<p><code>detach()</code> and gradient fetches are explicit host reads. The <a href="../tutorials/12-cuda/">CUDA tutorial</a> lists the supported operations and shows how to benchmark with and without per-batch transfers.</p>
 <h2 id="reverse-mode-autograd">Reverse-mode autograd<a class="headerlink" href="#reverse-mode-autograd" title="Permanent link">&para;</a></h2>
 <p>A differentiable result holds the operands its callback may need. Graph edges point from result to operand, including constant operands when their values matter. The callback receives its result node by reference, which avoids the former cycle where the callback kept its own result alive.</p>
 <p><img alt="Backward flow for a shared intermediate. Left and right each contribute one to the gradient of s. The callback for s runs once, with both contributions present, and its repeated x input adds two contributions to x." src="../diagrams/backward.svg" /></p>
