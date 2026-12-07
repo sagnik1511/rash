@@ -21,10 +21,11 @@ python3 branding/build_assets.py
 
 The navbar keeps the publishing PNG visible. A transparent animation moves the existing surface texture along one closed weave through all three lobes. The PNG preserves the outline and the crossing edges as the three-second circuit repeats. Reduced motion displays the static art alone.
 
-The README uses standalone versions that repeat at the same speed. [Glacier animation](assets/brand/ribbon-glacier-mark.webp) · [Graphite animation](assets/brand/ribbon-graphite-mark.webp)
+The README displays the 512 × 512 animations at 192 × 192, using Glacier in light mode and Graphite in dark mode. Both cycle every three seconds. Readers who prefer reduced motion see the matching PNG. [Glacier animation](assets/brand/ribbon-glacier-readme.webp) · [Graphite animation](assets/brand/ribbon-graphite-readme.webp)
 
-Regenerate both the navbar overlays and the README animations from the repository root with Python 3, FFmpeg with the `libwebp_anim` encoder, and `webpmux`.
+Build the navbar overlays with Python 3, FFmpeg with the `libwebp_anim` encoder, and `webpmux`. The README generator also uses NumPy and renders from the original concepts when they are available. It uses the publishing PNGs on a fresh checkout.
 
 ```sh
 python3 branding/build_ribbon.py
+python3 branding/build_readme_ribbons.py
 ```

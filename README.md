@@ -11,9 +11,9 @@
   <picture>
     <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/assets/brand/logo-graphite.png">
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/brand/logo-glacier.png">
-    <source media="(prefers-color-scheme: dark)" type="image/webp" srcset="docs/assets/brand/ribbon-graphite-mark.webp">
-    <source type="image/webp" srcset="docs/assets/brand/ribbon-glacier-mark.webp">
-    <img src="docs/assets/brand/logo-glacier.png" alt="RASH ribbon logo" width="96" height="96">
+    <source media="(prefers-color-scheme: dark)" type="image/webp" srcset="docs/assets/brand/ribbon-graphite-readme.webp">
+    <source type="image/webp" srcset="docs/assets/brand/ribbon-glacier-readme.webp">
+    <img src="docs/assets/brand/logo-glacier.png" alt="RASH ribbon logo" width="192" height="192">
   </picture>
 </p>
 
