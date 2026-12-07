@@ -22,6 +22,7 @@ Tutorials = [
     { "Following gradients" = "tutorials/02-autograd.md" },
     { "Activations and probabilities" = "tutorials/03-activations.md" },
     { "Train a linear model" = "tutorials/04-training.md" },
+    { "Why training improves predictions" = "tutorials/11-why-training-works.md" },
     { "Differentiate tensor math" = "tutorials/05-tensor-math.md" },
     { "Train in batches" = "tutorials/06-batching.md" },
     { "Read dataset files" = "tutorials/07-dataset-files.md" },

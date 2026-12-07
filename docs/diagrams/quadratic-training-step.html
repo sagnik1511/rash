@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Watch quadratic training converge</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --ink: light-dark(#172944, #edf4fc);
+      --muted: light-dark(#4d607b, #a9bcd3);
+      --canvas: light-dark(#f5f8fc, #151f2e);
+      --paper: light-dark(#fff, #1e2c3e);
+      --line: light-dark(#a7b8ca, #687f99);
+      --forward: light-dark(#2456c0, #a4bfff);
+      --backward: light-dark(#935010, #ffc17d);
+      --update: light-dark(#08746b, #76ddd0);
+      --wash: light-dark(#eaf2ff, #283953);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0 auto;
+      max-width: 55rem;
+      padding: .75rem;
+      color: var(--ink);
+      background: var(--paper);
+      font: 1rem/1.45 system-ui, sans-serif;
+    }
+    h1 { margin: 0 0 .5rem; font-size: 1.45rem; }
+    h2 { margin: 0 0 .2rem; font-size: 1.12rem; }
+    p { margin: 0 0 .5rem; }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+    .controls button {
+      border: 1px solid var(--line);
+      border-radius: .45rem;
+      background: var(--paper);
+      color: var(--ink);
+      padding: .45rem .65rem;
+      min-height: 2.5rem;
+      font: inherit;
+      cursor: pointer;
+    }
+    .controls button:disabled { opacity: .56; cursor: default; }
+    #play { color: var(--forward); font-weight: 650; min-width: 4.5rem; }
+    :focus-visible { outline: 2px solid var(--forward); outline-offset: 2px; }
+    .scrubber { display: flex; align-items: center; flex: 1 0 12rem; gap: .55rem; }
+    .scrubber input { min-width: 4rem; flex: 1; accent-color: var(--forward); }
+    #frame-count { white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
+    figure { margin: .65rem 0; }
+    svg { display: block; width: 100%; background: var(--canvas); border-radius: .7rem; }
+    svg text { fill: var(--ink); text-anchor: middle; font: 650 21px system-ui, sans-serif; }
+    svg .value { fill: var(--muted); font-size: 17px; font-weight: 500; font-variant-numeric: tabular-nums; }
+    svg .node rect { fill: var(--paper); stroke: var(--line); stroke-width: 1.5; }
+    svg .node.fixed rect { stroke-dasharray: 5 4; }
+    svg .node.active rect { fill: var(--wash); stroke: var(--accent); stroke-width: 2.5; }
+    svg .node.active .value { fill: var(--accent); font-weight: 650; }
+    svg .unbuilt { visibility: hidden; }
+    svg .edge { fill: none; stroke: var(--line); stroke-width: 2; marker-end: url(#arrow); }
+    svg .fixed-edge { stroke-dasharray: 5 4; }
+    svg .edge.active { stroke: var(--accent); stroke-width: 3; }
+    svg .edge.active.backward { marker-end: none; marker-start: url(#arrow); }
+    svg .edge.active { stroke-dasharray: 8 4; animation: flow .65s linear infinite; }
+    svg .edge.active.backward { animation-direction: reverse; }
+    svg .edge.released { opacity: .32; }
+    @keyframes flow { to { stroke-dashoffset: -12; } }
+    @media (prefers-reduced-motion: reduce) { svg .edge.active { animation: none; } }
+    marker path { fill: context-stroke; }
+    .stage {
+      --accent: var(--forward);
+      border: 1px solid var(--line);
+      border-radius: .7rem;
+      padding: .7rem;
+    }
+    [data-phase="backward"] { --accent: var(--backward); }
+    [data-phase="update"] { --accent: var(--update); }
+    #sequence { --accent: var(--forward); }
+    #sequence[data-phase="backward"] { --accent: var(--backward); }
+    #sequence[data-phase="update"] { --accent: var(--update); }
+    .phase { margin: 0 0 .25rem; color: var(--accent); font-weight: 650; }
+    .caption { color: var(--muted); font-size: .92rem; margin-top: .35rem; }
+    .clip { display: flex; align-items: baseline; gap: .45rem; margin: .65rem 0; cursor: pointer; }
+    .clip input { accent-color: var(--update); }
+    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    th, td { padding: .3rem .35rem; border-bottom: 1px solid var(--line); text-align: right; }
+    th:first-child { text-align: left; }
+    .updates { overflow-x: auto; }
+    .comparison { border: 1px solid var(--line); border-radius: .7rem; padding: .7rem; }
+    .summary-stats { display: flex; flex-wrap: wrap; gap: .25rem 1rem; font-variant-numeric: tabular-nums; }
+    .chart-key { display: flex; flex-wrap: wrap; gap: .25rem .9rem; color: var(--muted); font-size: .88rem; }
+    .key-shape { display: inline-block; margin-right: .25rem; vertical-align: middle; }
+    .target-shape { width: .14rem; height: .9rem; background: var(--ink); }
+    .prediction-shape, .prior-shape { width: .62rem; height: .62rem; border-radius: 50%; }
+    .prediction-shape { background: var(--forward); }
+    .prior-shape { border: 1px solid var(--muted); background: var(--canvas); }
+    .sample { margin: .6rem 0; }
+    .sample-values { display: flex; flex-wrap: wrap; gap: 0 .7rem; font-size: .9rem; font-variant-numeric: tabular-nums; }
+    .sample-values strong { min-width: 2.6rem; }
+    .sample-error { color: var(--muted); }
+    .track { position: relative; height: 1.25rem; margin: 0 .4rem; }
+    .track::before { content: ""; position: absolute; inset: calc(50% - .5px) 0 auto; border-top: 1px solid var(--line); }
+    .track .key-shape { position: absolute; top: 50%; margin: 0; transform: translate(-50%, -50%); }
+    .distance { position: absolute; top: calc(50% - 2px); height: 4px; background: var(--forward); opacity: .45; }
+    .track .prediction-shape, .distance { transition: left .45s ease, width .45s ease; }
+    .axis { display: flex; justify-content: space-between; margin: 0 .4rem; color: var(--muted); font-size: .85rem; }
+    @media (prefers-reduced-motion: reduce) {
+      .track .prediction-shape, .distance { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Watch quadratic training converge</h1>
+    <div class="controls" aria-label="Animation controls">
+      <button id="previous" type="button">Previous</button>
+      <button id="play" type="button">Play</button>
+      <button id="next" type="button">Next</button>
+      <label class="scrubber">
+        Step <input id="step" type="range" min="0" value="0" max="16">
+        <span id="frame-count" aria-hidden="true">1 of 17</span>
+      </label>
+    </div>
+
+    <figure id="graph-figure">
+      <svg id="sequence" viewBox="0 0 720 364" role="img" aria-labelledby="graph-title graph-desc">
+        <title id="graph-title">Forward and backward graph for one batch</title>
+        <desc id="graph-desc">Weight, bias, and a fixed input feature feed Linear. The predictions and fixed targets feed mean squared error. The mean squared error and a fixed scale feed the final loss. During backward, highlights show gradients flowing in the reverse direction to the trainable parameters.</desc>
+        <defs>
+          <marker id="arrow" orient="auto-start-reverse" markerWidth="7" markerHeight="7" refX="6" refY="3.5">
+            <path d="M0 0 L7 3.5 L0 7 Z"/>
+          </marker>
+        </defs>
+        <path class="edge fixed-edge unbuilt" data-into="linear" d="M453 79 C453 92 395 94 395 110"/>
+        <path class="edge unbuilt" data-into="linear" data-grad="weight" d="M99 79 C99 94 282 94 282 110"/>
+        <path class="edge unbuilt" data-into="linear" data-grad="bias" d="M254 79 C254 93 326 95 326 110"/>
+        <path class="edge unbuilt" data-into="mse" data-grad="linear" d="M350 174 V198"/>
+        <path class="edge fixed-edge unbuilt" data-into="mse" d="M602 174 C602 193 442 182 442 198"/>
+        <path class="edge unbuilt" data-into="loss" data-grad="mse" d="M350 262 V286"/>
+        <path class="edge fixed-edge unbuilt" data-into="loss" d="M602 262 C602 281 442 270 442 286"/>
+
+        <g class="node" data-node="weight">
+          <rect x="25" y="15" width="148" height="64" rx="10"/>
+          <text x="99" y="42">Weight w</text>
+          <text class="value" x="99" y="64" data-value="weight">0</text>
+        </g>
+        <g class="node" data-node="bias">
+          <rect x="180" y="15" width="148" height="64" rx="10"/>
+          <text x="254" y="42">Bias b</text>
+          <text class="value" x="254" y="64" data-value="bias">1</text>
+        </g>
+        <g class="node fixed" data-node="feature">
+          <rect x="335" y="15" width="236" height="64" rx="10"/>
+          <text x="453" y="42">Feature h</text>
+          <text class="value" x="453" y="64">[0, 1/9, 4/9, 1]</text>
+        </g>
+        <g class="node fixed" data-node="targets">
+          <rect x="505" y="110" width="194" height="64" rx="10"/>
+          <text x="602" y="137">Targets</text>
+          <text class="value" x="602" y="159">[1, 2, 5, 10]</text>
+        </g>
+        <g class="node fixed" data-node="scale">
+          <rect x="505" y="198" width="194" height="64" rx="10"/>
+          <text x="602" y="225">Loss scale</text>
+          <text class="value" x="602" y="247">0.5</text>
+        </g>
+        <g class="node unbuilt" data-node="linear">
+          <rect x="203" y="110" width="290" height="64" rx="10"/>
+          <text x="348" y="137">Linear prediction ŷ</text>
+          <text class="value" x="348" y="159" data-value="linear"></text>
+        </g>
+        <g class="node unbuilt" data-node="mse">
+          <rect x="203" y="198" width="290" height="64" rx="10"/>
+          <text x="348" y="225">Mean squared error</text>
+          <text class="value" x="348" y="247" data-value="mse"></text>
+        </g>
+        <g class="node unbuilt" data-node="loss">
+          <rect x="203" y="286" width="290" height="64" rx="10"/>
+          <text x="348" y="313">Loss L = 0.5 × MSE</text>
+          <text class="value" x="348" y="335" data-value="loss"></text>
+        </g>
+      </svg>
+      <figcaption class="caption">Dashed boxes contain fixed data. The animated arrows point from inputs to results during forward and from the loss toward the parameters during backward.</figcaption>
+    </figure>
+
+    <section class="stage" id="stage" aria-live="polite" aria-atomic="true">
+      <p class="phase" id="phase">Forward</p>
+      <h2 id="step-title">Start with the batch and parameters</h2>
+      <p id="explanation">The square feature is already computed. Only the weight and bias track gradients.</p>
+    </section>
+    <label class="clip">
+      <input id="clip" type="checkbox">
+      Compare with elementwise gradient clipping at ±2
+    </label>
+    <div class="updates" id="update-details" hidden>
+      <table aria-label="First SGD update with a learning rate of 0.5">
+        <thead>
+          <tr><th scope="col">Parameter</th><th scope="col">Before</th><th scope="col">Raw gradient</th><th scope="col">Gradient used</th><th scope="col">Update</th><th scope="col">After</th></tr>
+        </thead>
+        <tbody id="updates"></tbody>
+      </table>
+    </div>
+    <figure class="comparison" id="convergence" hidden>
+      <h2>Predictions versus targets</h2>
+      <p class="summary-stats" id="batch-stats"></p>
+      <p class="chart-key" aria-hidden="true">
+        <span><i class="key-shape prior-shape"></i>Previous checkpoint</span>
+        <span><i class="key-shape prediction-shape"></i>Current prediction</span>
+        <span><i class="key-shape target-shape"></i>Target</span>
+      </p>
+      <div id="sample-rows"></div>
+      <div class="axis" aria-hidden="true"><span>0</span><span>5</span><span>10</span></div>
+    </figure>
+    <template id="sample-row">
+      <div class="sample">
+        <div class="sample-values"><strong></strong><span class="sample-prediction"></span><span class="sample-error"></span></div>
+        <div class="track" aria-hidden="true">
+          <span class="distance"></span><span class="key-shape prior-shape"></span><span class="key-shape prediction-shape"></span><span class="key-shape target-shape"></span>
+        </div>
+      </div>
+    </template>
+    <noscript><p>The animation needs JavaScript. The tutorial gives the same forward and backward calculations in text.</p></noscript>
+  </main>
+
+  <script>
+    const features = [0, 1 / 9, 4 / 9, 1];
+    const targets = [1, 2, 5, 10];
+    const initial = { weight: 0, bias: 1 };
+    const lossScale = 0.5;
+    const learningRate = 0.5;
+    const clipLimit = 2;
+
+    const sum = values => values.reduce((total, value) => total + value, 0);
+    const meanSquare = residuals => sum(residuals.map(error => error ** 2)) / residuals.length;
+    const predict = ({ weight, bias }) => features.map(h => bias + weight * h);
+    const parameterNames = ['weight', 'bias'];
+    const checkpoints = [1, 2, 5, 10, 20, 40, 80, 200];
+
+    function forward(parameters) {
+      const predictions = predict(parameters);
+      const residuals = predictions.map((value, i) => value - targets[i]);
+      const mse = meanSquare(residuals);
+      return { parameters, predictions, residuals, mse, loss: lossScale * mse };
+    }
+
+    function backward(residuals) {
+      const predictionGradients = residuals.map(error => lossScale * 2 * error / residuals.length);
+      const gradients = {
+        weight: sum(predictionGradients.map((gradient, i) => gradient * features[i])),
+        bias: sum(predictionGradients)
+      };
+      return { predictionGradients, gradients };
+    }
+
+    function stepParameter(before, raw, clipping) {
+      const used = clipping ? Math.max(-clipLimit, Math.min(clipLimit, raw)) : raw;
+      const change = -learningRate * used;
+      return { used, change, after: before + change };
+    }
+
+    function train(clipping) {
+      const history = [forward(initial)];
+      for (let count = 0; count < checkpoints.at(-1); count++) {
+        const { parameters, residuals } = history.at(-1);
+        const { gradients } = backward(residuals);
+        const after = Object.fromEntries(parameterNames.map(name =>
+          [name, stepParameter(parameters[name], gradients[name], clipping).after]));
+        history.push(forward(after));
+      }
+      return history;
+    }
+
+    const histories = [train(false), train(true)];
+    const { predictions, residuals, mse, loss } = histories[0][0];
+    const { predictionGradients, gradients } = backward(residuals);
+
+    const number = value => Number(value.toFixed(4)).toString().replace('-', '−');
+    const lossText = value => value < 0.0001 ? value.toExponential(2) : number(value);
+    const vector = values => '[' + values.map(number).join(', ') + ']';
+    const steps = [
+      ['Forward', 'Start with the batch and parameters',
+        'The square feature is already computed from fixed inputs. Only the weight and bias track gradients.'],
+      ['Forward', 'Record Linear',
+        `RASH computes ŷ = b + w × h = ${vector(predictions)}. Linear records its inputs and a callback that knows how to pass gradients to them.`],
+      ['Forward', 'Record mean squared error',
+        `The criterion computes residuals ${vector(residuals)} and returns their mean square, ${number(mse)}. Its backward callback keeps the prediction derivatives. Targets are fixed data.`],
+      ['Forward', 'Record the final loss',
+        `Multiply the MSE by ${lossScale} to get L = ${number(loss)}. This multiplication attaches the final node to the recorded graph.`],
+      ['Backward', 'Seed the loss gradient',
+        'loss.backward() sets ∂L/∂L = 1. RASH schedules the recorded callbacks in reverse dependency order.'],
+      ['Backward', 'Send a gradient to MSE',
+        `The multiply callback assigns ∂L/∂MSE = 1 × ${lossScale}. The scale itself is fixed.`],
+      ['Backward', 'Assign one gradient to each prediction',
+        `The MSE callback multiplies its saved derivatives (2 × residual / 4) by ${lossScale}. The prediction tensor receives ${vector(predictionGradients)}.`],
+      ['Backward', 'Accumulate gradients into weight and bias',
+        `Linear multiplies each prediction gradient by its feature and sums to get ∂L/∂w = ${number(gradients.weight)}. The sum without feature factors gives ∂L/∂b = ${number(gradients.bias)}. The fixed feature receives no gradient.`],
+      ['Update', 'Take the SGD step', 'Each parameter changes by −0.5 × the gradient used.']
+    ];
+
+    const nodes = [...document.querySelectorAll('[data-node]')];
+    const edges = [...document.querySelectorAll('[data-into]')];
+    const graph = document.getElementById('sequence');
+    const graphFigure = document.getElementById('graph-figure');
+    const convergence = document.getElementById('convergence');
+    const sampleTemplate = document.getElementById('sample-row');
+    const samples = targets.map((_, i) => {
+      const row = sampleTemplate.content.firstElementChild.cloneNode(true);
+      row.querySelector('strong').textContent = 'x = ' + i;
+      document.getElementById('sample-rows').append(row);
+      return row;
+    });
+    const slider = document.getElementById('step');
+    const previous = document.getElementById('previous');
+    const next = document.getElementById('next');
+    const play = document.getElementById('play');
+    const clip = document.getElementById('clip');
+    const stage = document.getElementById('stage');
+    const updateDetails = document.getElementById('update-details');
+    const firstSeen = { linear: 1, mse: 2, loss: 3 };
+    const active = [[], ['linear'], ['mse'], ['loss'], ['loss'], ['mse'], ['linear'],
+      ['weight', 'bias'], ['weight', 'bias']];
+    const gradientArrival = { loss: 4, mse: 5, linear: 6, weight: 7, bias: 7 };
+    const frameCount = steps.length + checkpoints.length;
+    slider.max = frameCount - 1;
+    let step = 0;
+    let playback;
+
+    function updateParameters() {
+      const rows = parameterNames.map(name => {
+        const raw = gradients[name];
+        const { used, change, after } = stepParameter(initial[name], raw, clip.checked);
+        const row = document.createElement('tr');
+        const label = document.createElement('th');
+        label.scope = 'row';
+        label.textContent = name === 'weight' ? 'Weight w' : 'Bias b';
+        row.append(label);
+        for (const value of [initial[name], raw, used, change, after]) {
+          const cell = row.insertCell();
+          cell.textContent = number(value);
+        }
+        return row;
+      });
+      document.getElementById('updates').replaceChildren(...rows);
+    }
+
+    function showComparison(pass, priorPass, history) {
+      const current = history[pass];
+      const prior = history[priorPass];
+      const { weight, bias } = current.parameters;
+      document.getElementById('batch-stats').textContent =
+        `Batch loss ${lossText(prior.loss)} → ${lossText(current.loss)} · w = ${number(weight)} · b = ${number(bias)}`;
+      const position = value => value / 10 * 100 + '%';
+      for (const [i, row] of samples.entries()) {
+        const prediction = current.predictions[i];
+        const target = targets[i];
+        row.querySelector('.sample-prediction').textContent =
+          `Prediction ${number(prior.predictions[i])} → ${number(prediction)} · target ${target}`;
+        row.querySelector('.sample-error').textContent =
+          `Absolute error ${number(Math.abs(prior.residuals[i]))} → ${number(Math.abs(current.residuals[i]))}`;
+        row.querySelector('.prior-shape').style.left = position(prior.predictions[i]);
+        row.querySelector('.target-shape').style.left = position(target);
+        row.querySelector('.prediction-shape').style.left = position(prediction);
+        const distance = row.querySelector('.distance');
+        distance.style.left = position(Math.min(prediction, target));
+        distance.style.width = position(Math.abs(prediction - target));
+      }
+    }
+
+    function render(index) {
+      step = index;
+      const checkpointIndex = step - steps.length;
+      const pass = checkpoints[checkpointIndex];
+      const nextForward = pass === 1;
+      const history = histories[Number(clip.checked)];
+      const updating = step === steps.length - 1;
+      const [phase, title, explanation] = steps[step] ?? (nextForward
+        ? ['Forward', 'Run forward again with the updated weights',
+          'The new weight and bias give four new predictions and a fresh loss. The batch as a whole fits better, even though the prediction at x = 0 moves away from its target.']
+        : ['Training', `After ${pass} updates`, pass === checkpoints.at(-1)
+          ? 'At four decimal places all four predictions match the targets. The small remaining loss is shown in scientific notation.'
+          : 'Repeating forward, backward, and SGD changes the predicted values. Compare the gap to each target with the previous checkpoint.']);
+      graph.dataset.phase = stage.dataset.phase = phase.toLowerCase();
+      document.getElementById('phase').textContent = phase;
+      document.getElementById('step-title').textContent = title;
+      const clipExplanation = clip.checked
+        ? 'In this comparison, each gradient is limited to [−2, 2] before the update.'
+        : 'RASH SGD uses the raw gradients from backward.';
+      document.getElementById('explanation').textContent =
+        explanation + (phase === 'Update' ? ' ' + clipExplanation : '');
+      slider.value = step;
+      slider.setAttribute('aria-valuetext', `Step ${step + 1} of ${frameCount}, ${phase}, ${title}`);
+      document.getElementById('frame-count').textContent = `${step + 1} of ${frameCount}`;
+      previous.disabled = step === 0;
+      next.disabled = step === frameCount - 1;
+      updateDetails.hidden = !updating;
+      graphFigure.hidden = checkpointIndex > 0;
+      convergence.hidden = checkpointIndex < 0;
+      if (pass) showComparison(pass, checkpoints[checkpointIndex - 1] ?? 0, history);
+      if (graphFigure.hidden) return;
+      if (updating) updateParameters();
+
+      for (const node of nodes) {
+        const name = node.dataset.node;
+        node.classList.toggle('unbuilt', step < (firstSeen[name] ?? 0));
+        node.classList.toggle('active', (nextForward ? ['linear', 'mse', 'loss'] : active[step]).includes(name));
+      }
+      for (const edge of edges) {
+        const arrival = firstSeen[edge.dataset.into];
+        const backward = gradientArrival[edge.dataset.grad] === step;
+        edge.classList.toggle('unbuilt', step < arrival);
+        edge.classList.toggle('active', nextForward || step === arrival || backward);
+        edge.classList.toggle('backward', backward);
+        edge.classList.toggle('released', phase === 'Update');
+      }
+
+      const state = nextForward ? history[1] : history[0];
+      const parameters = updating ? history[1].parameters : state.parameters;
+      const values = {
+        weight: number(parameters.weight),
+        bias: number(parameters.bias),
+        linear: vector(state.predictions),
+        mse: number(state.mse),
+        loss: number(state.loss),
+      };
+      if (phase === 'Backward') {
+        const received = { loss: '1', mse: number(lossScale), linear: vector(predictionGradients),
+          weight: number(gradients.weight), bias: number(gradients.bias) };
+        for (const name of Object.keys(received)) {
+          if (step >= gradientArrival[name]) values[name] = 'grad ' + received[name];
+        }
+      }
+      if (phase === 'Update') {
+        values.linear = 'previous predictions';
+        values.mse = 'graph released';
+        values.loss = 'graph released';
+      }
+      for (const label of document.querySelectorAll('[data-value]')) {
+        label.textContent = values[label.dataset.value];
+      }
+    }
+
+    function pause() {
+      clearInterval(playback);
+      playback = undefined;
+      play.textContent = 'Play';
+    }
+
+    function seek(index) {
+      pause();
+      render(index);
+    }
+
+    previous.addEventListener('click', () => seek(step - 1));
+    next.addEventListener('click', () => seek(step + 1));
+    slider.addEventListener('input', () => seek(Number(slider.value)));
+    clip.addEventListener('change', () => render(step));
+    play.addEventListener('click', () => {
+      if (playback) {
+        pause();
+        return;
+      }
+      if (step === frameCount - 1) render(0);
+      play.textContent = 'Pause';
+      playback = setInterval(() => {
+        render(step + 1);
+        if (step === frameCount - 1) pause();
+      }, 2400);
+    });
+
+    render(0);
+
+    // Fit the frame to the current step when embedded on the same site.
+    if (window.frameElement) {
+      function fitFrame() {
+        window.frameElement.style.height = Math.ceil(document.body.getBoundingClientRect().height) + 'px';
+      }
+      new ResizeObserver(fitFrame).observe(document.body);
+      fitFrame();
+    }
+  </script>
+</body>
+</html>

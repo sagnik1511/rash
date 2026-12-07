@@ -87,4 +87,4 @@ Replace the SGD declaration with `rash::SGD optimizer(parameters, 0.003, 0.9);` 
 
 See the [network API](../api.md#network-and-linear) for layer registration and the [optimizer reference](../api.md#optimizers) for defaults, gradient handling, and memory use.
 
-[Build this example](index.md#build-and-run-a-lesson) · [Run the two-layer ANN](../quickstart.md#run-the-ann-example)
+[Build this example](index.md#build-and-run-a-lesson) · [Run the two-layer ANN](../quickstart.md#run-the-ann-example) · [Why training improves predictions](11-why-training-works.md)

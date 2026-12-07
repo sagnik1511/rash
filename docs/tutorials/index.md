@@ -10,6 +10,7 @@ Work through these short programs to learn RASH. Each lesson contains a complete
 | [Following gradients](02-autograd.md) | Trace two branches through a shared tensor and reset gradients before the next pass. |
 | [Activations and probabilities](03-activations.md) | Apply Softmax to a batch and backpropagate a weighted score. |
 | [Train a linear model](04-training.md) | Fit a line with a `Network` subclass, update its parameters, and run inference. |
+| [Why training improves predictions](11-why-training-works.md) | Fit a quadratic and see how individual inputs, gradients, and optimizer steps shape the predictions. |
 | [Differentiate tensor math](05-tensor-math.md) | Differentiate fractional powers, exponentials, and logarithms, then backpropagate through broadcasted angles. |
 | [Train in batches](06-batching.md) | Fetch samples on demand and train a linear model on full and partial batches. |
 | [Read dataset files](07-dataset-files.md) | Read actual CSV, image, audio, and text files and feed samples to a batch. |

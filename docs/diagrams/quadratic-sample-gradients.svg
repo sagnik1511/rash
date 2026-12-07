@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 350" role="img" aria-labelledby="title desc">
+<title id="title">Each sample contributes to both gradients</title>
+<desc id="desc">From x equals 0 to 3, bias contributions are 0, minus 1, minus 4, minus 9. Weight contributions are 0, minus 1/9, minus 16/9, minus 9.</desc>
+<rect x="1" y="1" width="718" height="348" rx="14" fill="#f8fafc" stroke="#d9e2ee"/>
+<text x="27" y="35" fill="#192b45" font-family="system-ui,sans-serif" font-size="23" text-anchor="start" font-weight="650">Each sample contributes to both gradients</text>
+<line x1="72" y1="57" x2="93" y2="57" stroke="#2456c0" stroke-width="2.5"/>
+<text x="102" y="62" fill="#192b45" font-family="system-ui,sans-serif" font-size="14" text-anchor="start" font-weight="400">Bias gradient  e</text>
+<line x1="271" y1="57" x2="292" y2="57" stroke="#087c70" stroke-width="2.5"/>
+<text x="301" y="62" fill="#192b45" font-family="system-ui,sans-serif" font-size="14" text-anchor="start" font-weight="400">Weight gradient  e × h</text>
+<line x1="146.5" y1="112" x2="146.5" y2="274" stroke="#d9e2ee" stroke-width="1"/>
+<text x="146.5" y="295" fill="#192b45" font-family="system-ui,sans-serif" font-size="14" text-anchor="middle" font-weight="400">0</text>
+<line x1="295.5" y1="112" x2="295.5" y2="274" stroke="#d9e2ee" stroke-width="1"/>
+<text x="295.5" y="295" fill="#192b45" font-family="system-ui,sans-serif" font-size="14" text-anchor="middle" font-weight="400">1</text>
+<line x1="444.5" y1="112" x2="444.5" y2="274" stroke="#d9e2ee" stroke-width="1"/>
+<text x="444.5" y="295" fill="#192b45" font-family="system-ui,sans-serif" font-size="14" text-anchor="middle" font-weight="400">2</text>
+<line x1="593.5" y1="112" x2="593.5" y2="274" stroke="#d9e2ee" stroke-width="1"/>
+<text x="593.5" y="295" fill="#192b45" font-family="system-ui,sans-serif" font-size="14" text-anchor="middle" font-weight="400">3</text>
+<line x1="72" y1="274" x2="668" y2="274" stroke="#d9e2ee" stroke-width="1"/>
+<text x="61" y="279" fill="#192b45" font-family="system-ui,sans-serif" font-size="14" text-anchor="end" font-weight="400">−10</text>
+<line x1="72" y1="241.6" x2="668" y2="241.6" stroke="#d9e2ee" stroke-width="1"/>
+<text x="61" y="246.6" fill="#192b45" font-family="system-ui,sans-serif" font-size="14" text-anchor="end" font-weight="400">−8</text>
+<line x1="72" y1="209.2" x2="668" y2="209.2" stroke="#d9e2ee" stroke-width="1"/>
+<text x="61" y="214.2" fill="#192b45" font-family="system-ui,sans-serif" font-size="14" text-anchor="end" font-weight="400">−6</text>
+<line x1="72" y1="176.8" x2="668" y2="176.8" stroke="#d9e2ee" stroke-width="1"/>
+<text x="61" y="181.8" fill="#192b45" font-family="system-ui,sans-serif" font-size="14" text-anchor="end" font-weight="400">−4</text>
+<line x1="72" y1="144.4" x2="668" y2="144.4" stroke="#d9e2ee" stroke-width="1"/>
+<text x="61" y="149.4" fill="#192b45" font-family="system-ui,sans-serif" font-size="14" text-anchor="end" font-weight="400">−2</text>
+<line x1="72" y1="112" x2="668" y2="112" stroke="#d9e2ee" stroke-width="1"/>
+<text x="61" y="117" fill="#192b45" font-family="system-ui,sans-serif" font-size="14" text-anchor="end" font-weight="400">0</text>
+<line x1="72" y1="112" x2="72" y2="274" stroke="#536985" stroke-width="1"/>
+<line x1="72" y1="274" x2="668" y2="274" stroke="#536985" stroke-width="1"/>
+<text x="370" y="318" fill="#192b45" font-family="system-ui,sans-serif" font-size="15" text-anchor="middle" font-weight="400">Input x</text>
+<text x="72" y="101" fill="#192b45" font-family="system-ui,sans-serif" font-size="15" text-anchor="start" font-weight="400">Contribution before averaging</text>
+<circle cx="126.50" cy="112.00" r="4.5" fill="#2456c0" stroke="#f8fafc" stroke-width="1.5"/>
+<circle cx="166.50" cy="112.00" r="4.5" fill="#087c70" stroke="#f8fafc" stroke-width="1.5"/>
+<rect x="259.5" y="112" width="32" height="16.2" fill="#2456c0"/>
+<rect x="299.5" y="112" width="32" height="1.8" fill="#087c70"/>
+<rect x="408.5" y="112" width="32" height="64.8" fill="#2456c0"/>
+<rect x="448.5" y="112" width="32" height="28.8" fill="#087c70"/>
+<rect x="557.5" y="112" width="32" height="145.8" fill="#2456c0"/>
+<rect x="597.5" y="112" width="32" height="145.8" fill="#087c70"/>
+</svg>
