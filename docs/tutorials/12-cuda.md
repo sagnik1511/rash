@@ -32,6 +32,8 @@ The two-convolution cat/dog example uses operations outside this first CUDA path
 
 ## Test and benchmark in Colab
 
+The [Kaggle T4 results](../performance.md#kaggle-cuda-dense-benchmarks) show the measured CPU and CUDA timings, phase breakdown, and run settings.
+
 Select a GPU runtime and open a checkout containing the CUDA changes. Run this in a notebook cell, with the path in the first line set to the repository checkout. The commands require an NVIDIA GPU with stream-ordered memory allocation support and CUDA Toolkit 12 or newer with `nvcc`. The default build targets compute capability 7.5 and includes PTX for newer GPUs.
 
 ```bash
