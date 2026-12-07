@@ -2611,7 +2611,7 @@
 </tr>
 </tbody>
 </table>
-<p>CUDA is optional and requires CMake with <code>RASH_ENABLE_CUDA=ON</code>. The first backend supports <code>Linear</code>, <code>ReLU</code>, mean squared error, and SGD with zero momentum. Move the model and data to the same device before building a graph. See the <a href="../tutorials/12-cuda/">CUDA tutorial and Colab benchmark</a>.</p>
+<p>CUDA is optional and requires CMake with <code>RASH_ENABLE_CUDA=ON</code>. The first backend supports <code>Linear</code>, <code>ReLU</code>, mean squared error, and SGD with zero momentum. Move the model and data to the same device before building a graph. See the <a href="../tutorials/12-cuda/#where-the-work-runs">device placement and CUDA benchmarks</a>.</p>
 <h2 id="network-and-linear">Network and Linear<a class="headerlink" href="#network-and-linear" title="Permanent link">&para;</a></h2>
 <p>Derive from <code>rash::nn::Network</code>. For a single input, override <code>Tensor forwardImpl(const Tensor&amp; input, bool train)</code> and call the model as <code>model(input)</code> or <code>model.forward(input)</code>. The callback receives the supplied tensor by reference, including the entire batch from <code>TensorDataLoader</code>.</p>
 <p>For multiple inputs, override <code>Tensor forwardImpl(Inputs inputs, bool train)</code> and call <code>model.forward({first, second})</code>. <code>Inputs</code> is a <code>std::initializer_list&lt;Tensor&gt;</code>. Existing list-based callbacks can still receive one tensor through either calling form.</p>
