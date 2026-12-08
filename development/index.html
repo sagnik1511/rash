@@ -1208,6 +1208,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#test-text-tokenization" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Test text tokenization
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#run-just-the-network-tests" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2014,6 +2025,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#test-text-tokenization" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Test text tokenization
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#run-just-the-network-tests" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2213,6 +2235,13 @@ cmake<span class="w"> </span>--build<span class="w"> </span>build/parquet<span c
 ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/parquet<span class="w"> </span>-R<span class="w"> </span><span class="s1">'^parquetFileTests$'</span><span class="w"> </span>--output-on-failure
 </code></pre></div>
 <p>The suite writes and reads real Parquet files using Arrow. It checks projection, typed and null values, row-group seeking, and tensor batches.</p>
+<h3 id="test-text-tokenization">Test text tokenization<a class="headerlink" href="#test-text-tokenization" title="Permanent link">&para;</a></h3>
+<p>The built-in tokenizer is part of the dataset tests.</p>
+<div class="highlight"><pre><span></span><code>cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build/tokenizer<span class="w"> </span>-DCMAKE_CXX_STANDARD<span class="o">=</span><span class="m">17</span>
+cmake<span class="w"> </span>--build<span class="w"> </span>build/tokenizer<span class="w"> </span>--target<span class="w"> </span>tokenizerTests
+ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/tokenizer<span class="w"> </span>-R<span class="w"> </span><span class="s1">'^tokenizerTests$'</span><span class="w"> </span>--output-on-failure
+</code></pre></div>
+<p>Use a separate build directory and <code>-DCMAKE_CXX_STANDARD=20</code> to check C++20.</p>
 <h3 id="run-just-the-network-tests">Run just the network tests<a class="headerlink" href="#run-just-the-network-tests" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code>cmake<span class="w"> </span>--build<span class="w"> </span>build/cpp17<span class="w"> </span>--target<span class="w"> </span>networkTests<span class="w"> </span>layerTests<span class="w"> </span>checkpointTests
 ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/cpp17<span class="w"> </span>-L<span class="w"> </span><span class="s1">'^network$'</span><span class="w"> </span>--output-on-failure
@@ -2226,7 +2255,7 @@ ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/cpp17<span 
 </code></pre></div>
 <p><code>tensorMetaTests</code> tests storage and numerical operations directly. <code>tensorTests</code> checks the public tensor API and compares analytical gradients with central finite differences for composed arithmetic, fractional powers, unary math, broadcasted <code>atan2()</code>, batched matmul, and Softmax. The numerical checks use fixed inputs and nonuniform output weights to exercise backward beyond the all-ones seed. <code>tensorRegression</code> preserves earlier named regressions, including graph lifetime, activation behavior, and in-place parameter updates.</p>
 <p>For a single-file build, use <a href="../quickstart/#compile-one-source-file">the Makefile</a>:</p>
-<div class="highlight"><pre><span></span><code>make<span class="w"> </span>tests/tensorMetaTests.cpp<span class="w"> </span>tests/tensorTests.cpp
+<div class="highlight"><pre><span></span><code>./make<span class="w"> </span>tests/tensorMetaTests.cpp<span class="w"> </span>tests/tensorTests.cpp
 <span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>./build/bin/tensorMetaTests
 <span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>./build/bin/tensorTests
 </code></pre></div>

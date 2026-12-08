@@ -927,6 +927,50 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#dataloadersamplecount-batchsize-fetch-dataloaderbatchsize-fetch" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>DataLoader(sampleCount, batchSize, fetch), DataLoader(batchSize, fetch)</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>next()</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reset-setbatchsizesize" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>reset(), setBatchSize(size)</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fetch_itemindex" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>fetch_item(index)</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#fetch-from-an-indexed-source" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -953,6 +997,28 @@
   
     <nav class="md-nav" aria-label="TensorDataLoader">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tensordataloader-tensordataloaderfortensor" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>TensorDataLoader / TensorDataLoaderFor&lt;Tensor&gt;</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#next-reset-setbatchsizesize" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>next(), reset(), setBatchSize(size)</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#stack-metadata-samples" class="md-nav__link">
@@ -1901,6 +1967,50 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#dataloadersamplecount-batchsize-fetch-dataloaderbatchsize-fetch" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>DataLoader(sampleCount, batchSize, fetch), DataLoader(batchSize, fetch)</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>next()</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reset-setbatchsizesize" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>reset(), setBatchSize(size)</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fetch_itemindex" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>fetch_item(index)</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#fetch-from-an-indexed-source" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1927,6 +2037,28 @@
   
     <nav class="md-nav" aria-label="TensorDataLoader">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tensordataloader-tensordataloaderfortensor" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>TensorDataLoader / TensorDataLoaderFor&lt;Tensor&gt;</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#next-reset-setbatchsizesize" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>next(), reset(), setBatchSize(size)</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#stack-metadata-samples" class="md-nav__link">
@@ -1974,28 +2106,44 @@
 <h2 id="dataloader">DataLoader<a class="headerlink" href="#dataloader" title="Permanent link">&para;</a></h2>
 <p>Include <code>rash/dataLoader.hpp</code> for the loader or <code>rash/rash.hpp</code> to use it with tensors. Derive from <code>rash::DataLoader&lt;Sample&gt;</code>, pass the batch size to its constructor, and override <code>std::optional&lt;Sample&gt; fetch_item(int index)</code>. The index starts at zero. Return <code>std::nullopt</code> at EOF. The loader reads only as far as it needs to produce the current batch.</p>
 <p>The callable form is also available. <code>rash::DataLoader(batchSize, fetch)</code> accepts a callable that returns <code>std::optional&lt;Sample&gt;</code> and takes a <code>std::size_t</code> index. For a source with a known length, <code>rash::DataLoader(sampleCount, batchSize, fetch)</code> accepts a callable that returns a sample directly.</p>
-<table>
-<thead>
-<tr>
-<th>Method</th>
-<th>Behavior</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>next()</code></td>
-<td>Returns an <code>std::optional&lt;std::vector&lt;Sample&gt;&gt;</code>. It fetches indices in order, includes the final partial batch, and returns <code>std::nullopt</code> when exhausted.</td>
-</tr>
-<tr>
-<td><code>reset()</code></td>
-<td>Rewinds the loader's index to zero and clears its end-of-data state. Rewind a custom sequential stream separately. Indexed file readers handle the return to index zero.</td>
-</tr>
-<tr>
-<td><code>setBatchSize(size)</code></td>
-<td>Sets a positive size for future batches at the current index.</td>
-</tr>
-</tbody>
-</table>
+<h3 id="dataloadersamplecount-batchsize-fetch-dataloaderbatchsize-fetch"><code>DataLoader(sampleCount, batchSize, fetch), DataLoader(batchSize, fetch)</code><a class="headerlink" href="#dataloadersamplecount-batchsize-fetch-dataloaderbatchsize-fetch" title="Permanent link">&para;</a></h3>
+<p><strong>Parameters</strong> <code>batchSize</code> must be positive. With a known count, <code>fetch(std::size_t)</code> returns one sample. With an unknown count, it returns <code>std::optional&lt;Sample&gt;</code>. A subclass can instead pass the batch size and override <code>fetch_item(int index)</code>.</p>
+<p><strong>Returns</strong> A loader positioned at index zero.</p>
+<div class="highlight"><pre><span></span><code><span class="n">rash</span><span class="o">::</span><span class="n">DataLoader</span><span class="w"> </span><span class="nf">known</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="p">[](</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">(</span><span class="n">i</span><span class="p">);</span><span class="w"> </span><span class="p">});</span>
+<span class="n">rash</span><span class="o">::</span><span class="n">DataLoader</span><span class="w"> </span><span class="nf">unknown</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="p">[](</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">3</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">nullopt</span><span class="p">;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">(</span><span class="n">i</span><span class="p">);</span>
+<span class="p">});</span>
+</code></pre></div>
+<h3 id="next"><code>next()</code><a class="headerlink" href="#next" title="Permanent link">&para;</a></h3>
+<p><strong>Parameters</strong> Takes no arguments.</p>
+<p><strong>Returns</strong> An <code>std::optional&lt;std::vector&lt;Sample&gt;&gt;</code> containing the next batch, including the final partial batch. Returns <code>std::nullopt</code> at EOF.</p>
+<div class="highlight"><pre><span></span><code><span class="n">rash</span><span class="o">::</span><span class="n">DataLoader</span><span class="w"> </span><span class="nf">loader</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="p">[](</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">(</span><span class="n">i</span><span class="p">);</span><span class="w"> </span><span class="p">});</span>
+<span class="k">auto</span><span class="w"> </span><span class="n">first</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">loader</span><span class="p">.</span><span class="n">next</span><span class="p">();</span><span class="w">  </span><span class="c1">// {0, 1}</span>
+<span class="k">auto</span><span class="w"> </span><span class="n">last</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">loader</span><span class="p">.</span><span class="n">next</span><span class="p">();</span><span class="w">   </span><span class="c1">// {2}</span>
+<span class="k">auto</span><span class="w"> </span><span class="n">end</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">loader</span><span class="p">.</span><span class="n">next</span><span class="p">();</span><span class="w">    </span><span class="c1">// std::nullopt</span>
+</code></pre></div>
+<h3 id="reset-setbatchsizesize"><code>reset(), setBatchSize(size)</code><a class="headerlink" href="#reset-setbatchsizesize" title="Permanent link">&para;</a></h3>
+<p><strong>Parameters</strong> <code>reset()</code> takes no arguments. <code>size</code> must be positive.</p>
+<p><strong>Returns</strong> Both return <code>void</code>. Reset rewinds the loader and clears exhaustion. Changing batch size applies at the current position. Rewind a sequential source separately.</p>
+<div class="highlight"><pre><span></span><code><span class="n">rash</span><span class="o">::</span><span class="n">DataLoader</span><span class="w"> </span><span class="nf">loader</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="p">[](</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">(</span><span class="n">i</span><span class="p">);</span><span class="w"> </span><span class="p">});</span>
+<span class="n">loader</span><span class="p">.</span><span class="n">setBatchSize</span><span class="p">(</span><span class="mi">1</span><span class="p">);</span>
+<span class="k">auto</span><span class="w"> </span><span class="n">first</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">loader</span><span class="p">.</span><span class="n">next</span><span class="p">();</span><span class="w">  </span><span class="c1">// {0}</span>
+<span class="n">loader</span><span class="p">.</span><span class="n">reset</span><span class="p">();</span>
+</code></pre></div>
+<h3 id="fetch_itemindex"><code>fetch_item(index)</code><a class="headerlink" href="#fetch_itemindex" title="Permanent link">&para;</a></h3>
+<p><strong>Parameters</strong> <code>index</code> is the zero-based integer supplied to an indexed subclass.</p>
+<p><strong>Returns</strong> Return an owning sample in <code>std::optional&lt;Sample&gt;</code> or <code>std::nullopt</code> at EOF.</p>
+<div class="highlight"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">Integers</span><span class="w"> </span><span class="k">final</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">DataLoader</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="k">public</span><span class="o">:</span>
+<span class="w">    </span><span class="n">Integers</span><span class="p">()</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">DataLoader</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="p">{}</span>
+
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">fetch_item</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">index</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">index</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">3</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">nullopt</span><span class="p">;</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">index</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">10</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">};</span>
+</code></pre></div>
 <p><code>next()</code> owns only the batch it is building and transfers that batch to the caller. A zero or negative batch size throws <code>std::invalid_argument</code>. If fetching throws, the loader keeps the same batch position. The reader should signal actual exhaustion with <code>std::nullopt</code> and raise errors separately. A retry fetches that batch again, so callbacks with side effects should account for repeated reads.</p>
 <p>See the <a href="../../tutorials/06-batching/">batching tutorial</a> for converting samples to inputs and targets.</p>
 <h3 id="fetch-from-an-indexed-source">Fetch from an indexed source<a class="headerlink" href="#fetch-from-an-indexed-source" title="Permanent link">&para;</a></h3>
@@ -2009,27 +2157,27 @@
 <p>In this overload, <code>sampleCount</code> is the number of valid indices, <code>batchSize</code> is the maximum number of samples per call, and <code>fetch(index)</code> produces one sample. For an unknown count, return <code>std::optional&lt;Sample&gt;</code> from the callable and use the two-argument constructor.</p>
 <h2 id="tensordataloader">TensorDataLoader<a class="headerlink" href="#tensordataloader" title="Permanent link">&para;</a></h2>
 <p>Include <code>rash/tensorDataLoader.hpp</code> or <code>rash/rash.hpp</code>. Pass the batch size to the base constructor and choose the base that matches what <code>fetch_item</code> returns.</p>
-<table>
-<thead>
-<tr>
-<th>Dataset produces</th>
-<th>Base class</th>
-<th><code>fetch_item(int index)</code> return type</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>TensorMeta</code> samples, such as decoded pixels or audio</td>
-<td><code>rash::TensorDataLoader</code></td>
-<td><code>std::optional&lt;rash::TensorMeta&gt;</code></td>
-</tr>
-<tr>
-<td>Existing <code>Tensor</code> samples</td>
-<td><code>rash::TensorDataLoaderFor&lt;rash::Tensor&gt;</code></td>
-<td><code>std::optional&lt;rash::Tensor&gt;</code></td>
-</tr>
-</tbody>
-</table>
+<h3 id="tensordataloader-tensordataloaderfortensor"><code>TensorDataLoader / TensorDataLoaderFor&lt;Tensor&gt;</code><a class="headerlink" href="#tensordataloader-tensordataloaderfortensor" title="Permanent link">&para;</a></h3>
+<p><strong>Parameters</strong> Pass a positive batch size to the base constructor. Override <code>fetch_item(int index)</code> and return <code>std::optional&lt;TensorMeta&gt;</code> for the first base or <code>std::optional&lt;Tensor&gt;</code> for the second.</p>
+<p><strong>Returns</strong> The loader stacks same-shaped samples into a leading batch axis. See the metadata subclass below for the first form.</p>
+<div class="highlight"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">TensorRows</span><span class="w"> </span><span class="k">final</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">TensorDataLoaderFor</span><span class="o">&lt;</span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="k">public</span><span class="o">:</span>
+<span class="w">    </span><span class="n">TensorRows</span><span class="p">()</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">TensorDataLoaderFor</span><span class="o">&lt;</span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="o">&gt;</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="p">{}</span>
+
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="o">&gt;</span><span class="w"> </span><span class="n">fetch_item</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">index</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">index</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">3</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">nullopt</span><span class="p">;</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="p">({</span><span class="mi">2</span><span class="p">});</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">};</span>
+</code></pre></div>
+<h3 id="next-reset-setbatchsizesize"><code>next(), reset(), setBatchSize(size)</code><a class="headerlink" href="#next-reset-setbatchsizesize" title="Permanent link">&para;</a></h3>
+<p><strong>Parameters</strong> <code>next()</code> and <code>reset()</code> take no arguments. <code>size</code> is positive. Use the <code>Rows</code> subclass below.</p>
+<p><strong>Returns</strong> <code>next()</code> returns a gradient-free tensor with shape <code>{batch, ...}</code>, or <code>{0}</code> at EOF. The other calls return <code>void</code> and rewind or set the future maximum batch size.</p>
+<div class="highlight"><pre><span></span><code><span class="n">Rows</span><span class="w"> </span><span class="n">loader</span><span class="p">;</span>
+<span class="n">loader</span><span class="p">.</span><span class="n">setBatchSize</span><span class="p">(</span><span class="mi">1</span><span class="p">);</span>
+<span class="k">auto</span><span class="w"> </span><span class="n">batch</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">loader</span><span class="p">.</span><span class="n">next</span><span class="p">();</span><span class="w">  </span><span class="c1">// shape {1, 2}</span>
+<span class="n">loader</span><span class="p">.</span><span class="n">reset</span><span class="p">();</span>
+</code></pre></div>
 <p>Return <code>std::nullopt</code> from <code>fetch_item()</code> when the dataset ends. <code>next()</code> returns one owning <code>Tensor</code> with gradient tracking disabled. At EOF it returns a tensor of shape <code>{0}</code>. Check <code>batch.size(0) == 0</code> before passing the batch to <code>model(batch)</code>.</p>
 <p>The first axis is the number of samples actually read. A nonempty batch can still have an empty sample axis, such as <code>{2, 0, 2}</code>. For example, audio samples with shape <code>{frames, channels}</code> yield <code>{batch, frames, channels}</code>, and images with shape <code>{channels, height, width}</code> yield <code>{batch, channels, height, width}</code>. Sample shapes must match within a batch. Shape or read errors leave the batch position unchanged. Use <code>setBatchSize()</code> and <code>reset()</code> as with <code>DataLoader</code>.</p>
 <h3 id="stack-metadata-samples">Stack metadata samples<a class="headerlink" href="#stack-metadata-samples" title="Permanent link">&para;</a></h3>

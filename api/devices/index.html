@@ -1112,6 +1112,56 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Devices and detached data">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tensorto_gpuindex-0-tensorto_cpu" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>Tensor::to_gpu(index = 0), Tensor::to_cpu()</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#device_idx" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>device_idx()</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#networkto_gpuindex-0-networkto_cpu" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>Network::to_gpu(index = 0), Network::to_cpu()</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#detach-fetchdata-fetchgrad" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>detach(), fetchData(), fetchGrad()</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1874,6 +1924,56 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Devices and detached data">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tensorto_gpuindex-0-tensorto_cpu" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>Tensor::to_gpu(index = 0), Tensor::to_cpu()</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#device_idx" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>device_idx()</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#networkto_gpuindex-0-networkto_cpu" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>Network::to_gpu(index = 0), Network::to_cpu()</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#detach-fetchdata-fetchgrad" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>detach(), fetchData(), fetchGrad()</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1926,86 +2026,46 @@
 <h1 id="devices-and-cuda">Devices and CUDA<a class="headerlink" href="#devices-and-cuda" title="Permanent link">&para;</a></h1>
 <p><a href="../../api/">API reference</a> · <a href="../../quickstart/">Quickstart</a></p>
 <h2 id="devices-and-detached-data">Devices and detached data<a class="headerlink" href="#devices-and-detached-data" title="Permanent link">&para;</a></h2>
-<table>
-<thead>
-<tr>
-<th>Call</th>
-<th>Parameters and constraints</th>
-<th>Result</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>tensor.to_gpu(index = 0)</code></td>
-<td>A nonnegative index in the set of visible GPUs. The build must enable CUDA. Move before forward or after backward.</td>
-<td><code>Tensor&amp;</code> to the same tensor. Existing aliases see the new placement, including any accumulated gradient.</td>
-</tr>
-<tr>
-<td><code>tensor.to_cpu()</code></td>
-<td>Move between training steps.</td>
-<td><code>Tensor&amp;</code> to the same tensor, with its data and accumulated gradient in CPU memory.</td>
-</tr>
-<tr>
-<td><code>tensor.device_idx()</code></td>
-<td>Takes no arguments.</td>
-<td><code>int</code>. Returns <code>-1</code> for CPU or the selected CUDA index.</td>
-</tr>
-<tr>
-<td><code>model.to_gpu(index = 0)</code>, <code>model.to_cpu()</code></td>
-<td>One device for the registered parameters and buffers, including state in child layers.</td>
-<td><code>Network&amp;</code> to the same model. Its registered tensors move in place.</td>
-</tr>
-<tr>
-<td><code>tensor.detach()</code>, <code>fetchData()</code>, <code>fetchGrad()</code></td>
-<td>Takes no arguments. A GPU read waits for the copy.</td>
-<td>An owning CPU <code>TensorMeta</code> snapshot. The original tensor keeps its placement.</td>
-</tr>
-</tbody>
-</table>
+<h3 id="tensorto_gpuindex-0-tensorto_cpu"><code>Tensor::to_gpu(index = 0), Tensor::to_cpu()</code><a class="headerlink" href="#tensorto_gpuindex-0-tensorto_cpu" title="Permanent link">&para;</a></h3>
+<p><strong>Parameters</strong> Use a nonnegative index for a visible CUDA GPU in a CUDA build. <code>to_cpu()</code> takes no arguments. Move between steps, before forward or after backward.</p>
+<p><strong>Returns</strong> A <code>Tensor&amp;</code> to the same tensor. Aliases see its new placement, including any accumulated gradient.</p>
+<div class="highlight"><pre><span></span><code><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="nf">batch</span><span class="p">({</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">},</span><span class="w"> </span><span class="nb">false</span><span class="p">);</span>
+<span class="n">batch</span><span class="p">.</span><span class="n">to_gpu</span><span class="p">(</span><span class="mi">0</span><span class="p">);</span>
+<span class="n">batch</span><span class="p">.</span><span class="n">to_cpu</span><span class="p">();</span>
+</code></pre></div>
+<h3 id="device_idx"><code>device_idx()</code><a class="headerlink" href="#device_idx" title="Permanent link">&para;</a></h3>
+<p><strong>Parameters</strong> Takes no arguments.</p>
+<p><strong>Returns</strong> An <code>int</code>. CPU is <code>-1</code> and CUDA returns the selected index.</p>
+<div class="highlight"><pre><span></span><code><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="nf">batch</span><span class="p">({</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">});</span>
+<span class="kt">int</span><span class="w"> </span><span class="n">index</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">batch</span><span class="p">.</span><span class="n">device_idx</span><span class="p">();</span><span class="w">  </span><span class="c1">// -1</span>
+</code></pre></div>
+<h3 id="networkto_gpuindex-0-networkto_cpu"><code>Network::to_gpu(index = 0), Network::to_cpu()</code><a class="headerlink" href="#networkto_gpuindex-0-networkto_cpu" title="Permanent link">&para;</a></h3>
+<p><strong>Parameters</strong> Choose a visible CUDA GPU index or call <code>to_cpu()</code> without arguments. The move applies to registered state including child layers.</p>
+<p><strong>Returns</strong> A <code>Network&amp;</code> to the same model. Registered parameters and buffers move in place.</p>
+<div class="highlight"><pre><span></span><code><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">Linear</span><span class="w"> </span><span class="nf">model</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+<span class="n">model</span><span class="p">.</span><span class="n">to_gpu</span><span class="p">(</span><span class="mi">0</span><span class="p">);</span>
+<span class="n">model</span><span class="p">.</span><span class="n">to_cpu</span><span class="p">();</span>
+</code></pre></div>
+<h3 id="detach-fetchdata-fetchgrad"><code>detach(), fetchData(), fetchGrad()</code><a class="headerlink" href="#detach-fetchdata-fetchgrad" title="Permanent link">&para;</a></h3>
+<p><strong>Parameters</strong> These take no arguments. A GPU read waits for the copy.</p>
+<p><strong>Returns</strong> An owning CPU <code>TensorMeta</code> snapshot of values or gradients. The source tensor stays on its current device.</p>
+<div class="highlight"><pre><span></span><code><span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="n">x</span><span class="p">(</span><span class="mf">2.0</span><span class="p">,</span><span class="w"> </span><span class="nb">true</span><span class="p">,</span><span class="w"> </span><span class="s">"x"</span><span class="p">);</span>
+<span class="p">(</span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">x</span><span class="p">).</span><span class="n">backward</span><span class="p">();</span>
+<span class="k">auto</span><span class="w"> </span><span class="n">values</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="n">detach</span><span class="p">();</span>
+<span class="k">auto</span><span class="w"> </span><span class="n">sameValues</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="n">fetchData</span><span class="p">();</span>
+<span class="k">auto</span><span class="w"> </span><span class="n">gradient</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="n">fetchGrad</span><span class="p">();</span><span class="w">  </span><span class="c1">// {4}</span>
+</code></pre></div>
 <p>CUDA is optional and requires CMake with <code>RASH_ENABLE_CUDA=ON</code>. Move the model, inputs, targets, and any explicit recurrent state to the same device before building a graph. See the <a href="../../tutorials/12-cuda/#where-the-work-runs">device placement and CUDA benchmarks</a>.</p>
 <h2 id="cuda-layer-coverage">CUDA layer coverage<a class="headerlink" href="#cuda-layer-coverage" title="Permanent link">&para;</a></h2>
 <p>All built-in layers and activations support FP64 CUDA forward and backward through their existing APIs. Inputs, outputs, gradients, parameters, and running buffers stay on the selected device.</p>
-<table>
-<thead>
-<tr>
-<th>Family</th>
-<th>Supported operations</th>
-<th>Placement and backward details</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Dense and spatial</td>
-<td><code>Linear</code>, <code>Conv1d</code>, <code>Conv2d</code>, <code>MaxPool2d</code>, <code>AvgPool2d</code>, <code>AdaptiveAvgPool2d</code>, <code>Resize2d</code></td>
-<td>Convolution accepts the documented padding and stride. Resize supports both nearest and bilinear interpolation. Folded layers can be prepared on CPU and moved for inference.</td>
-</tr>
-<tr>
-<td>Normalization and regularization</td>
-<td><code>BatchNorm</code>, <code>LayerNorm</code>, <code>GroupNorm</code>, <code>Dropout</code></td>
-<td>BatchNorm updates running statistics on-device in training. Seeded CUDA Dropout repeats its mask sequence on CUDA. The CPU and CUDA random number generators produce different masks.</td>
-</tr>
-<tr>
-<td>Sequence</td>
-<td><code>MultiheadAttention</code>, <code>Rnn</code>, <code>Lstm</code>, <code>Gru</code>, <code>Embedding</code></td>
-<td>Self-attention, cross-attention, and causal masking are supported. Recurrent state inputs and Lstm's sequence, hidden, and cell outputs stay on-device. Embedding reads one validation flag on the host to preserve immediate errors for invalid IDs. Gradients accumulate into embedding weights.</td>
-</tr>
-<tr>
-<td>Shape</td>
-<td><code>Flatten</code>, <code>Unflatten</code>, <code>Reshape</code></td>
-<td>These layers preserve element order. Reshape makes a device-to-device copy and routes backward in flat order.</td>
-</tr>
-<tr>
-<td>Activation</td>
-<td><code>ReLU</code>, <code>LeakyReLU</code>, <code>Sigmoid</code>, <code>Tanh</code>, <code>Softmax</code></td>
-<td>Softmax accepts the same axis as on CPU.</td>
-</tr>
-<tr>
-<td>Training utilities</td>
-<td>Mean squared error, multiclass cross-entropy, SGD, Adam, and <a href="../training/#gradient-clipping">gradient clipping</a></td>
-<td>Adam moments and bias corrections, plus SGD velocity when enabled, stay on the parameter device. Use <a href="../training/#cross-entropy-loss">prepared class labels</a> for cross-entropy without an in-step label transfer or validation readback.</td>
-</tr>
-</tbody>
-</table>
+<ul>
+<li><strong>Dense and spatial</strong> use the <a href="../spatial-sequence/">convolution</a> and <a href="../shape-feature/">pooling and shape</a> APIs. CUDA uses the same padding, stride, and interpolation settings.</li>
+<li><strong>Normalization and regularization</strong> include <code>BatchNorm</code>, <code>LayerNorm</code>, <code>GroupNorm</code>, and <code>Dropout</code>. BatchNorm updates running values on-device. Seeded CUDA Dropout repeats its CUDA sequence. CPU and CUDA engines produce different masks.</li>
+<li><strong>Sequence layers</strong> support self-attention, cross-attention, causal masking, and recurrent state on-device. <code>Embedding</code> reads a validation flag on the host, and lookup gradients accumulate into the weights. Use the <a href="../spatial-sequence/">sequence</a> and <a href="../shape-feature/">feature layer</a> examples.</li>
+<li><strong>Shape layers</strong> preserve element order. Reshape copies from device to device and routes backward in flat order.</li>
+<li><strong>Activations</strong> use the same <a href="../math/#activations">activation calls</a> as CPU, including the Softmax axis.</li>
+<li><strong>Training utilities</strong> include mean squared error, multiclass cross-entropy, SGD, Adam, and <a href="../training/#gradient-clipping">gradient clipping</a>. Optimizer history stays on the parameter device. <a href="../training/#cross-entropy-loss">Prepared labels</a> avoid transfers and validation readback inside the loss step.</li>
+</ul>
 <h2 id="run-a-batch-and-retrieve-its-predictions">Run a batch and retrieve its predictions<a class="headerlink" href="#run-a-batch-and-retrieve-its-predictions" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><span class="n">rash</span><span class="o">::</span><span class="n">nn</span><span class="o">::</span><span class="n">Linear</span><span class="w"> </span><span class="nf">model</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
 <span class="n">rash</span><span class="o">::</span><span class="n">Tensor</span><span class="w"> </span><span class="n">batch</span><span class="p">({</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">},</span><span class="w"> </span><span class="nb">false</span><span class="p">,</span><span class="w"> </span><span class="s">"batch"</span><span class="p">);</span>

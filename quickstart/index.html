@@ -390,6 +390,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#build-the-next-token-experiment" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Build the next-token experiment
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#run-the-ann-example" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2019,6 +2030,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#build-the-next-token-experiment" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Build the next-token experiment
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#run-the-ann-example" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2145,8 +2167,8 @@
 </table>
 <p>For a guided introduction, start with the <a href="../tutorials/">runnable tutorials</a>.</p>
 <h2 id="compile-one-source-file">Compile one source file<a class="headerlink" href="#compile-one-source-file" title="Permanent link">&para;</a></h2>
-<p>Use the Makefile for a single C++ source. It finds OpenBLAS, adds the RASH include path, and writes the executable under <code>build/bin/</code>. If macOS reports that it cannot locate <code>make</code>, see the <a href="#macos">macOS toolchain setup</a> before running the command.</p>
-<div class="highlight"><pre><span></span><code>make<span class="w"> </span>tests/aSimpleANNNetwork.cpp
+<p>Use the Makefile for a single C++ source. It finds OpenBLAS, adds the RASH include path, and writes the executable under <code>build/bin/</code>. On macOS, run the <a href="#macos">project launcher</a> as <code>./make</code>.</p>
+<div class="highlight"><pre><span></span><code>./make<span class="w"> </span>tests/aSimpleANNNetwork.cpp
 <span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>./build/bin/aSimpleANNNetwork<span class="w"> </span><span class="m">20000</span>
 </code></pre></div>
 <p>Pass a different <code>.cpp</code> path as the first argument to compile it. Use <code>OUTPUT</code> to choose the executable path. Plain <code>make</code> builds the ANN. With a source argument, <code>make compile path/to/example.cpp</code> builds that source directly. The Makefile uses C++20 by default. To compile and train with C++17, change <code>CXX_STANDARD ?= 20</code> to <code>CXX_STANDARD ?= 17</code> in the root Makefile and run the same commands. You can also pass <code>CXX_STANDARD=17</code> for a single build. Use <code>CXX</code> or <code>CXXFLAGS</code> to reuse a compiler and extra flags across builds.</p>
@@ -2165,19 +2187,13 @@ make<span class="w"> </span>tests/aSimpleANNNetwork.cpp
 <span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>./build/bin/aSimpleANNNetwork<span class="w"> </span><span class="m">20000</span>
 </code></pre></div>
 <h3 id="macos">macOS<a class="headerlink" href="#macos" title="Permanent link">&para;</a></h3>
-<p>With Homebrew, install <code>openblas</code> and <code>pkgconf</code>. Export the OpenBLAS pkg-config path before running CMake:</p>
+<p>Install the Xcode Command Line Tools and the Homebrew packages <code>openblas</code> and <code>pkgconf</code>. From the repository root, run the launcher with the source path.</p>
+<div class="highlight"><pre><span></span><code>./make<span class="w"> </span>tests/aSimpleANNNetwork.cpp
+</code></pre></div>
+<p><code>./make</code> starts GNU Make directly from the standalone tools when they are installed, so it can bypass a broken system <code>make</code> launcher. The Makefile uses Homebrew GCC 14 when available and falls back to Clang. It configures the macOS compatibility flags and finds Homebrew OpenBLAS. You can still select a compiler with <code>CXX</code>. Pass <code>compile</code> before a source path if you prefer that spelling.</p>
+<p>For CMake builds, set the compiler when configuring a fresh build directory. With Homebrew GCC 14, set <code>CXX=g++-14</code> and include <code>-D_Alignof=alignof</code> in <code>CXXFLAGS</code>. Export the OpenBLAS pkg-config path if Homebrew's package metadata is outside the search path.</p>
 <div class="highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">PKG_CONFIG_PATH</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>brew<span class="w"> </span>--prefix<span class="w"> </span>openblas<span class="k">)</span><span class="s2">/lib/pkgconfig</span><span class="si">${</span><span class="nv">PKG_CONFIG_PATH</span><span class="p">:+:</span><span class="nv">$PKG_CONFIG_PATH</span><span class="si">}</span><span class="s2">"</span>
 </code></pre></div>
-<p>The Makefile can use Apple Clang or Homebrew GCC. If the <code>/usr/bin/make</code> launcher reports <code>Failed to locate 'make'</code> while the standalone Command Line Tools are installed, point the current terminal at those tools before invoking <code>make</code>.</p>
-<div class="highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">DEVELOPER_DIR</span><span class="o">=</span>/Library/Developer/CommandLineTools
-make<span class="w"> </span>--version
-</code></pre></div>
-<p>For the verified Homebrew GCC 14 setup, select that compiler and apply the SDK header workaround in the same terminal.</p>
-<div class="highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">CXX</span><span class="o">=</span>g++-14
-<span class="nb">export</span><span class="w"> </span><span class="nv">CXXFLAGS</span><span class="o">=</span><span class="s2">"</span><span class="si">${</span><span class="nv">CXXFLAGS</span><span class="p">:+</span><span class="nv">$CXXFLAGS</span><span class="p"> </span><span class="si">}</span><span class="s2">-D_Alignof=alignof"</span>
-make<span class="w"> </span>tests/aSimpleANNNetwork.cpp
-</code></pre></div>
-<p>For the CMake workflow on that setup, keep the same environment for configuration and building and use a fresh build directory. CMake reads <code>CXX</code> and <code>CXXFLAGS</code> when it first configures that directory.</p>
 <h3 id="windows">Windows<a class="headerlink" href="#windows" title="Permanent link">&para;</a></h3>
 <p>Install <a href="https://www.msys2.org/">MSYS2</a> and open its <a href="https://www.msys2.org/docs/environments/">UCRT64 environment</a>. Use that shell to install the compiler and OpenBLAS, build the program, and run it. The UCRT64 shell puts the dependency DLLs on <code>PATH</code>.</p>
 <div class="highlight"><pre><span></span><code>pacman<span class="w"> </span>-S<span class="w"> </span>--needed<span class="w"> </span>make<span class="w"> </span>mingw-w64-ucrt-x86_64-gcc<span class="w"> </span><span class="se">\</span>
@@ -2186,6 +2202,22 @@ make<span class="w"> </span>tests/aSimpleANNNetwork.cpp
 <span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>./build/bin/aSimpleANNNetwork.exe<span class="w"> </span><span class="m">20000</span>
 </code></pre></div>
 <p>The Makefile adds <code>.exe</code> to Windows outputs. Package details are available for <a href="https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-gcc">GCC</a>, <a href="https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-pkgconf">pkgconf</a>, and <a href="https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-openblas">OpenBLAS</a>.</p>
+<h2 id="build-the-next-token-experiment">Build the next-token experiment<a class="headerlink" href="#build-the-next-token-experiment" title="Permanent link">&para;</a></h2>
+<p>If you have the next-token experiment in your checkout, run
+<code>make next-token</code> from the repository root. It builds
+<code>trainNextTokenPrediction</code> and <code>evalNextTokenPrediction</code> under
+<code>build/next-token/</code>. The target configures CMake in C++20 by default and
+uses the installed OpenBLAS, Arrow, and Parquet C++ libraries.</p>
+<p>On macOS with Homebrew, install the Arrow and Parquet C++ packages with
+<code>brew install apache-arrow</code>. For a custom installation, set
+<code>CMAKE_PREFIX_PATH</code> to its installation prefix.</p>
+<p>The target uses CMake's platform compiler on the first configuration.
+On macOS this is normally Apple Clang, which matches the C++ libraries
+shipped with common Arrow packages. If you set <code>CXX</code>, use a compiler
+compatible with your Arrow build and a fresh build directory.</p>
+<p>Run <code>make next-token-toy</code> to build the toy version under
+<code>build/next-token-toy/</code>. It needs CMake and OpenBLAS. On Windows, use the
+UCRT64 shell and add <code>.exe</code> when invoking the binaries.</p>
 <h2 id="run-the-ann-example">Run the ANN example<a class="headerlink" href="#run-the-ann-example" title="Permanent link">&para;</a></h2>
 <p>On Debian or Ubuntu, install <code>g++</code>, <code>cmake</code>, <code>pkg-config</code>, and <code>libopenblas-dev</code>. Then build and run:</p>
 <div class="highlight"><pre><span></span><code>cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build/cpp17<span class="w"> </span>-DCMAKE_BUILD_TYPE<span class="o">=</span>Release

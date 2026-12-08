@@ -1810,56 +1810,28 @@
 <h1 id="api-reference">API reference<a class="headerlink" href="#api-reference" title="Permanent link">&para;</a></h1>
 <p><a href="../quickstart/">Quickstart</a> · <a href="../architecture/">Architecture</a> · <a href="../tutorials/">Tutorials</a></p>
 <p>Include <code>rash/rash.hpp</code> for the umbrella API or the narrower header shown on each page. Tensor and neural-network programs link a CBLAS provider such as OpenBLAS. The evaluation and file-reader pages describe their own dependencies.</p>
-<table>
-<thead>
-<tr>
-<th>Topic</th>
-<th>What you will find</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><span id="tensor"></span><span id="slicing-and-axis-order"></span><span id="initialization"></span><span id="tensormeta"></span><a href="../api/tensors/">Tensors and layout</a></td>
-<td>Create tensors, inspect storage, change shapes, and work with gradients.</td>
-</tr>
-<tr>
-<td><span id="unary-math"></span><span id="two-argument-arctangent"></span><span id="activations"></span><a href="../api/math/">Tensor math and activations</a></td>
-<td>Broadcast operands, multiply matrices, and apply differentiable functions.</td>
-</tr>
-<tr>
-<td><span id="dataloader"></span><span id="tensordataloader"></span><a href="../api/data-loaders/">Data loaders</a></td>
-<td>Fetch indexed samples and return generic batches or a single tensor batch.</td>
-</tr>
-<tr>
-<td><span id="file-readers"></span><span id="dataset-transforms"></span><a href="../api/file-readers/">File readers and transforms</a></td>
-<td>Read CSV, Parquet, text, images, and audio and prepare samples for training.</td>
-</tr>
-<tr>
-<td><span id="network-and-linear"></span><span id="save-and-load-a-checkpoint"></span><a href="../api/networks/">Networks and checkpoints</a></td>
-<td>Define a model, run it in training or inference mode, and save registered state.</td>
-</tr>
-<tr>
-<td><span id="convolution-attention-batchnorm-and-dropout"></span><span id="fold-batchnorm-for-inference"></span><span id="conv1d-and-recurrent-layers"></span><a href="../api/spatial-sequence/">Convolution, attention, and sequence layers</a></td>
-<td>Look up shape contracts for convolution, attention, and recurrent models.</td>
-</tr>
-<tr>
-<td><span id="pooling"></span><span id="adaptive-pooling-and-shape-layers"></span><span id="embedding-and-normalization"></span><a href="../api/shape-feature/">Pooling, shape, and feature layers</a></td>
-<td>Pool or resize feature maps, reshape tensors, embed tokens, and normalize features.</td>
-</tr>
-<tr>
-<td><span id="loss-functions"></span><span id="cross-entropy-loss"></span><span id="optimizers"></span><a href="../api/training/">Losses and optimizers</a></td>
-<td>Choose a scalar objective and update registered parameters.</td>
-</tr>
-<tr>
-<td><span id="classification-metrics"></span><a href="../api/metrics/">Classification and loss metrics</a></td>
-<td>Turn scores into classes and accumulate evaluation statistics.</td>
-</tr>
-<tr>
-<td><span id="devices-and-detached-data"></span><a href="../api/devices/">Devices and CUDA</a></td>
-<td>Select CPU or GPU, move model state, and retrieve host snapshots.</td>
-</tr>
-</tbody>
-</table>
+<ul>
+<li><span id="tensor"></span><span id="slicing-and-axis-order"></span><span id="initialization"></span><span id="tensormeta"></span><a href="../api/tensors/">Tensors and layout</a>
+  Create tensors, inspect storage, change shapes, and work with gradients.</li>
+<li><span id="unary-math"></span><span id="two-argument-arctangent"></span><span id="activations"></span><a href="../api/math/">Tensor math and activations</a>
+  Broadcast operands, multiply matrices, and apply differentiable functions.</li>
+<li><span id="dataloader"></span><span id="tensordataloader"></span><a href="../api/data-loaders/">Data loaders</a>
+  Fetch indexed samples and return generic batches or a single tensor batch.</li>
+<li><span id="file-readers"></span><span id="dataset-transforms"></span><a href="../api/file-readers/">File readers and transforms</a>
+  Read CSV, Parquet, text, images, and audio and prepare samples for training.</li>
+<li><span id="network-and-linear"></span><span id="save-and-load-a-checkpoint"></span><a href="../api/networks/">Networks and checkpoints</a>
+  Define a model, run it in training or inference mode, and save registered state.</li>
+<li><span id="convolution-attention-batchnorm-and-dropout"></span><span id="fold-batchnorm-for-inference"></span><span id="conv1d-and-recurrent-layers"></span><a href="../api/spatial-sequence/">Convolution, attention, and sequence layers</a>
+  Look up shape contracts for convolution, attention, and recurrent models.</li>
+<li><span id="pooling"></span><span id="adaptive-pooling-and-shape-layers"></span><span id="embedding-and-normalization"></span><a href="../api/shape-feature/">Pooling, shape, and feature layers</a>
+  Pool or resize feature maps, reshape tensors, embed tokens, and normalize features.</li>
+<li><span id="loss-functions"></span><span id="cross-entropy-loss"></span><span id="optimizers"></span><a href="../api/training/">Losses and optimizers</a>
+  Choose a scalar objective and update registered parameters.</li>
+<li><span id="classification-metrics"></span><a href="../api/metrics/">Classification and loss metrics</a>
+  Turn scores into classes and accumulate evaluation statistics.</li>
+<li><span id="devices-and-detached-data"></span><a href="../api/devices/">Devices and CUDA</a>
+  Select CPU or GPU, move model state, and retrieve host snapshots.</li>
+</ul>
 
 
 

@@ -685,6 +685,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#train-a-text-tokenizer" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Train a text tokenizer
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#read-text-images-and-audio" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2005,6 +2016,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#train-a-text-tokenizer" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Train a text tokenizer
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#read-text-images-and-audio" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2222,6 +2244,41 @@ cmake<span class="w"> </span>--build<span class="w"> </span>build/parquet-exampl
 ./build/parquet-example/out/parquet-example
 </code></pre></div>
 <p>See the <a href="../../api/file-readers/#read-parquet-columns">Parquet API</a> for supported column types and null handling.</p>
+<h2 id="train-a-text-tokenizer">Train a text tokenizer<a class="headerlink" href="#train-a-text-tokenizer" title="Permanent link">&para;</a></h2>
+<p>Include <code>rash/data/tokenizer.hpp</code> in a C++17 or C++20 program. Read the input from
+any dataset reader, select its text field, and apply the cleanup your dataset needs. Fit the tokenizer on
+training text and reuse it for validation, test, and prompts so every ID keeps
+the same meaning.</p>
+<div class="highlight"><pre><span></span><code>flowchart LR
+    A["Dataset reader"] --&gt; B["Select and prepare text"]
+    B --&gt; C["Split text into byte runs"]
+    C --&gt; D["BPE vocabulary and merges"]
+    D --&gt; E["Token IDs"]
+    E --&gt; F["Embedding lookup"]
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/data/tokenizer.hpp"</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">using</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">data</span><span class="o">::</span><span class="n">TextTokenizer</span><span class="p">;</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;</span><span class="w"> </span><span class="n">trainingText</span><span class="p">{</span>
+<span class="w">        </span><span class="s">"attention uses context"</span><span class="p">,</span><span class="w"> </span><span class="s">"attention predicts tokens"</span><span class="p">,</span>
+<span class="w">        </span><span class="s">"context helps attention"</span>
+<span class="w">    </span><span class="p">};</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">tokenizer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">TextTokenizer</span><span class="o">::</span><span class="n">train</span><span class="p">(</span><span class="n">trainingText</span><span class="p">,</span><span class="w"> </span><span class="mi">1024</span><span class="p">);</span>
+<span class="w">    </span><span class="n">tokenizer</span><span class="p">.</span><span class="n">save</span><span class="p">(</span><span class="s">"tokenizer.bpe"</span><span class="p">);</span>
+
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">loaded</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">TextTokenizer</span><span class="o">::</span><span class="n">load</span><span class="p">(</span><span class="s">"tokenizer.bpe"</span><span class="p">);</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">ids</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">loaded</span><span class="p">.</span><span class="n">encode</span><span class="p">(</span><span class="s">"attention uses context"</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">loaded</span><span class="p">.</span><span class="n">decode</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s">"attention uses context"</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>For next-token training, take a window of IDs as the input and shift the same
+sequence one position to create the targets. For example, IDs <code>[8, 4, 8, 2]</code>
+give input <code>[8, 4, 8]</code> and targets <code>[4, 8, 2]</code>. Set the embedding's
+vocabulary size to <code>tokenizer.vocabularySize()</code>. See the
+<a href="../../api/file-readers/#text-tokenization">tokenizer API</a> for parameters and reloading a saved RASH tokenizer.</p>
 <h2 id="read-text-images-and-audio">Read text, images, and audio<a class="headerlink" href="#read-text-images-and-audio" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Text.</strong> Use <code>rash::data::TextReader reader(path)</code> and return <code>reader.read(index)</code> from <code>fetch_item</code>. Each line is a <code>std::string</code>, including an empty string for a blank line. Apply tokenization or vocabulary mapping before making tensors.</li>
