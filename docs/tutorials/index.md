@@ -14,7 +14,7 @@ Work through these short programs to learn RASH. The CPU lessons include runnabl
 | [Run a RASH model on CUDA](12-cuda.md) | Move a model and tensors to the GPU, then compare CPU and CUDA training and inference in Colab. |
 | [Differentiate tensor math](05-tensor-math.md) | Differentiate fractional powers, exponentials, and logarithms, then backpropagate through broadcasted angles. |
 | [Train in batches](06-batching.md) | Fetch samples on demand and train a linear model on full and partial batches. |
-| [Read dataset files](07-dataset-files.md) | Read actual CSV, image, audio, and text files and feed samples to a batch. |
+| [Read dataset files](07-dataset-files.md) | Read CSV, Parquet, image, audio, and text files and feed samples to a batch. |
 | [Build with neural network layers](08-layers.md) | Compose Conv2d, BatchNorm, and Dropout, resize and reshape feature maps, build token features, and train a Conv1d–Gru sequence model. |
 | [Choose and combine loss functions](09-losses.md) | Use regression or classification losses and backpropagate once through a weighted objective. |
 | [Restore a model and evaluate it in batches](10-checkpoints-and-metrics.md) | Restore a checkpoint with BatchNorm statistics, then accumulate classification counts and sample-weighted loss. |

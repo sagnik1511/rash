@@ -9,6 +9,7 @@
 #include "data/audio.hpp"
 #include "data/csv.hpp"
 #include "data/image.hpp"
+#include "data/parquet.hpp"
 #include "data/text.hpp"
 #include "dataLoader.hpp"
 #include "tensorDataLoader.hpp"

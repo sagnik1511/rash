@@ -20,7 +20,7 @@
 ## Features
 
 - **Tensor operations.** CPU tensors, reverse-mode autograd, broadcasting, matrix multiplication, slicing, permutation, and differentiable reshape. [Tensor guide](docs/tutorials/01-tensors.md)
-- **Data pipelines.** Indexed batching, file readers for CSV, text, images, and audio, and preprocessing such as area image resize. [Dataset guide](docs/tutorials/07-dataset-files.md)
+- **Data pipelines.** Indexed batching, file readers for CSV, text, images, audio, and optional Parquet, and preprocessing such as area image resize. [Dataset guide](docs/tutorials/07-dataset-files.md)
 - **Neural networks.** Linear, convolution, multi-head attention, BatchNorm, and Dropout, with training and inference modes. [Layer guide](docs/tutorials/08-layers.md)
 - **Training and evaluation.** SGD and Adam, chainable losses under `rash::nn::criterion`, and standalone classification metrics under `rash::metrics`. [Train, save, and evaluate a classifier](docs/quickstart.md#train-save-and-evaluate-a-classifier)
 - **Model checkpoints.** Save and restore parameters and persistent buffers, including BatchNorm running statistics. [Checkpoint API](docs/api/networks.md#save-and-load-a-checkpoint)

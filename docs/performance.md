@@ -1848,3 +1848,24 @@ done
 ```
 
 The [Kaggle benchmark](tutorials/12-cuda.md#benchmark-classification-training) measures the same stages on NVIDIA hardware. GPU timings and device-memory measurements are pending.
+
+## Projected Parquet streaming
+
+The Parquet reader selects columns before decoding and reads one Arrow record batch at a time. The comparison sums two columns of a file with 300,000 rows and 24 double columns. The eager baseline uses Arrow to load all 24 columns and then sums the selected two. The streaming reader decodes the two requested columns and sums numeric `TensorMeta` rows, including their row conversion cost.
+
+| Metric | Details | Eager Arrow table | RASH projected stream |
+| --- | --- | ---: | ---: |
+| Elapsed time | Decode and sum two columns | 30.47 ms | <span class="perf-result perf-gain"><strong>26.64 ms</strong> <small>↓ 12.6%</small></span> |
+| Peak host RSS | Same process workload | 156.33 MiB | <span class="perf-result perf-gain"><strong>19.22 MiB</strong> <small>↓ 87.7%</small></span> |
+
+These are medians from seven alternating runs on macOS arm64 with Apple Clang 21, C++17, Release flags, and Arrow 22. The checksum was `22499925000` for both paths. The input file was uncompressed and used 8,192-row groups. RASH requested batches of up to 1,024 rows. Arrow can hold additional page and codec buffers, and the result depends on file layout and projection width.
+
+**Testing commands**
+
+```sh
+cmake -S . -B build/parquet-profile -DCMAKE_BUILD_TYPE=Release -DRASH_ENABLE_PARQUET=ON
+cmake --build build/parquet-profile --target rashParquetBench
+build/parquet-profile/rashParquetBench make build/parquet-profile/samples.parquet
+build/parquet-profile/rashParquetBench eager build/parquet-profile/samples.parquet
+build/parquet-profile/rashParquetBench stream build/parquet-profile/samples.parquet
+```

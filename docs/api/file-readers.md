@@ -9,6 +9,7 @@ These file readers live in `rash::data`. Include a narrow header to use one inde
 | Header | Entry point | Result |
 | --- | --- | --- |
 | `rash/data/csv.hpp` | `CsvReader(path, delimiter = ',', hasHeader = false)` | `next()` and `read(index)` return an optional row of strings. Quoted fields may contain delimiters, escaped quotes, and newlines. A UTF-8 BOM is skipped. `header()` exposes the optional header row. Pass `CsvReader::Columns` as a fourth argument to select fields. |
+| `rash/data/parquet.hpp` with `RASH_ENABLE_PARQUET` | `ParquetReader(path, columns = std::nullopt, chunkRows = 1024)` | Streams selected columns as optional typed rows or numeric `TensorMeta` samples. |
 | `rash/data/text.hpp` | `TextReader(path)` | `next()` and `read(index)` return an optional string. LF and CRLF are accepted, blank lines are preserved, and other bytes pass through unchanged. |
 | `rash/data/image.hpp` | `readImage(path)` | An image from binary PGM (P5) or PPM (P6), with `height`, `width`, `channels`, and 8-bit `pixels` in `C × H × W` order. Each RGB channel occupies one contiguous row-major plane. Source samples up to 16 bits are scaled to 0–255. |
 | `rash/data/audio.hpp` | `readWav(path)` | A RIFF/WAVE integer-PCM clip with `sampleRate`, `frames`, `channels`, and interleaved `samples` as doubles in `[-1, 1)`. Supports 8-, 16-, 24-, and 32-bit PCM. |
@@ -35,6 +36,34 @@ if (auto row = reader.read(0)) {
 ```
 
 For a header `path,split,label` followed by `image.pgm,train,cat`, this read returns `{"image.pgm", "cat"}`. With `hasHeader = true`, `header()` contains the corresponding selected names and record index zero refers to the first data row. Use `TextReader::read(0)` for the first line of a text file.
+
+### Read Parquet columns
+
+Configure CMake with `-DRASH_ENABLE_PARQUET=ON` and link the consuming target to `RASH::parquet`. Install the Apache Arrow and Parquet C++ libraries with their development headers and CMake packages. RASH requires Arrow 21 or newer. Arrow 21 and 22 can be used with C++17, and Arrow 23 or later requires C++20 for targets that link the reader. See the [Arrow C++ language requirements](https://arrow.apache.org/docs/cpp/conventions.html#language-version).
+
+```cpp
+#include "rash/data/parquet.hpp"
+
+// Inside a function
+using rash::data::ParquetReader;
+ParquetReader reader("samples.parquet", ParquetReader::Columns{"text", "label"});
+if (auto row = reader.read(0)) {
+    if (const auto* text = std::get_if<std::string>(&row->at(0))) {
+        // Use *text as an owning string from the first row.
+    }
+}
+```
+
+| Call | Parameters and constraints | Result |
+| --- | --- | --- |
+| `ParquetReader(path, columns, chunkRows)` | Local file path. Omit `columns` for schema order, or supply unique, unambiguous top-level names in the desired order. `chunkRows` must be positive. | A reader over one file. Unselected columns are skipped. |
+| `next()`, `read(index)` | Sequential or zero-based, nonnegative row index. Indexed reads set the next row to `index + 1` on success. | `std::optional<Row>`, with `std::nullopt` at or past EOF. Every returned value is owned by the row. |
+| `nextTensor()`, `readTensor(index)` | The selected columns must be numeric or boolean and every value in the returned row must be present. | `std::optional<TensorMeta>` with shape `{columns}` and doubles in projection order. Large integers can lose precision during conversion to doubles. |
+| `columns()`, `rowCount()`, `reset()` | Take no arguments. | Selected column names by reference, total file rows as `std::int64_t`, or rewind to row zero. |
+
+Rows represent nulls as `std::monostate`, booleans as `bool`, signed and unsigned integers as `std::int64_t` and `std::uint64_t`, float and double values as `double`, and UTF-8 and binary values as `std::string`. Dictionary-encoded values are returned using their decoded type. The installed Arrow and Parquet libraries supply compression codecs. Selecting nested, temporal, or decimal columns raises `std::invalid_argument`. Invalid selections also raise `std::invalid_argument`. File errors and nulls in tensor rows raise `std::runtime_error`. A failed tensor conversion leaves the next row unchanged.
+
+The reader uses file metadata to seek directly to the target row group and keeps one decoded Arrow record batch at a time. Arrow may use additional page and codec buffers. Within a group, reaching a row beyond the cached batch decodes the intervening selected batches. See the [Parquet batching example](../tutorials/07-dataset-files.md#batch-parquet-rows).
 
 ## Dataset transforms
 

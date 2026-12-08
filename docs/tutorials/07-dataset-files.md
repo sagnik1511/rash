@@ -74,6 +74,59 @@ int main() {
 
 The selected header and data fields follow the requested order. Use `CsvReader::Columns{1, 0}` to return the description before the label. A requested field must exist in each returned record. The reader still checks quoting and record boundaries in the fields it discards.
 
+## Batch Parquet rows
+
+Use `ParquetReader` when the dataset already stores numeric features or text in Parquet. Select the columns by name. For numeric data, `readTensor(index)` returns a `TensorMeta` row that `TensorDataLoader` can stack directly.
+
+Save this as `main.cpp` in `build/parquet-example`.
+
+```cpp
+#include <iostream>
+#include "rash/rash.hpp"
+
+class Samples final : public rash::TensorDataLoader {
+   public:
+    Samples()
+        : TensorDataLoader(2),
+          reader_("samples.parquet", rash::data::ParquetReader::Columns{"height", "weight"}) {}
+
+   private:
+    std::optional<Sample> fetch_item(int index) override {
+        return reader_.readTensor(index);
+    }
+
+    rash::data::ParquetReader reader_;
+};
+
+int main() {
+    Samples samples;
+    for (auto batch = samples.next(); batch.size(0) != 0; batch = samples.next()) {
+        std::cout << batch.size(0) << " rows, " << batch.size(1) << " columns\n";
+    }
+}
+```
+
+Save this `CMakeLists.txt` next to the example. Install the Arrow and Parquet C++ development packages first. Use `CMAKE_PREFIX_PATH` if CMake needs their installation prefix.
+
+```cmake
+cmake_minimum_required(VERSION 3.25)
+project(ParquetExample LANGUAGES CXX)
+set(RASH_ENABLE_PARQUET ON CACHE BOOL "Enable Parquet")
+add_subdirectory(../.. rash-build)
+add_executable(parquet-example main.cpp)
+target_link_libraries(parquet-example PRIVATE RASH::parquet)
+```
+
+Run these commands from the RASH root with a `samples.parquet` file containing non-null numeric `height` and `weight` columns. The last batch can have fewer than two rows. For text fields, use `read(index)` with a `DataLoader<ParquetReader::Row>` or tokenize the returned `std::string` before creating a tensor.
+
+```sh
+cmake -S build/parquet-example -B build/parquet-example/out -DCMAKE_CXX_STANDARD=20
+cmake --build build/parquet-example/out
+./build/parquet-example/out/parquet-example
+```
+
+See the [Parquet API](../api/file-readers.md#read-parquet-columns) for supported column types and null handling.
+
 ## Read text, images, and audio
 
 - **Text.** Use `rash::data::TextReader reader(path)` and return `reader.read(index)` from `fetch_item`. Each line is a `std::string`, including an empty string for a blank line. Apply tokenization or vocabulary mapping before making tensors.

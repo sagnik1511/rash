@@ -14,7 +14,7 @@
 | Feature | Where to start |
 | --- | --- |
 | **Tensors and autograd** with slicing, permutation, and differentiable reshape | [Tensor shapes](tutorials/01-tensors.md#reshape-without-reordering) and [gradient flow](tutorials/02-autograd.md) |
-| **Data pipelines** that batch tensors from CSV, text, images, and audio. PNG and JPEG use the optional image adapter. MP3 and M4A use the optional FFmpeg adapter | [Dataset files and transforms](tutorials/07-dataset-files.md) |
+| **Data pipelines** that batch tensors from CSV, text, images, and audio. PNG and JPEG use the optional image adapter. MP3 and M4A use FFmpeg. Parquet uses Apache Arrow | [Dataset files and transforms](tutorials/07-dataset-files.md) |
 | **Neural networks** with Linear, Conv2d, multi-head attention, BatchNorm, and Dropout | [Network layers](tutorials/08-layers.md) |
 | **Training and evaluation** with SGD or Adam, weighted losses in `rash::nn::criterion`, and standalone classification metrics | [Combine losses](tutorials/09-losses.md) and [evaluate a model](tutorials/10-checkpoints-and-metrics.md) |
 | **Model checkpoints** that restore named parameters and persistent buffers such as BatchNorm's running statistics | [Restore a trained model](tutorials/10-checkpoints-and-metrics.md#train-and-save-the-model) |

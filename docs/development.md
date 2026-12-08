@@ -49,6 +49,18 @@ cmake --build build/ffmpeg --target compressedAudioTests
 ctest --test-dir build/ffmpeg -R '^compressedAudioTests$' --output-on-failure
 ```
 
+### Test the optional Parquet reader
+
+Install the Apache Arrow and Parquet C++ development packages, then run:
+
+```sh
+cmake -S . -B build/parquet -DRASH_ENABLE_PARQUET=ON -DCMAKE_CXX_STANDARD=20
+cmake --build build/parquet --target parquetFileTests
+ctest --test-dir build/parquet -R '^parquetFileTests$' --output-on-failure
+```
+
+The suite writes and reads real Parquet files using Arrow. It checks projection, typed and null values, row-group seeking, and tensor batches.
+
 ### Run just the network tests
 
 ```sh

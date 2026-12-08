@@ -188,6 +188,10 @@ Restored logits match true
 
 The model returns raw logits. Training passes them to cross-entropy and records a graph for `backward()`. Call `infer()` before evaluation so subsequent model calls skip recording a graph. Class prediction takes the highest score in each row. For larger datasets, see the [batching tutorial](tutorials/06-batching.md) and [file readers](tutorials/07-dataset-files.md). For weighted objectives, follow the [loss tutorial](tutorials/09-losses.md). For checkpointing BatchNorm and reporting metrics across partial batches, follow the [model evaluation tutorial](tutorials/10-checkpoints-and-metrics.md).
 
+## Read Parquet files
+
+Install Apache Arrow and Parquet C++ development libraries, configure with `-DRASH_ENABLE_PARQUET=ON`, and link your CMake target to `RASH::parquet`. The [Parquet tutorial](tutorials/07-dataset-files.md#batch-parquet-rows) shows a complete program that batches projected columns into tensors.
+
 ## Run on an NVIDIA GPU
 
 The [CUDA tutorial](tutorials/12-cuda.md) shows how to enable the optional backend, move a model and data, and compare CPU and CUDA performance on Colab. The default Makefile and CMake builds target the CPU.
