@@ -1870,26 +1870,24 @@ build/parquet-profile/rashParquetBench eager build/parquet-profile/samples.parqu
 build/parquet-profile/rashParquetBench stream build/parquet-profile/samples.parquet
 ```
 
-## Project Make launcher on macOS
+## Standard Make on macOS
 
-The launcher reaches the standalone GNU Make directly. The previous Makefile needed an explicit developer directory, GCC executable, and compatibility flag on this machine. Both measured commands built the same matrix multiplication example with Homebrew GCC 14, C++20, OpenBLAS 0.3.29, and compact linking. Values are medians from five alternating builds on macOS arm64. The failed system launcher is outside the comparison.
+CI calls system `make` directly. The previous repository launcher selected the
+same standalone Command Line Tools when `DEVELOPER_DIR` was set to their
+installation directory. Both builds used Apple Clang, C++20, OpenBLAS 0.3.29,
+and compact linking. Results are medians from five alternating runs on macOS
+arm64.
 
-| Metric | Details | Previous Makefile with explicit setup | Project launcher |
+| Metric | Details | Previous launcher | Standard Make |
 | --- | --- | ---: | ---: |
-| Elapsed build time | Compile and link one source | 804.8 ms | <span class="perf-result perf-slight-loss">824.8 ms</span> |
-| Peak RSS | Build process resource usage | 162.81 MiB | <span class="perf-result perf-slight-loss">163.59 MiB</span> |
-| Executable size | Compact GCC build | 36,416 bytes | 36,416 bytes |
+| Elapsed build time | Compile and link the matrix multiplication example | 673.26 ms | <span class="perf-result perf-slight-gain"><strong>659.44 ms</strong></span> |
+| Peak RSS | Build process resource usage | 159.59 MiB | <span class="perf-result perf-slight-loss">159.64 MiB</span> |
 
-**Testing commands**
+**Testing command**
 
 ```sh
-# Run in the checkout with the previous Makefile.
-DEVELOPER_DIR=/Library/Developer/CommandLineTools \
-  /Library/Developer/CommandLineTools/usr/bin/make compile \
-  tests/fairlyEasyMatmulOperationWithTensorMeta.cpp CXX=g++-14 CXXFLAGS=-D_Alignof=alignof
-
-# Run in the updated checkout.
-./make compile tests/fairlyEasyMatmulOperationWithTensorMeta.cpp
+DEVELOPER_DIR=/Library/Developer/CommandLineTools CXX=clang++ \
+  make tests/fairlyEasyMatmulOperationWithTensorMeta.cpp CXX_STANDARD=20
 ```
 
 ## Shape formatting

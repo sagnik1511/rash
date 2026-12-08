@@ -98,7 +98,7 @@ ctest --test-dir build/cpp17 -L '^tensor$' --output-on-failure
 For a single-file build, use [the Makefile](quickstart.md#compile-one-source-file):
 
 ```sh
-./make tests/tensorMetaTests.cpp tests/tensorTests.cpp
+make tests/tensorMetaTests.cpp tests/tensorTests.cpp
 OPENBLAS_NUM_THREADS=1 ./build/bin/tensorMetaTests
 OPENBLAS_NUM_THREADS=1 ./build/bin/tensorTests
 ```

@@ -15,10 +15,10 @@ For a guided introduction, start with the [runnable tutorials](tutorials/index.m
 
 ## Compile one source file
 
-Use the Makefile for a single C++ source. It finds OpenBLAS, adds the RASH include path, and writes the executable under `build/bin/`. On macOS, run the [project launcher](#macos) as `./make`.
+Use the Makefile for a single C++ source. It finds OpenBLAS, adds the RASH include path, and writes the executable under `build/bin/`.
 
 ```sh
-./make tests/aSimpleANNNetwork.cpp
+make tests/aSimpleANNNetwork.cpp
 OPENBLAS_NUM_THREADS=1 ./build/bin/aSimpleANNNetwork 20000
 ```
 
@@ -49,13 +49,13 @@ OPENBLAS_NUM_THREADS=1 ./build/bin/aSimpleANNNetwork 20000
 
 ### macOS
 
-Install the Xcode Command Line Tools and the Homebrew packages `openblas` and `pkgconf`. From the repository root, run the launcher with the source path.
+Install the Xcode Command Line Tools and the Homebrew packages `openblas` and `pkgconf`. From the repository root, run `make` with the source path.
 
 ```sh
-./make tests/aSimpleANNNetwork.cpp
+make tests/aSimpleANNNetwork.cpp
 ```
 
-`./make` starts GNU Make directly from the standalone tools when they are installed, so it can bypass a broken system `make` launcher. The Makefile uses Homebrew GCC 14 when available and falls back to Clang. It configures the macOS compatibility flags and finds Homebrew OpenBLAS. You can still select a compiler with `CXX`. Pass `compile` before a source path if you prefer that spelling.
+The Makefile uses Homebrew GCC 14 when available and falls back to Clang. It configures the macOS compatibility flags and finds Homebrew OpenBLAS. You can still select a compiler with `CXX`. Pass `compile` before a source path if you prefer that spelling.
 
 For CMake builds, set the compiler when configuring a fresh build directory. With Homebrew GCC 14, set `CXX=g++-14` and include `-D_Alignof=alignof` in `CXXFLAGS`. Export the OpenBLAS pkg-config path if Homebrew's package metadata is outside the search path.
 
