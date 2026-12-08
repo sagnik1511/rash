@@ -423,6 +423,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#read-parquet-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Read Parquet files
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#run-on-an-nvidia-gpu" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2041,6 +2052,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#read-parquet-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Read Parquet files
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#run-on-an-nvidia-gpu" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2241,6 +2263,8 @@ make<span class="w"> </span>build/quickstart_classifier.cpp
 4/4 correct
 </code></pre></div>
 <p>The model returns raw logits. Training passes them to cross-entropy and records a graph for <code>backward()</code>. Call <code>infer()</code> before evaluation so subsequent model calls skip recording a graph. Class prediction takes the highest score in each row. For larger datasets, see the <a href="../tutorials/06-batching/">batching tutorial</a> and <a href="../tutorials/07-dataset-files/">file readers</a>. For weighted objectives, follow the <a href="../tutorials/09-losses/">loss tutorial</a>. For checkpointing BatchNorm and reporting metrics across partial batches, follow the <a href="../tutorials/10-checkpoints-and-metrics/">model evaluation tutorial</a>.</p>
+<h2 id="read-parquet-files">Read Parquet files<a class="headerlink" href="#read-parquet-files" title="Permanent link">&para;</a></h2>
+<p>Install Apache Arrow and Parquet C++ development libraries, configure with <code>-DRASH_ENABLE_PARQUET=ON</code>, and link your CMake target to <code>RASH::parquet</code>. The <a href="../tutorials/07-dataset-files/#batch-parquet-rows">Parquet tutorial</a> shows a complete program that batches projected columns into tensors.</p>
 <h2 id="run-on-an-nvidia-gpu">Run on an NVIDIA GPU<a class="headerlink" href="#run-on-an-nvidia-gpu" title="Permanent link">&para;</a></h2>
 <p>The <a href="../tutorials/12-cuda/">CUDA tutorial</a> shows how to enable the optional backend, move a model and data, and compare CPU and CUDA performance on Colab. The default Makefile and CMake builds target the CPU.</p>
 <h2 id="run-tests-in-docker">Run tests in Docker<a class="headerlink" href="#run-tests-in-docker" title="Permanent link">&para;</a></h2>

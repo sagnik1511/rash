@@ -674,6 +674,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#batch-parquet-rows" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Batch Parquet rows
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#read-text-images-and-audio" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1983,6 +1994,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#batch-parquet-rows" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Batch Parquet rows
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#read-text-images-and-audio" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2159,6 +2181,47 @@ batch 1
 <span class="p">}</span>
 </code></pre></div>
 <p>The selected header and data fields follow the requested order. Use <code>CsvReader::Columns{1, 0}</code> to return the description before the label. A requested field must exist in each returned record. The reader still checks quoting and record boundaries in the fields it discards.</p>
+<h2 id="batch-parquet-rows">Batch Parquet rows<a class="headerlink" href="#batch-parquet-rows" title="Permanent link">&para;</a></h2>
+<p>Use <code>ParquetReader</code> when the dataset already stores numeric features or text in Parquet. Select the columns by name. For numeric data, <code>readTensor(index)</code> returns a <code>TensorMeta</code> row that <code>TensorDataLoader</code> can stack directly.</p>
+<p>Save this as <code>main.cpp</code> in <code>build/parquet-example</code>.</p>
+<div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;iostream&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/rash.hpp"</span>
+
+<span class="k">class</span><span class="w"> </span><span class="nc">Samples</span><span class="w"> </span><span class="k">final</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">TensorDataLoader</span><span class="w"> </span><span class="p">{</span>
+<span class="w">   </span><span class="k">public</span><span class="o">:</span>
+<span class="w">    </span><span class="n">Samples</span><span class="p">()</span>
+<span class="w">        </span><span class="o">:</span><span class="w"> </span><span class="n">TensorDataLoader</span><span class="p">(</span><span class="mi">2</span><span class="p">),</span>
+<span class="w">          </span><span class="n">reader_</span><span class="p">(</span><span class="s">"samples.parquet"</span><span class="p">,</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">data</span><span class="o">::</span><span class="n">ParquetReader</span><span class="o">::</span><span class="n">Columns</span><span class="p">{</span><span class="s">"height"</span><span class="p">,</span><span class="w"> </span><span class="s">"weight"</span><span class="p">})</span><span class="w"> </span><span class="p">{}</span>
+
+<span class="w">   </span><span class="k">private</span><span class="o">:</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">Sample</span><span class="o">&gt;</span><span class="w"> </span><span class="n">fetch_item</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">index</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">reader_</span><span class="p">.</span><span class="n">readTensor</span><span class="p">(</span><span class="n">index</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="n">rash</span><span class="o">::</span><span class="n">data</span><span class="o">::</span><span class="n">ParquetReader</span><span class="w"> </span><span class="n">reader_</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">Samples</span><span class="w"> </span><span class="n">samples</span><span class="p">;</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="n">batch</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">samples</span><span class="p">.</span><span class="n">next</span><span class="p">();</span><span class="w"> </span><span class="n">batch</span><span class="p">.</span><span class="n">size</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">batch</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">samples</span><span class="p">.</span><span class="n">next</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">batch</span><span class="p">.</span><span class="n">size</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">" rows, "</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">batch</span><span class="p">.</span><span class="n">size</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">" columns</span><span class="se">\n</span><span class="s">"</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Save this <code>CMakeLists.txt</code> next to the example. Install the Arrow and Parquet C++ development packages first. Use <code>CMAKE_PREFIX_PATH</code> if CMake needs their installation prefix.</p>
+<div class="highlight"><pre><span></span><code><span class="nb">cmake_minimum_required</span><span class="p">(</span><span class="s">VERSION</span><span class="w"> </span><span class="s">3.25</span><span class="p">)</span>
+<span class="nb">project</span><span class="p">(</span><span class="s">ParquetExample</span><span class="w"> </span><span class="s">LANGUAGES</span><span class="w"> </span><span class="s">CXX</span><span class="p">)</span>
+<span class="nb">set</span><span class="p">(</span><span class="s">RASH_ENABLE_PARQUET</span><span class="w"> </span><span class="s">ON</span><span class="w"> </span><span class="s">CACHE</span><span class="w"> </span><span class="s">BOOL</span><span class="w"> </span><span class="s2">"Enable Parquet"</span><span class="p">)</span>
+<span class="nb">add_subdirectory</span><span class="p">(</span><span class="s">../..</span><span class="w"> </span><span class="s">rash-build</span><span class="p">)</span>
+<span class="nb">add_executable</span><span class="p">(</span><span class="s">parquet-example</span><span class="w"> </span><span class="s">main.cpp</span><span class="p">)</span>
+<span class="nb">target_link_libraries</span><span class="p">(</span><span class="s">parquet-example</span><span class="w"> </span><span class="s">PRIVATE</span><span class="w"> </span><span class="s">RASH::parquet</span><span class="p">)</span>
+</code></pre></div>
+<p>Run these commands from the RASH root with a <code>samples.parquet</code> file containing non-null numeric <code>height</code> and <code>weight</code> columns. The last batch can have fewer than two rows. For text fields, use <code>read(index)</code> with a <code>DataLoader&lt;ParquetReader::Row&gt;</code> or tokenize the returned <code>std::string</code> before creating a tensor.</p>
+<div class="highlight"><pre><span></span><code>cmake<span class="w"> </span>-S<span class="w"> </span>build/parquet-example<span class="w"> </span>-B<span class="w"> </span>build/parquet-example/out<span class="w"> </span>-DCMAKE_CXX_STANDARD<span class="o">=</span><span class="m">20</span>
+cmake<span class="w"> </span>--build<span class="w"> </span>build/parquet-example/out
+./build/parquet-example/out/parquet-example
+</code></pre></div>
+<p>See the <a href="../../api/file-readers/#read-parquet-columns">Parquet API</a> for supported column types and null handling.</p>
 <h2 id="read-text-images-and-audio">Read text, images, and audio<a class="headerlink" href="#read-text-images-and-audio" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Text.</strong> Use <code>rash::data::TextReader reader(path)</code> and return <code>reader.read(index)</code> from <code>fetch_item</code>. Each line is a <code>std::string</code>, including an empty string for a blank line. Apply tokenization or vocabulary mapping before making tensors.</li>

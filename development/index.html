@@ -1197,6 +1197,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#test-the-optional-parquet-reader" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Test the optional Parquet reader
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#run-just-the-network-tests" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1992,6 +2003,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#test-the-optional-parquet-reader" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Test the optional Parquet reader
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#run-just-the-network-tests" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2184,6 +2206,13 @@ ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/cpp17<span 
 cmake<span class="w"> </span>--build<span class="w"> </span>build/ffmpeg<span class="w"> </span>--target<span class="w"> </span>compressedAudioTests
 ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/ffmpeg<span class="w"> </span>-R<span class="w"> </span><span class="s1">'^compressedAudioTests$'</span><span class="w"> </span>--output-on-failure
 </code></pre></div>
+<h3 id="test-the-optional-parquet-reader">Test the optional Parquet reader<a class="headerlink" href="#test-the-optional-parquet-reader" title="Permanent link">&para;</a></h3>
+<p>Install the Apache Arrow and Parquet C++ development packages, then run:</p>
+<div class="highlight"><pre><span></span><code>cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build/parquet<span class="w"> </span>-DRASH_ENABLE_PARQUET<span class="o">=</span>ON<span class="w"> </span>-DCMAKE_CXX_STANDARD<span class="o">=</span><span class="m">20</span>
+cmake<span class="w"> </span>--build<span class="w"> </span>build/parquet<span class="w"> </span>--target<span class="w"> </span>parquetFileTests
+ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/parquet<span class="w"> </span>-R<span class="w"> </span><span class="s1">'^parquetFileTests$'</span><span class="w"> </span>--output-on-failure
+</code></pre></div>
+<p>The suite writes and reads real Parquet files using Arrow. It checks projection, typed and null values, row-group seeking, and tensor batches.</p>
 <h3 id="run-just-the-network-tests">Run just the network tests<a class="headerlink" href="#run-just-the-network-tests" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code>cmake<span class="w"> </span>--build<span class="w"> </span>build/cpp17<span class="w"> </span>--target<span class="w"> </span>networkTests<span class="w"> </span>layerTests<span class="w"> </span>checkpointTests
 ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/cpp17<span class="w"> </span>-L<span class="w"> </span><span class="s1">'^network$'</span><span class="w"> </span>--output-on-failure

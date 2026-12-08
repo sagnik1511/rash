@@ -964,6 +964,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#read-parquet-columns" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Read Parquet columns
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1894,6 +1905,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#read-parquet-columns" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Read Parquet columns
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1954,6 +1976,11 @@
 <td><code>next()</code> and <code>read(index)</code> return an optional row of strings. Quoted fields may contain delimiters, escaped quotes, and newlines. A UTF-8 BOM is skipped. <code>header()</code> exposes the optional header row. Pass <code>CsvReader::Columns</code> as a fourth argument to select fields.</td>
 </tr>
 <tr>
+<td><code>rash/data/parquet.hpp</code> with <code>RASH_ENABLE_PARQUET</code></td>
+<td><code>ParquetReader(path, columns = std::nullopt, chunkRows = 1024)</code></td>
+<td>Streams selected columns as optional typed rows or numeric <code>TensorMeta</code> samples.</td>
+</tr>
+<tr>
 <td><code>rash/data/text.hpp</code></td>
 <td><code>TextReader(path)</code></td>
 <td><code>next()</code> and <code>read(index)</code> return an optional string. LF and CRLF are accepted, blank lines are preserved, and other bytes pass through unchanged.</td>
@@ -1988,6 +2015,52 @@
 <span class="p">}</span>
 </code></pre></div>
 <p>For a header <code>path,split,label</code> followed by <code>image.pgm,train,cat</code>, this read returns <code>{"image.pgm", "cat"}</code>. With <code>hasHeader = true</code>, <code>header()</code> contains the corresponding selected names and record index zero refers to the first data row. Use <code>TextReader::read(0)</code> for the first line of a text file.</p>
+<h3 id="read-parquet-columns">Read Parquet columns<a class="headerlink" href="#read-parquet-columns" title="Permanent link">&para;</a></h3>
+<p>Configure CMake with <code>-DRASH_ENABLE_PARQUET=ON</code> and link the consuming target to <code>RASH::parquet</code>. Install the Apache Arrow and Parquet C++ libraries with their development headers and CMake packages. RASH requires Arrow 21 or newer. Arrow 21 and 22 can be used with C++17, and Arrow 23 or later requires C++20 for targets that link the reader. See the <a href="https://arrow.apache.org/docs/cpp/conventions.html#language-version">Arrow C++ language requirements</a>.</p>
+<div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">"rash/data/parquet.hpp"</span>
+
+<span class="c1">// Inside a function</span>
+<span class="k">using</span><span class="w"> </span><span class="n">rash</span><span class="o">::</span><span class="n">data</span><span class="o">::</span><span class="n">ParquetReader</span><span class="p">;</span>
+<span class="n">ParquetReader</span><span class="w"> </span><span class="n">reader</span><span class="p">(</span><span class="s">"samples.parquet"</span><span class="p">,</span><span class="w"> </span><span class="n">ParquetReader</span><span class="o">::</span><span class="n">Columns</span><span class="p">{</span><span class="s">"text"</span><span class="p">,</span><span class="w"> </span><span class="s">"label"</span><span class="p">});</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="n">row</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">reader</span><span class="p">.</span><span class="n">read</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">*</span><span class="w"> </span><span class="n">text</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">get_if</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;</span><span class="p">(</span><span class="o">&amp;</span><span class="n">row</span><span class="o">-&gt;</span><span class="n">at</span><span class="p">(</span><span class="mi">0</span><span class="p">)))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="c1">// Use *text as an owning string from the first row.</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Call</th>
+<th>Parameters and constraints</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ParquetReader(path, columns, chunkRows)</code></td>
+<td>Local file path. Omit <code>columns</code> for schema order, or supply unique, unambiguous top-level names in the desired order. <code>chunkRows</code> must be positive.</td>
+<td>A reader over one file. Unselected columns are skipped.</td>
+</tr>
+<tr>
+<td><code>next()</code>, <code>read(index)</code></td>
+<td>Sequential or zero-based, nonnegative row index. Indexed reads set the next row to <code>index + 1</code> on success.</td>
+<td><code>std::optional&lt;Row&gt;</code>, with <code>std::nullopt</code> at or past EOF. Every returned value is owned by the row.</td>
+</tr>
+<tr>
+<td><code>nextTensor()</code>, <code>readTensor(index)</code></td>
+<td>The selected columns must be numeric or boolean and every value in the returned row must be present.</td>
+<td><code>std::optional&lt;TensorMeta&gt;</code> with shape <code>{columns}</code> and doubles in projection order. Large integers can lose precision during conversion to doubles.</td>
+</tr>
+<tr>
+<td><code>columns()</code>, <code>rowCount()</code>, <code>reset()</code></td>
+<td>Take no arguments.</td>
+<td>Selected column names by reference, total file rows as <code>std::int64_t</code>, or rewind to row zero.</td>
+</tr>
+</tbody>
+</table>
+<p>Rows represent nulls as <code>std::monostate</code>, booleans as <code>bool</code>, signed and unsigned integers as <code>std::int64_t</code> and <code>std::uint64_t</code>, float and double values as <code>double</code>, and UTF-8 and binary values as <code>std::string</code>. Dictionary-encoded values are returned using their decoded type. The installed Arrow and Parquet libraries supply compression codecs. Selecting nested, temporal, or decimal columns raises <code>std::invalid_argument</code>. Invalid selections also raise <code>std::invalid_argument</code>. File errors and nulls in tensor rows raise <code>std::runtime_error</code>. A failed tensor conversion leaves the next row unchanged.</p>
+<p>The reader uses file metadata to seek directly to the target row group and keeps one decoded Arrow record batch at a time. Arrow may use additional page and codec buffers. Within a group, reaching a row beyond the cached batch decodes the intervening selected batches. See the <a href="../../tutorials/07-dataset-files/#batch-parquet-rows">Parquet batching example</a>.</p>
 <h2 id="dataset-transforms">Dataset transforms<a class="headerlink" href="#dataset-transforms" title="Permanent link">&para;</a></h2>
 <p>Apply transforms inside <code>fetch_item()</code> after decoding a sample. The functions live in <code>rash::data</code> and use the same headers as their file readers.</p>
 <p>Image sizes must be positive. Crop coordinates are zero-based, and the rectangle must be inside the image. Rotation angles, brightness, and contrast must be finite, and contrast must be nonnegative. Image functions return an <code>Image</code>. Resize and crop change spatial dimensions while preserving the channel count.</p>
