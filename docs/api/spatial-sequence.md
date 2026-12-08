@@ -6,21 +6,66 @@
 
 Include `rash/nn.hpp` for layers, activations, and optimizers in `rash::nn`. The full `rash/rash.hpp` include also provides them. These layers use the `rash::nn::` prefix and the same call convention as `Linear`. Use a family header for a narrow include.
 
-| Layer | Header |
-| --- | --- |
-| `MultiheadAttention` | `rash/nn/attention/multihead.hpp` |
-| `Conv2d` | `rash/nn/convolution/conv2d.hpp` |
-| `BatchNorm` | `rash/nn/normalization/batchnorm.hpp` |
-| `Dropout` | `rash/nn/regularization/dropout.hpp` |
+
 
 Established names such as `rash::Network`, `rash::Linear`, and `rash::SGD` remain available.
 
-| Layer | Input and output | Parameters and mode |
-| --- | --- | --- |
-| `Conv2d(inChannels, outChannels, kernel, stride = 1, padding = 0)` | `[N, C, H, W]` → `[N, outChannels, outH, outW]` | Trainable filters `[outChannels, inChannels, kernelH, kernelW]` and bias. Kernel, stride, and padding may be square integers or height-width pairs. Padding supplies zeros. |
-| `MultiheadAttention(features, heads, causal = false)` | `[N, queryTokens, features]` → the same shape | Four trainable `Linear` projections named `query`, `key`, `value`, and `output`. Features must be divisible by the number of heads. |
-| `BatchNorm(channels, epsilon = 1e-5, momentum = 0.1)` | Nonempty `[N, C, ...]` → the same shape | Trainable scale and bias. Training uses batch statistics across `N` and spatial axes. Evaluation uses the running mean and variance. |
-| `Dropout(probability = 0.5)` or `Dropout(probability, seed)` | Any initialized tensor → the same shape | No parameters. Training keeps each element with probability `1 - probability` and scales surviving elements by its reciprocal. Evaluation is the identity. |
+### `Conv2d(inChannels, outChannels, kernel, stride = 1, padding = 0)`
+
+**Parameters** Include `rash/nn/convolution/conv2d.hpp`. Channels, kernel, and stride are positive. Padding is nonnegative, and the padded extent must fit the kernel. Spatial parameters accept square integers or height-width pairs.
+
+**Returns** An NCHW cross-correlation with `outChannels`. `weight()` and `bias()` take no arguments and return shared handles.
+
+```cpp
+rash::nn::Conv2d conv(1, 2, 3, 2, 1);
+rash::Tensor input({4, 1, 8, 8});
+auto output = conv(input);   // {4, 2, 4, 4}
+auto filters = conv.weight();
+auto bias = conv.bias();
+```
+
+### `MultiheadAttention(features, heads, causal = false)`
+
+**Parameters** Include `rash/nn/attention/multihead.hpp`. Positive features must divide evenly into positive heads. Pass one `{N, tokens, features}` tensor for self-attention or three for query, key, and value. Key and value need matching token counts. Causal mode also requires equal query and key lengths.
+
+**Returns** A tensor matching the query shape. Four registered projections are named query, key, value, and output.
+
+```cpp
+rash::nn::MultiheadAttention attention(8, 2, true);
+rash::Tensor tokens({2, 5, 8});
+auto self = attention(tokens);                         // {2, 5, 8}
+auto cross = attention.forward({tokens, tokens, tokens});
+```
+
+### `BatchNorm(channels, epsilon = 1e-5, momentum = 0.1)`
+
+**Parameters** Include `rash/nn/normalization/batchnorm.hpp`. Set positive channels, finite positive epsilon, and momentum in `[0, 1]`. Pass a nonempty `{N, C, ...}` tensor with matching channels.
+
+**Returns** A normalized tensor of the input shape. Training uses batch statistics. Inference uses the stored statistics. The accessors take no arguments and return shared scale and bias or copied running statistics.
+
+```cpp
+rash::nn::BatchNorm norm(2);
+rash::Tensor features({4, 2, 4, 4});
+auto normalized = norm(features);
+auto scale = norm.weight();
+auto bias = norm.bias();
+auto mean = norm.runningMean();
+auto variance = norm.runningVariance();
+```
+
+### `Dropout(probability = 0.5), Dropout(probability, seed)`
+
+**Parameters** Include `rash/nn/regularization/dropout.hpp`. Use a probability in `[0, 1]` and an optional random seed. Forward accepts an initialized tensor.
+
+**Returns** A tensor of the same shape. Training zeroes dropped values and scales survivors. Inference passes values through.
+
+```cpp
+rash::nn::Dropout drop(0.25, 42);
+rash::Tensor x({2, 4}, true);
+auto masked = drop(x);
+drop.infer();
+auto original = drop(x);
+```
 
 For each Conv2d spatial axis, the output size is `floor((input + 2 * padding - kernel) / stride) + 1`. Filters perform cross-correlation, which keeps the kernel in its original orientation. Weights and biases can be initialized through the shared handles returned by `weight()` and `bias()`.
 
@@ -50,6 +95,10 @@ See the [layer tutorial](../tutorials/08-layers.md) for a convolution block and 
 
 ## Fold BatchNorm for inference
 
+**Parameters** Pass a CPU `Linear`, `Conv1d`, or `Conv2d` and the directly following `BatchNorm` with matching output channels.
+
+**Returns** A `std::unique_ptr` to an independent inference-only instance of the original layer type.
+
 Call `rash::nn::foldBatchNorm(layer, norm)` from `rash/nn/normalization/fold_batchnorm.hpp` or `rash/nn.hpp` when a `Linear`, `Conv1d`, or `Conv2d` feeds directly into `BatchNorm`. It returns a `std::unique_ptr` to a layer of the same type with the learned affine transformation and running statistics folded into its weights and bias.
 
 The result is an inference-only snapshot with no trainable parameters. The original layer and BatchNorm are independent of that snapshot, so changes to their values take effect in the folded layer when you build a new snapshot. Prepare it after training or checkpoint loading. A folded `Linear` accepts `[batch, features]`, where the last axis matches BatchNorm's channel axis. Keep the original layer for any branch that uses its pre-normalization output.
@@ -66,12 +115,72 @@ The source layer's output channels must equal the BatchNorm channel count. Build
 
 ## Conv1d and recurrent layers
 
-| Layer | Header | Input and output |
-| --- | --- | --- |
-| `Conv1d(inChannels, outChannels, kernelSize, stride = 1, padding = 0)` | `rash/nn/convolution/conv1d.hpp` | `[N, inChannels, L]` → `[N, outChannels, outL]` |
-| `Rnn(inputSize, hiddenSize)` | `rash/nn/recurrent/rnn.hpp` | `[N, T, inputSize]` → `[N, T, hiddenSize]` |
-| `Lstm(inputSize, hiddenSize)` | `rash/nn/recurrent/lstm.hpp` | `[N, T, inputSize]` → `[N, T, hiddenSize]` |
-| `Gru(inputSize, hiddenSize)` | `rash/nn/recurrent/gru.hpp` | `[N, T, inputSize]` → `[N, T, hiddenSize]` |
+### `Conv1d(inChannels, outChannels, kernelSize, stride = 1, padding = 0)`
+
+**Parameters** Include `rash/nn/convolution/conv1d.hpp`. Positive channels, kernel, and stride, and nonnegative padding. The padded temporal extent must fit one kernel.
+
+**Returns** A cross-correlation tensor shaped `{N, outChannels, outL}`. Weight and bias accessors return shared handles.
+
+```cpp
+rash::nn::Conv1d conv(2, 4, 3, 1, 1);
+rash::Tensor signal({3, 2, 10});
+auto filtered = conv(signal);  // {3, 4, 10}
+auto filters = conv.weight();
+auto bias = conv.bias();
+```
+
+### `Rnn(inputSize, hiddenSize)`
+
+**Parameters** Include `rash/nn/recurrent/rnn.hpp`. Positive input and hidden widths, a `{N, T, inputSize}` sequence with at least one timestep, and optionally an initial hidden tensor shaped `{N, hiddenSize}`.
+
+**Returns** The tanh hidden sequence shaped `{N, T, hiddenSize}`.
+
+```cpp
+rash::nn::Rnn rnn(4, 6);
+rash::Tensor sequence({3, 10, 4}), hidden({3, 6});
+auto output = rnn.forward({sequence, hidden});  // {3, 10, 6}
+```
+
+### `Lstm(inputSize, hiddenSize), forwardWithState()`
+
+**Parameters** Include `rash/nn/recurrent/lstm.hpp`. Use positive widths and input shape `{N, T, inputSize}`. Optionally supply an initial hidden state, or both hidden and cell states, of shape `{N, hiddenSize}`.
+
+**Returns** Normal forward returns the hidden sequence. `forwardWithState()` returns a `Lstm::Result` with `sequence`, final `hidden`, and final `cell` tensors.
+
+```cpp
+rash::nn::Lstm lstm(4, 6);
+rash::Tensor sequence({3, 10, 4}), hidden({3, 6}), cell({3, 6});
+auto output = lstm(sequence);  // {3, 10, 6}
+auto fromZeros = lstm.forwardWithState(sequence);
+auto fromState = lstm.forwardWithState(sequence, hidden, cell);
+```
+
+### `Gru(inputSize, hiddenSize)`
+
+**Parameters** Include `rash/nn/recurrent/gru.hpp`. Positive widths and a nonempty sequence shaped `{N, T, inputSize}`. The optional hidden input is `{N, hiddenSize}`.
+
+**Returns** The gated hidden sequence shaped `{N, T, hiddenSize}`.
+
+```cpp
+rash::nn::Gru gru(4, 6);
+rash::Tensor sequence({3, 10, 4}), hidden({3, 6});
+auto output = gru(sequence);                      // {3, 10, 6}
+auto warmStart = gru.forward({sequence, hidden});
+```
+
+### `inputWeight(), hiddenWeight(), inputBias(), hiddenBias()`
+
+**Parameters** The recurrent parameter accessors take no arguments.
+
+**Returns** Shared handles for input and recurrent projections and their biases. The gate packing differs by recurrent layer.
+
+```cpp
+rash::nn::Lstm lstm(4, 6);
+auto inputWeight = lstm.inputWeight();
+auto hiddenWeight = lstm.hiddenWeight();
+auto inputBias = lstm.inputBias();
+auto hiddenBias = lstm.hiddenBias();
+```
 
 `Conv1d` performs cross-correlation with zero padding and produces `outL = floor((L + 2 * padding - kernelSize) / stride) + 1`. Kernel and stride must be positive. Padding must be nonnegative, and the padded input must fit one kernel. The trainable `weight()` and `bias()` have shapes `[outChannels, inChannels, kernelSize]` and `[outChannels]`. Backward accumulates contributions from all windows that touch each input value or filter coefficient.
 

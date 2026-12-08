@@ -8,11 +8,63 @@ Include `rash/dataLoader.hpp` for the loader or `rash/rash.hpp` to use it with t
 
 The callable form is also available. `rash::DataLoader(batchSize, fetch)` accepts a callable that returns `std::optional<Sample>` and takes a `std::size_t` index. For a source with a known length, `rash::DataLoader(sampleCount, batchSize, fetch)` accepts a callable that returns a sample directly.
 
-| Method | Behavior |
-| --- | --- |
-| `next()` | Returns an `std::optional<std::vector<Sample>>`. It fetches indices in order, includes the final partial batch, and returns `std::nullopt` when exhausted. |
-| `reset()` | Rewinds the loader's index to zero and clears its end-of-data state. Rewind a custom sequential stream separately. Indexed file readers handle the return to index zero. |
-| `setBatchSize(size)` | Sets a positive size for future batches at the current index. |
+### `DataLoader(sampleCount, batchSize, fetch), DataLoader(batchSize, fetch)`
+
+**Parameters** `batchSize` must be positive. With a known count, `fetch(std::size_t)` returns one sample. With an unknown count, it returns `std::optional<Sample>`. A subclass can instead pass the batch size and override `fetch_item(int index)`.
+
+**Returns** A loader positioned at index zero.
+
+```cpp
+rash::DataLoader known(3, 2, [](std::size_t i) { return static_cast<int>(i); });
+rash::DataLoader unknown(2, [](std::size_t i) -> std::optional<int> {
+    if (i >= 3) return std::nullopt;
+    return static_cast<int>(i);
+});
+```
+
+### `next()`
+
+**Parameters** Takes no arguments.
+
+**Returns** An `std::optional<std::vector<Sample>>` containing the next batch, including the final partial batch. Returns `std::nullopt` at EOF.
+
+```cpp
+rash::DataLoader loader(3, 2, [](std::size_t i) { return static_cast<int>(i); });
+auto first = loader.next();  // {0, 1}
+auto last = loader.next();   // {2}
+auto end = loader.next();    // std::nullopt
+```
+
+### `reset(), setBatchSize(size)`
+
+**Parameters** `reset()` takes no arguments. `size` must be positive.
+
+**Returns** Both return `void`. Reset rewinds the loader and clears exhaustion. Changing batch size applies at the current position. Rewind a sequential source separately.
+
+```cpp
+rash::DataLoader loader(3, 2, [](std::size_t i) { return static_cast<int>(i); });
+loader.setBatchSize(1);
+auto first = loader.next();  // {0}
+loader.reset();
+```
+
+### `fetch_item(index)`
+
+**Parameters** `index` is the zero-based integer supplied to an indexed subclass.
+
+**Returns** Return an owning sample in `std::optional<Sample>` or `std::nullopt` at EOF.
+
+```cpp
+class Integers final : public rash::DataLoader<int> {
+public:
+    Integers() : rash::DataLoader<int>(2) {}
+
+    std::optional<int> fetch_item(int index) override {
+        if (index >= 3) return std::nullopt;
+        return index * 10;
+    }
+};
+```
 
 `next()` owns only the batch it is building and transfers that batch to the caller. A zero or negative batch size throws `std::invalid_argument`. If fetching throws, the loader keeps the same batch position. The reader should signal actual exhaustion with `std::nullopt` and raise errors separately. A retry fetches that batch again, so callbacks with side effects should account for repeated reads.
 
@@ -35,10 +87,36 @@ In this overload, `sampleCount` is the number of valid indices, `batchSize` is t
 
 Include `rash/tensorDataLoader.hpp` or `rash/rash.hpp`. Pass the batch size to the base constructor and choose the base that matches what `fetch_item` returns.
 
-| Dataset produces | Base class | `fetch_item(int index)` return type |
-| --- | --- | --- |
-| `TensorMeta` samples, such as decoded pixels or audio | `rash::TensorDataLoader` | `std::optional<rash::TensorMeta>` |
-| Existing `Tensor` samples | `rash::TensorDataLoaderFor<rash::Tensor>` | `std::optional<rash::Tensor>` |
+### `TensorDataLoader / TensorDataLoaderFor<Tensor>`
+
+**Parameters** Pass a positive batch size to the base constructor. Override `fetch_item(int index)` and return `std::optional<TensorMeta>` for the first base or `std::optional<Tensor>` for the second.
+
+**Returns** The loader stacks same-shaped samples into a leading batch axis. See the metadata subclass below for the first form.
+
+```cpp
+class TensorRows final : public rash::TensorDataLoaderFor<rash::Tensor> {
+public:
+    TensorRows() : rash::TensorDataLoaderFor<rash::Tensor>(2) {}
+
+    std::optional<rash::Tensor> fetch_item(int index) override {
+        if (index >= 3) return std::nullopt;
+        return rash::Tensor({2});
+    }
+};
+```
+
+### `next(), reset(), setBatchSize(size)`
+
+**Parameters** `next()` and `reset()` take no arguments. `size` is positive. Use the `Rows` subclass below.
+
+**Returns** `next()` returns a gradient-free tensor with shape `{batch, ...}`, or `{0}` at EOF. The other calls return `void` and rewind or set the future maximum batch size.
+
+```cpp
+Rows loader;
+loader.setBatchSize(1);
+auto batch = loader.next();  // shape {1, 2}
+loader.reset();
+```
 
 Return `std::nullopt` from `fetch_item()` when the dataset ends. `next()` returns one owning `Tensor` with gradient tracking disabled. At EOF it returns a tensor of shape `{0}`. Check `batch.size(0) == 0` before passing the batch to `model(batch)`.
 

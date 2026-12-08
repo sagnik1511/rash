@@ -127,6 +127,48 @@ cmake --build build/parquet-example/out
 
 See the [Parquet API](../api/file-readers.md#read-parquet-columns) for supported column types and null handling.
 
+## Train a text tokenizer
+
+Include `rash/data/tokenizer.hpp` in a C++17 or C++20 program. Read the input from
+any dataset reader, select its text field, and apply the cleanup your dataset needs. Fit the tokenizer on
+training text and reuse it for validation, test, and prompts so every ID keeps
+the same meaning.
+
+```mermaid
+flowchart LR
+    A["Dataset reader"] --> B["Select and prepare text"]
+    B --> C["Split text into byte runs"]
+    C --> D["BPE vocabulary and merges"]
+    D --> E["Token IDs"]
+    E --> F["Embedding lookup"]
+```
+
+```cpp
+#include <string>
+#include <vector>
+#include "rash/data/tokenizer.hpp"
+
+int main() {
+    using rash::data::TextTokenizer;
+    const std::vector<std::string> trainingText{
+        "attention uses context", "attention predicts tokens",
+        "context helps attention"
+    };
+    const auto tokenizer = TextTokenizer::train(trainingText, 1024);
+    tokenizer.save("tokenizer.bpe");
+
+    const auto loaded = TextTokenizer::load("tokenizer.bpe");
+    const auto ids = loaded.encode("attention uses context");
+    return loaded.decode(ids) == "attention uses context" ? 0 : 1;
+}
+```
+
+For next-token training, take a window of IDs as the input and shift the same
+sequence one position to create the targets. For example, IDs `[8, 4, 8, 2]`
+give input `[8, 4, 8]` and targets `[4, 8, 2]`. Set the embedding's
+vocabulary size to `tokenizer.vocabularySize()`. See the
+[tokenizer API](../api/file-readers.md#text-tokenization) for parameters and reloading a saved RASH tokenizer.
+
 ## Read text, images, and audio
 
 - **Text.** Use `rash::data::TextReader reader(path)` and return `reader.read(index)` from `fetch_item`. Each line is a `std::string`, including an empty string for a blank line. Apply tokenization or vocabulary mapping before making tensors.

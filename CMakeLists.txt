@@ -62,8 +62,15 @@ endif()
 
 option(RASH_ENABLE_PARQUET "Enable the optional Apache Arrow Parquet reader" OFF)
 if(RASH_ENABLE_PARQUET)
-    find_package(Arrow CONFIG REQUIRED)
-    find_package(Parquet CONFIG REQUIRED)
+    find_package(Arrow CONFIG QUIET)
+    find_package(Parquet CONFIG QUIET)
+    if(NOT Arrow_FOUND OR NOT Parquet_FOUND)
+        message(FATAL_ERROR
+            "Parquet support requires the Apache Arrow and Parquet C++ development packages.\n"
+            "On macOS with Homebrew, run: brew install apache-arrow\n"
+            "For a custom installation, set CMAKE_PREFIX_PATH to its installation prefix.\n"
+            "For the toy next-token experiment, run: make next-token-toy")
+    endif()
     if(ARROW_VERSION VERSION_LESS 21)
         message(FATAL_ERROR "RASH Parquet requires Apache Arrow 21 or newer")
     endif()
@@ -177,6 +184,9 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
         add_rash_test(${suite} tests/${suite}.cpp)
         set_tests_properties(${suite} PROPERTIES LABELS dataloader)
     endforeach()
+
+    add_rash_test(tokenizerTests tests/tokenizerTests.cpp)
+    set_tests_properties(tokenizerTests PROPERTIES LABELS dataloader)
 
     if(RASH_ENABLE_PARQUET)
         add_rash_test(parquetFileTests tests/parquetFileTests.cpp)

@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <iostream>
 #include <numeric>
+#include <string>
 #include <vector>
 
 /**
@@ -26,4 +27,15 @@ inline void printVec(const std::vector<int>& vec) {
         std::cout << vec[i];
     }
     std::cout << " ]\n";
+}
+
+/// Format a vector of integers for use inside a larger message.
+inline std::string formatVec(const std::vector<int>& vec) {
+    std::string text = "[";
+    for (std::size_t i = 0; i < vec.size(); ++i) {
+        if (i != 0) text += ", ";
+        text += std::to_string(vec[i]);
+    }
+    text += "]";
+    return text;
 }

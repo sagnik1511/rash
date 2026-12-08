@@ -15,10 +15,10 @@ For a guided introduction, start with the [runnable tutorials](tutorials/index.m
 
 ## Compile one source file
 
-Use the Makefile for a single C++ source. It finds OpenBLAS, adds the RASH include path, and writes the executable under `build/bin/`. If macOS reports that it cannot locate `make`, see the [macOS toolchain setup](#macos) before running the command.
+Use the Makefile for a single C++ source. It finds OpenBLAS, adds the RASH include path, and writes the executable under `build/bin/`. On macOS, run the [project launcher](#macos) as `./make`.
 
 ```sh
-make tests/aSimpleANNNetwork.cpp
+./make tests/aSimpleANNNetwork.cpp
 OPENBLAS_NUM_THREADS=1 ./build/bin/aSimpleANNNetwork 20000
 ```
 
@@ -49,28 +49,19 @@ OPENBLAS_NUM_THREADS=1 ./build/bin/aSimpleANNNetwork 20000
 
 ### macOS
 
-With Homebrew, install `openblas` and `pkgconf`. Export the OpenBLAS pkg-config path before running CMake:
+Install the Xcode Command Line Tools and the Homebrew packages `openblas` and `pkgconf`. From the repository root, run the launcher with the source path.
+
+```sh
+./make tests/aSimpleANNNetwork.cpp
+```
+
+`./make` starts GNU Make directly from the standalone tools when they are installed, so it can bypass a broken system `make` launcher. The Makefile uses Homebrew GCC 14 when available and falls back to Clang. It configures the macOS compatibility flags and finds Homebrew OpenBLAS. You can still select a compiler with `CXX`. Pass `compile` before a source path if you prefer that spelling.
+
+For CMake builds, set the compiler when configuring a fresh build directory. With Homebrew GCC 14, set `CXX=g++-14` and include `-D_Alignof=alignof` in `CXXFLAGS`. Export the OpenBLAS pkg-config path if Homebrew's package metadata is outside the search path.
 
 ```sh
 export PKG_CONFIG_PATH="$(brew --prefix openblas)/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
 ```
-
-The Makefile can use Apple Clang or Homebrew GCC. If the `/usr/bin/make` launcher reports `Failed to locate 'make'` while the standalone Command Line Tools are installed, point the current terminal at those tools before invoking `make`.
-
-```sh
-export DEVELOPER_DIR=/Library/Developer/CommandLineTools
-make --version
-```
-
-For the verified Homebrew GCC 14 setup, select that compiler and apply the SDK header workaround in the same terminal.
-
-```sh
-export CXX=g++-14
-export CXXFLAGS="${CXXFLAGS:+$CXXFLAGS }-D_Alignof=alignof"
-make tests/aSimpleANNNetwork.cpp
-```
-
-For the CMake workflow on that setup, keep the same environment for configuration and building and use a fresh build directory. CMake reads `CXX` and `CXXFLAGS` when it first configures that directory.
 
 ### Windows
 
@@ -84,6 +75,27 @@ OPENBLAS_NUM_THREADS=1 ./build/bin/aSimpleANNNetwork.exe 20000
 ```
 
 The Makefile adds `.exe` to Windows outputs. Package details are available for [GCC](https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-gcc), [pkgconf](https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-pkgconf), and [OpenBLAS](https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-openblas).
+
+## Build the next-token experiment
+
+If you have the next-token experiment in your checkout, run
+`make next-token` from the repository root. It builds
+`trainNextTokenPrediction` and `evalNextTokenPrediction` under
+`build/next-token/`. The target configures CMake in C++20 by default and
+uses the installed OpenBLAS, Arrow, and Parquet C++ libraries.
+
+On macOS with Homebrew, install the Arrow and Parquet C++ packages with
+`brew install apache-arrow`. For a custom installation, set
+`CMAKE_PREFIX_PATH` to its installation prefix.
+
+The target uses CMake's platform compiler on the first configuration.
+On macOS this is normally Apple Clang, which matches the C++ libraries
+shipped with common Arrow packages. If you set `CXX`, use a compiler
+compatible with your Arrow build and a fresh build directory.
+
+Run `make next-token-toy` to build the toy version under
+`build/next-token-toy/`. It needs CMake and OpenBLAS. On Windows, use the
+UCRT64 shell and add `.exe` when invoking the binaries.
 
 ## Run the ANN example
 

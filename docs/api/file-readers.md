@@ -4,18 +4,86 @@
 
 ## File readers
 
-These file readers live in `rash::data`. Include a narrow header to use one independently, or use `rash/rash.hpp` to combine built-in readers with tensors and layers.
+These file readers live in `rash::data`. Include `rash/data/csv.hpp`, `rash/data/text.hpp`, `rash/data/image.hpp`, or `rash/data/audio.hpp` for the corresponding examples. Use `rash/rash.hpp` to combine readers with tensors and layers.
 
-| Header | Entry point | Result |
-| --- | --- | --- |
-| `rash/data/csv.hpp` | `CsvReader(path, delimiter = ',', hasHeader = false)` | `next()` and `read(index)` return an optional row of strings. Quoted fields may contain delimiters, escaped quotes, and newlines. A UTF-8 BOM is skipped. `header()` exposes the optional header row. Pass `CsvReader::Columns` as a fourth argument to select fields. |
-| `rash/data/parquet.hpp` with `RASH_ENABLE_PARQUET` | `ParquetReader(path, columns = std::nullopt, chunkRows = 1024)` | Streams selected columns as optional typed rows or numeric `TensorMeta` samples. |
-| `rash/data/text.hpp` | `TextReader(path)` | `next()` and `read(index)` return an optional string. LF and CRLF are accepted, blank lines are preserved, and other bytes pass through unchanged. |
-| `rash/data/image.hpp` | `readImage(path)` | An image from binary PGM (P5) or PPM (P6), with `height`, `width`, `channels`, and 8-bit `pixels` in `C × H × W` order. Each RGB channel occupies one contiguous row-major plane. Source samples up to 16 bits are scaled to 0–255. |
-| `rash/data/audio.hpp` | `readWav(path)` | A RIFF/WAVE integer-PCM clip with `sampleRate`, `frames`, `channels`, and interleaved `samples` as doubles in `[-1, 1)`. Supports 8-, 16-, 24-, and 32-bit PCM. |
-| `rash/data/audio.hpp` with `RASH_ENABLE_FFMPEG_AUDIO` | `readAudio(path)` | The same `Audio` structure from `.wav`, `.mp3`, or `.m4a` (AAC or ALAC). The file extension selects the reader, ignoring case. |
+### `CsvReader(path, delimiter = ',', hasHeader = false, columns = std::nullopt)`
 
-File readers accept `std::filesystem::path`. CSV and text return `std::nullopt` at EOF and support `reset()`. Their `read(int index)` accepts a zero-based index and scans from the current position. An earlier index rewinds the reader. This keeps memory independent of the number of records. Use sequential indexing for training without repeated file scans.
+**Parameters** `path` names a local CSV. `delimiter` separates fields. Set `hasHeader` to consume the first record as headings. `columns` optionally lists zero-based fields in requested order, with repeats allowed.
+
+**Returns** A reader. Quoted fields can contain separators, quotes, and newlines. A UTF-8 BOM is skipped.
+
+```cpp
+rash::data::CsvReader csv("samples.csv", ',', true);
+```
+
+### `CsvReader::next(), read(index), header(), reset()`
+
+**Parameters** `index` is a nonnegative, zero-based data record number. The other calls take no arguments.
+
+**Returns** `next()` and `read()` return optional rows of owning strings. `header()` returns the stored optional header by reference. `reset()` returns `void` and rewinds.
+
+```cpp
+rash::data::CsvReader csv("samples.csv", ',', true);
+const auto& headings = csv.header();
+auto first = csv.next();
+auto third = csv.read(2);
+csv.reset();
+```
+
+### `TextReader(path), next(), read(index), reset()`
+
+**Parameters** `path` is a local text file and `index` is zero-based. `next()` and `reset()` take no arguments.
+
+**Returns** The constructor opens the file. Reads return an owning optional string. Blank lines remain empty strings, LF and CRLF are recognized, and EOF gives `std::nullopt`. `reset()` returns `void` and rewinds.
+
+```cpp
+rash::data::TextReader lines("notes.txt");
+auto first = lines.next();
+auto third = lines.read(2);
+lines.reset();
+```
+
+### `readImage(path)`
+
+**Parameters** `path` names a binary PGM (P5) or PPM (P6) file.
+
+**Returns** An `Image` with height, width, channels, and uint8 pixels in `C × H × W` order. Source samples up to 16 bits are scaled to 0–255.
+
+```cpp
+auto image = rash::data::readImage("sample.ppm");
+```
+
+### `readStbImage(path, requestedChannels = 0)`
+
+**Parameters** `path` names an image supported by the optional stb adapter. Zero keeps the source channel count. Request 1–4 for gray, gray with alpha, RGB, or RGBA.
+
+**Returns** An `Image` in the same channel-first layout as `readImage()`.
+
+```cpp
+auto rgb = rash::data::readStbImage("sample.png", 3);
+```
+
+### `readWav(path)`
+
+**Parameters** `path` names a RIFF/WAVE integer-PCM file with 8-, 16-, 24-, or 32-bit samples.
+
+**Returns** An `Audio` with sample rate, frame count, channel count, and interleaved doubles in `[-1, 1)`.
+
+```cpp
+auto wav = rash::data::readWav("sample.wav");
+```
+
+### `readAudio(path)`
+
+**Parameters** `path` has a `.wav`, `.mp3`, or `.m4a` extension. The compressed formats use the optional FFmpeg adapter.
+
+**Returns** An `Audio` with the decoded sample rate and interleaved channels. Lossy samples can include padding or peaks outside the nominal range.
+
+```cpp
+auto clip = rash::data::readAudio("sample.m4a");
+```
+
+Reader paths use `std::filesystem::path`. CSV and text return `std::nullopt` at EOF and support `reset()`. Their `read(int index)` accepts a zero-based index and scans from the current position. An earlier index rewinds the reader. This keeps memory independent of the number of records. Use sequential indexing for training without repeated file scans.
 
 CSV column selection applies to the header and every returned row. Indices are zero-based. Requested order and repeated indices are preserved. An empty `CsvReader::Columns{}` validates records and returns an empty row for each one. A requested column missing from the header or a returned record raises `std::runtime_error`. Skipped rows and unselected fields still undergo CSV syntax validation, including quote and multiline handling. Indexed text reads reuse one buffer for skipped lines and preserve the bytes of the returned line.
 
@@ -39,7 +107,7 @@ For a header `path,split,label` followed by `image.pgm,train,cat`, this read ret
 
 ### Read Parquet columns
 
-Configure CMake with `-DRASH_ENABLE_PARQUET=ON` and link the consuming target to `RASH::parquet`. Install the Apache Arrow and Parquet C++ libraries with their development headers and CMake packages. RASH requires Arrow 21 or newer. Arrow 21 and 22 can be used with C++17, and Arrow 23 or later requires C++20 for targets that link the reader. See the [Arrow C++ language requirements](https://arrow.apache.org/docs/cpp/conventions.html#language-version).
+Include `rash/data/parquet.hpp`. On macOS with Homebrew, install the C++ packages with `brew install apache-arrow`. For a custom installation, set `CMAKE_PREFIX_PATH` to its prefix. Configure CMake with `-DRASH_ENABLE_PARQUET=ON` and link the consuming target to `RASH::parquet`. Install the Apache Arrow and Parquet C++ libraries with their development headers and CMake packages. RASH requires Arrow 21 or newer. Arrow 21 and 22 can be used with C++17, and Arrow 23 or later requires C++20 for targets that link the reader. See the [Arrow C++ language requirements](https://arrow.apache.org/docs/cpp/conventions.html#language-version).
 
 ```cpp
 #include "rash/data/parquet.hpp"
@@ -54,16 +122,113 @@ if (auto row = reader.read(0)) {
 }
 ```
 
-| Call | Parameters and constraints | Result |
-| --- | --- | --- |
-| `ParquetReader(path, columns, chunkRows)` | Local file path. Omit `columns` for schema order, or supply unique, unambiguous top-level names in the desired order. `chunkRows` must be positive. | A reader over one file. Unselected columns are skipped. |
-| `next()`, `read(index)` | Sequential or zero-based, nonnegative row index. Indexed reads set the next row to `index + 1` on success. | `std::optional<Row>`, with `std::nullopt` at or past EOF. Every returned value is owned by the row. |
-| `nextTensor()`, `readTensor(index)` | The selected columns must be numeric or boolean and every value in the returned row must be present. | `std::optional<TensorMeta>` with shape `{columns}` and doubles in projection order. Large integers can lose precision during conversion to doubles. |
-| `columns()`, `rowCount()`, `reset()` | Take no arguments. | Selected column names by reference, total file rows as `std::int64_t`, or rewind to row zero. |
+#### `ParquetReader(path, columns = std::nullopt, chunkRows = 1024)`
+
+**Parameters** Use a local file, optional unique and unambiguous top-level column names in projection order, and a positive chunk size. Omit columns for schema order.
+
+**Returns** A reader that decodes only the selected columns.
+
+```cpp
+rash::data::ParquetReader reader("samples.parquet", rash::data::ParquetReader::Columns{"label"});
+```
+
+#### `next(), read(index)`
+
+**Parameters** `read()` takes a nonnegative, zero-based row index. `next()` takes no arguments.
+
+**Returns** An owning `std::optional<Row>` or `std::nullopt` at or past EOF. A successful indexed read sets the next row to `index + 1`.
+
+```cpp
+rash::data::ParquetReader reader("samples.parquet");
+auto first = reader.next();
+auto tenth = reader.read(9);
+```
+
+#### `nextTensor(), readTensor(index)`
+
+**Parameters** Select numeric or Boolean columns with no null cells in the requested row. `index` is zero-based.
+
+**Returns** An optional `TensorMeta` of shape `{columns}` holding doubles in projection order. Large integers can lose precision. A failed conversion leaves the cursor unchanged.
+
+```cpp
+rash::data::ParquetReader reader("samples.parquet", rash::data::ParquetReader::Columns{"label"});
+auto first = reader.nextTensor();
+auto tenth = reader.readTensor(9);
+```
+
+#### `columns(), rowCount(), reset()`
+
+**Parameters** These calls take no arguments.
+
+**Returns** `columns()` returns the selected names by reference. `rowCount()` returns the total file rows as `std::int64_t`. `reset()` returns `void` and sets the next row to zero.
+
+```cpp
+rash::data::ParquetReader reader("samples.parquet");
+const auto& selected = reader.columns();
+auto total = reader.rowCount();
+reader.reset();
+```
 
 Rows represent nulls as `std::monostate`, booleans as `bool`, signed and unsigned integers as `std::int64_t` and `std::uint64_t`, float and double values as `double`, and UTF-8 and binary values as `std::string`. Dictionary-encoded values are returned using their decoded type. The installed Arrow and Parquet libraries supply compression codecs. Selecting nested, temporal, or decimal columns raises `std::invalid_argument`. Invalid selections also raise `std::invalid_argument`. File errors and nulls in tensor rows raise `std::runtime_error`. A failed tensor conversion leaves the next row unchanged.
 
 The reader uses file metadata to seek directly to the target row group and keeps one decoded Arrow record batch at a time. Arrow may use additional page and codec buffers. Within a group, reaching a row beyond the cached batch decodes the intervening selected batches. See the [Parquet batching example](../tutorials/07-dataset-files.md#batch-parquet-rows).
+
+## Text tokenization
+
+Include `rash/data/tokenizer.hpp` or `rash/rash.hpp`. The tokenizer uses the
+C++17 standard library and is available in the default build.
+
+### `TextTokenizer::train(documents, vocabularySize = 2048)`
+
+**Parameters** A vector of strings containing at least one nonempty document. The target must fit an `int` and leave room for 256 byte IDs.
+
+**Returns** A tokenizer with learned byte-pair merges. The final vocabulary can be smaller than the target.
+
+```cpp
+auto tokenizer = rash::data::TextTokenizer::train({"aaaa", "aaaa"}, 258);
+```
+
+### `encode(text), decode(ids)`
+
+**Parameters** `text` is a `std::string_view`. For decoding, supply IDs from the same vocabulary. An invalid ID raises `std::invalid_argument`.
+
+**Returns** `encode()` returns a vector of unsigned 32-bit IDs. `decode()` returns an owning string, preserving the encoded bytes, including UTF-8 and whitespace.
+
+```cpp
+auto tokenizer = rash::data::TextTokenizer::train({"aaaa", "aaaa"}, 258);
+auto ids = tokenizer.encode("aaaa!");  // {257, 33}
+auto text = tokenizer.decode(ids);    // "aaaa!"
+```
+
+### `vocabularySize()`
+
+**Parameters** Takes no arguments.
+
+**Returns** The number of IDs as an `int`, suitable for an embedding vocabulary size.
+
+```cpp
+auto tokenizer = rash::data::TextTokenizer::train({"aaaa", "aaaa"}, 258);
+int vocabulary = tokenizer.vocabularySize();  // 258
+```
+
+### `save(path), TextTokenizer::load(path)`
+
+**Parameters** A local path for RASH’s versioned `.bpe` file. File and format errors raise exceptions.
+
+**Returns** `save()` returns `void`. `load()` returns a tokenizer with the same ordered merge rules and IDs.
+
+```cpp
+auto tokenizer = rash::data::TextTokenizer::train({"aaaa", "aaaa"}, 258);
+tokenizer.save("tokenizer.bpe");
+auto restored = rash::data::TextTokenizer::load("tokenizer.bpe");
+```
+
+RASH groups byte runs using ASCII letter, digit, whitespace, and punctuation
+boundaries. It groups non-ASCII bytes with text and caps each piece at 128 bytes.
+BPE merges stay within a piece. The model starts with all 256 byte IDs and
+learns pairs occurring at least twice, with a fixed tie-break by ID.
+Choose normalization and dataset-specific cleanup before calling the tokenizer.
+See the [tokenization example](../tutorials/07-dataset-files.md#train-a-text-tokenizer).
 
 ## Dataset transforms
 
@@ -75,17 +240,186 @@ Audio crops take an in-bounds start and frame count. Padding takes the final fra
 
 Text operations return either an owning string or a vector of tokens. The drop probability is in `[0, 1]`. The random transforms take an engine by reference and advance it when they sample.
 
-| Data | Function and parameters | Result and constraints |
-| --- | --- | --- |
-| Image | `resizeImage(image, height, width, method = Bilinear)` | Nearest and Bilinear resample pixel centers. `ImageInterpolation::Area` averages source pixels by their overlap with each destination pixel. Area is available for resize. |
-| Image | `rotateImage(image, degrees, expand = true, fill = 0, method = Bilinear)` | Rotates counterclockwise for positive angles. A fixed canvas is useful when every sample must have the same shape. |
-| Image | `cropImage(image, top, left, height, width)`, `flipImage(image, horizontal = true, vertical = false)` | Crops an in-bounds rectangle or mirrors the selected axes. |
-| Image | `adjustImage(image, brightness, contrast = 1)` | Adds brightness in byte units, scales contrast around 127.5, and clips the result to 0–255. |
-| Audio | `resampleAudio(clip, sampleRate)` | Converts sample rate per channel. Uses linear interpolation when upsampling and a weighted box average when downsampling. |
-| Audio | `cropAudio(clip, startFrame, frames)`, `padAudio(clip, frames, fill = 0)`, `shiftAudio(clip, offset, fill = 0)` | Operates on whole interleaved frames. Padding extends the end. Positive shifts delay the signal and keep the original frame count. |
-| Audio | `gainAudio(clip, gain)`, `addAudioNoise(clip, standardDeviation, engine)` | Scales amplitude or adds Gaussian noise to the samples. Amplitudes remain doubles with no clipping step. |
-| Text | `normalizeText(text, lowercase = false)`, `splitWords(text)`, `joinWords(words)` | Normalizes ASCII whitespace, optionally lowercases ASCII letters, or splits and joins whitespace-delimited tokens. UTF-8 bytes in each token are preserved. |
-| Text | `resizeWords(words, size, padding = "<pad>")`, `dropWords(words, probability, engine)`, `swapAdjacentWords(words, engine)` | Truncates or pads a token list, drops tokens independently, or swaps one randomly selected adjacent pair. |
+### Image transforms
+
+#### `resizeImage(image, height, width, method = Bilinear)`
+
+**Parameters** Positive output dimensions. Select Nearest, Bilinear, or Area. Area averages source pixels by coverage.
+
+**Returns** An image with the requested dimensions and original channel count.
+
+```cpp
+auto image = rash::data::readImage("sample.ppm");
+auto result = rash::data::resizeImage(image, 32, 32, rash::data::ImageInterpolation::Area);
+```
+
+#### `rotateImage(image, degrees, expand = true, fill = 0, method = Bilinear)`
+
+**Parameters** A finite angle in degrees, positive counterclockwise. `expand` chooses whether to grow the canvas. `fill` supplies the byte value outside the source. Use nearest or bilinear interpolation.
+
+**Returns** An image on the original or expanded canvas.
+
+```cpp
+auto image = rash::data::readImage("sample.ppm");
+auto result = rash::data::rotateImage(image, 15.0, false, 0);
+```
+
+#### `cropImage(image, top, left, height, width)`
+
+**Parameters** Zero-based coordinates and positive dimensions entirely inside the source.
+
+**Returns** An image with the requested rectangle in every channel.
+
+```cpp
+auto image = rash::data::readImage("sample.ppm");
+auto result = rash::data::cropImage(image, 0, 0, 1, 1);
+```
+
+#### `flipImage(image, horizontal = true, vertical = false)`
+
+**Parameters** Choose which spatial axes to mirror.
+
+**Returns** An image of the same shape with reflected pixels.
+
+```cpp
+auto image = rash::data::readImage("sample.ppm");
+auto result = rash::data::flipImage(image, true, false);
+```
+
+#### `adjustImage(image, brightness, contrast = 1)`
+
+**Parameters** Finite brightness in byte units and finite nonnegative contrast. Contrast is scaled around 127.5.
+
+**Returns** An image with adjusted samples clipped to 0–255.
+
+```cpp
+auto image = rash::data::readImage("sample.ppm");
+auto result = rash::data::adjustImage(image, 5.0, 1.1);
+```
+
+### Audio transforms
+
+#### `resampleAudio(clip, sampleRate)`
+
+**Parameters** A positive target rate. Upsampling is linear and downsampling uses a weighted box average.
+
+**Returns** An audio at the requested rate with the same channels.
+
+```cpp
+auto clip = rash::data::readWav("sample.wav");
+auto result = rash::data::resampleAudio(clip, 16000);
+```
+
+#### `cropAudio(clip, startFrame, frames)`
+
+**Parameters** A zero-based start and frame count within the clip.
+
+**Returns** An audio containing the selected frames.
+
+```cpp
+auto clip = rash::data::readWav("sample.wav");
+auto result = rash::data::cropAudio(clip, 0, clip.frames / 2);
+```
+
+#### `padAudio(clip, frames, fill = 0)`
+
+**Parameters** Final frame count at least the original length, and a finite fill sample.
+
+**Returns** An audio extended at the end.
+
+```cpp
+auto clip = rash::data::readWav("sample.wav");
+auto result = rash::data::padAudio(clip, clip.frames + 10);
+```
+
+#### `shiftAudio(clip, offset, fill = 0)`
+
+**Parameters** A signed offset in frames and a finite fill sample. Positive offsets delay the signal.
+
+**Returns** An audio of the original length with whole frames shifted.
+
+```cpp
+auto clip = rash::data::readWav("sample.wav");
+auto result = rash::data::shiftAudio(clip, 10);
+```
+
+#### `gainAudio(clip, gain)`
+
+**Parameters** A finite nonnegative amplitude multiplier.
+
+**Returns** An audio with scaled doubles and no clipping.
+
+```cpp
+auto clip = rash::data::readWav("sample.wav");
+auto result = rash::data::gainAudio(clip, 0.5);
+```
+
+#### `addAudioNoise(clip, standardDeviation, engine)`
+
+**Parameters** A finite nonnegative Gaussian deviation and a random engine passed by reference.
+
+**Returns** An audio with noise added and the same shape.
+
+```cpp
+auto clip = rash::data::readWav("sample.wav");
+std::mt19937 rng(42);
+auto result = rash::data::addAudioNoise(clip, 0.01, rng);
+```
+
+### Text transforms
+
+#### `normalizeText(text, lowercase = false)`
+
+**Parameters** Input text and an optional flag to lowercase ASCII letters.
+
+**Returns** A string with ASCII whitespace normalized and the other bytes preserved.
+
+```cpp
+auto result = rash::data::normalizeText("  TWO   words  ", true);
+```
+
+#### `splitWords(text), joinWords(words)`
+
+**Parameters** Pass text to split on whitespace, or a vector of strings to join with spaces.
+
+**Returns** A vector of words or an owning string.
+
+```cpp
+auto words = rash::data::splitWords("two words");
+auto line = rash::data::joinWords(words);  // "two words"
+```
+
+#### `resizeWords(words, size, padding = "<pad>")`
+
+**Parameters** A word vector, requested output count, and optional padding string.
+
+**Returns** A vector truncated or padded to the requested count.
+
+```cpp
+auto result = rash::data::resizeWords({"a", "b"}, 3);
+```
+
+#### `dropWords(words, probability, engine)`
+
+**Parameters** Words, probability in `[0, 1]`, and a random engine by reference.
+
+**Returns** A word vector with independently selected words removed.
+
+```cpp
+std::mt19937 rng(42);
+auto result = rash::data::dropWords({"a", "b"}, 0.25, rng);
+```
+
+#### `swapAdjacentWords(words, engine)`
+
+**Parameters** Words and a random engine by reference.
+
+**Returns** A word vector with one randomly selected adjacent pair swapped when at least two words exist.
+
+```cpp
+std::mt19937 rng(42);
+auto result = rash::data::swapAdjacentWords({"a", "b"}, rng);
+```
 
 ```cpp
 auto words = rash::data::splitWords(rash::data::normalizeText("  TWO   words  ", true));

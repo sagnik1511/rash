@@ -58,7 +58,7 @@ jobs:
         env:
           CXX: ${{ matrix.compiler }}
         run: |
-          make tests/fairlyEasyMatmulOperationWithTensorMeta.cpp CXX_STANDARD=${{ matrix.standard }}
+          ./make tests/fairlyEasyMatmulOperationWithTensorMeta.cpp CXX_STANDARD=${{ matrix.standard }}
           OPENBLAS_NUM_THREADS=1 ./build/bin/fairlyEasyMatmulOperationWithTensorMeta
 
   windows:

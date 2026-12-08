@@ -61,6 +61,18 @@ ctest --test-dir build/parquet -R '^parquetFileTests$' --output-on-failure
 
 The suite writes and reads real Parquet files using Arrow. It checks projection, typed and null values, row-group seeking, and tensor batches.
 
+### Test text tokenization
+
+The built-in tokenizer is part of the dataset tests.
+
+```sh
+cmake -S . -B build/tokenizer -DCMAKE_CXX_STANDARD=17
+cmake --build build/tokenizer --target tokenizerTests
+ctest --test-dir build/tokenizer -R '^tokenizerTests$' --output-on-failure
+```
+
+Use a separate build directory and `-DCMAKE_CXX_STANDARD=20` to check C++20.
+
 ### Run just the network tests
 
 ```sh
@@ -86,7 +98,7 @@ ctest --test-dir build/cpp17 -L '^tensor$' --output-on-failure
 For a single-file build, use [the Makefile](quickstart.md#compile-one-source-file):
 
 ```sh
-make tests/tensorMetaTests.cpp tests/tensorTests.cpp
+./make tests/tensorMetaTests.cpp tests/tensorTests.cpp
 OPENBLAS_NUM_THREADS=1 ./build/bin/tensorMetaTests
 OPENBLAS_NUM_THREADS=1 ./build/bin/tensorTests
 ```

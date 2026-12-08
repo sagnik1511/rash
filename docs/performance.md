@@ -1869,3 +1869,96 @@ build/parquet-profile/rashParquetBench make build/parquet-profile/samples.parque
 build/parquet-profile/rashParquetBench eager build/parquet-profile/samples.parquet
 build/parquet-profile/rashParquetBench stream build/parquet-profile/samples.parquet
 ```
+
+## Project Make launcher on macOS
+
+The launcher reaches the standalone GNU Make directly. The previous Makefile needed an explicit developer directory, GCC executable, and compatibility flag on this machine. Both measured commands built the same matrix multiplication example with Homebrew GCC 14, C++20, OpenBLAS 0.3.29, and compact linking. Values are medians from five alternating builds on macOS arm64. The failed system launcher is outside the comparison.
+
+| Metric | Details | Previous Makefile with explicit setup | Project launcher |
+| --- | --- | ---: | ---: |
+| Elapsed build time | Compile and link one source | 804.8 ms | <span class="perf-result perf-slight-loss">824.8 ms</span> |
+| Peak RSS | Build process resource usage | 162.81 MiB | <span class="perf-result perf-slight-loss">163.59 MiB</span> |
+| Executable size | Compact GCC build | 36,416 bytes | 36,416 bytes |
+
+**Testing commands**
+
+```sh
+# Run in the checkout with the previous Makefile.
+DEVELOPER_DIR=/Library/Developer/CommandLineTools \
+  /Library/Developer/CommandLineTools/usr/bin/make compile \
+  tests/fairlyEasyMatmulOperationWithTensorMeta.cpp CXX=g++-14 CXXFLAGS=-D_Alignof=alignof
+
+# Run in the updated checkout.
+./make compile tests/fairlyEasyMatmulOperationWithTensorMeta.cpp
+```
+
+## Shape formatting
+
+The string formatter uses decimal integer conversion and leaves the existing direct-print helper on its original stream path. The duplicate declaration prevented the prior experiment from compiling, so there is no comparable runtime or memory baseline. The embedding experiment printed the expected shape in C++17 and C++20, and a standalone check covered empty vectors, negative values, and multi-digit values.
+
+## Native BPE training and encoding
+
+The tokenizer counts unique byte pieces and weights their pairs by each
+piece's frequency. The optimized version releases the frequency map before
+counting pairs, drops pieces with no remaining pair, and rewrites each
+sequence only from its first matching pair.
+
+| Metric | Details | Before | After |
+| --- | --- | ---: | ---: |
+| Vocabulary training | 1,569 documents, target 1,024 IDs | 2,196.65 ms | <span class="perf-result perf-slight-gain"><strong>2,099.46 ms</strong> <small>↓ 4.4%</small></span> |
+| Encoding time | One pass over the same training documents | 126.92 ms | <span class="perf-result perf-slight-gain"><strong>124.33 ms</strong> <small>↓ 2.0%</small></span> |
+| Peak host RSS | Whole probe, including Parquet loading | 38.11 MiB | <span class="perf-result perf-slight-loss">38.89 MiB</span> |
+
+Five alternating process runs used macOS arm64, Apple Clang, C++20 Release,
+and Arrow 23. Timed vocabulary training starts after loading the text. Each
+process then encodes the corpus five times. Both versions produced the same
+token count and ID checksum, and decoded the original bytes exactly. The
+small RSS increase describes the full probe process.
+
+**Testing commands**
+
+```sh
+cmake -S experiments/next-token-prediction -B build/next-token \
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=20
+cmake --build build/next-token --target trainNextTokenPrediction
+OPENBLAS_NUM_THREADS=1 \
+  build/next-token/trainNextTokenPrediction --steps 1 --out build/next-token-profile-native
+```
+
+To measure the tokenizer alone, load the training text using `readSplit` from
+the experiment. Time `TextTokenizer::train(documents, 1024)` and the loop
+below separately. The initial implementation kept the frequency map and
+single-ID pieces through training and rewrote each piece from its start.
+
+```cpp
+std::uint64_t checksum = 0;
+for (const auto& document : documents) {
+    for (auto id : tokenizer.encode(document)) checksum = checksum * 31 + id;
+}
+std::cout << checksum << '\n';
+```
+
+## Next-token Make target
+
+The Make target uses the same CMake configure and incremental build steps as the
+direct commands. It checks for OpenBLAS before configuring and selects the
+experiment's Parquet option.
+
+| Metric | Details | Direct CMake | Make target |
+| --- | --- | ---: | ---: |
+| Warm build time | Configure and check both existing binaries | 194.8 ms | <span class="perf-result perf-loss">214.9 ms</span> |
+
+Medians from eight alternating warm runs on macOS arm64, with Apple Clang 21,
+C++20 Release, Arrow 23, and OpenBLAS 0.3.29. The OpenBLAS pkg-config path was
+already set for both commands. Both reused the same build directory and
+neither recompiled a source file. The measurement covers the build command.
+
+**Testing commands**
+
+```sh
+cmake -S experiments/next-token-prediction -B build/next-token \
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=20 -DRASH_ENABLE_PARQUET=ON
+cmake --build build/next-token --target trainNextTokenPrediction evalNextTokenPrediction
+
+make next-token
+```
