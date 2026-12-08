@@ -2070,10 +2070,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#project-make-launcher-on-macos" class="md-nav__link">
+  <a href="#standard-make-on-macos" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Project Make launcher on macOS
+        Standard Make on macOS
       </span>
     </span>
   </a>
@@ -3741,10 +3741,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#project-make-launcher-on-macos" class="md-nav__link">
+  <a href="#standard-make-on-macos" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Project Make launcher on macOS
+        Standard Make on macOS
       </span>
     </span>
   </a>
@@ -8203,46 +8203,39 @@ build/parquet-profile/rashParquetBench<span class="w"> </span>make<span class="w
 build/parquet-profile/rashParquetBench<span class="w"> </span>eager<span class="w"> </span>build/parquet-profile/samples.parquet
 build/parquet-profile/rashParquetBench<span class="w"> </span>stream<span class="w"> </span>build/parquet-profile/samples.parquet
 </code></pre></div>
-<h2 id="project-make-launcher-on-macos">Project Make launcher on macOS<a class="headerlink" href="#project-make-launcher-on-macos" title="Permanent link">&para;</a></h2>
-<p>The launcher reaches the standalone GNU Make directly. The previous Makefile needed an explicit developer directory, GCC executable, and compatibility flag on this machine. Both measured commands built the same matrix multiplication example with Homebrew GCC 14, C++20, OpenBLAS 0.3.29, and compact linking. Values are medians from five alternating builds on macOS arm64. The failed system launcher is outside the comparison.</p>
+<h2 id="standard-make-on-macos">Standard Make on macOS<a class="headerlink" href="#standard-make-on-macos" title="Permanent link">&para;</a></h2>
+<p>CI calls system <code>make</code> directly. The previous repository launcher selected the
+same standalone Command Line Tools when <code>DEVELOPER_DIR</code> was set to their
+installation directory. Both builds used Apple Clang, C++20, OpenBLAS 0.3.29,
+and compact linking. Results are medians from five alternating runs on macOS
+arm64.</p>
 <table>
 <thead>
 <tr>
 <th>Metric</th>
 <th>Details</th>
-<th style="text-align: right;">Previous Makefile with explicit setup</th>
-<th style="text-align: right;">Project launcher</th>
+<th style="text-align: right;">Previous launcher</th>
+<th style="text-align: right;">Standard Make</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>Elapsed build time</td>
-<td>Compile and link one source</td>
-<td style="text-align: right;">804.8 ms</td>
-<td style="text-align: right;"><span class="perf-result perf-slight-loss">824.8 ms</span></td>
+<td>Compile and link the matrix multiplication example</td>
+<td style="text-align: right;">673.26 ms</td>
+<td style="text-align: right;"><span class="perf-result perf-slight-gain"><strong>659.44 ms</strong></span></td>
 </tr>
 <tr>
 <td>Peak RSS</td>
 <td>Build process resource usage</td>
-<td style="text-align: right;">162.81 MiB</td>
-<td style="text-align: right;"><span class="perf-result perf-slight-loss">163.59 MiB</span></td>
-</tr>
-<tr>
-<td>Executable size</td>
-<td>Compact GCC build</td>
-<td style="text-align: right;">36,416 bytes</td>
-<td style="text-align: right;">36,416 bytes</td>
+<td style="text-align: right;">159.59 MiB</td>
+<td style="text-align: right;"><span class="perf-result perf-slight-loss">159.64 MiB</span></td>
 </tr>
 </tbody>
 </table>
-<p><strong>Testing commands</strong></p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Run in the checkout with the previous Makefile.</span>
-<span class="nv">DEVELOPER_DIR</span><span class="o">=</span>/Library/Developer/CommandLineTools<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>/Library/Developer/CommandLineTools/usr/bin/make<span class="w"> </span>compile<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>tests/fairlyEasyMatmulOperationWithTensorMeta.cpp<span class="w"> </span><span class="nv">CXX</span><span class="o">=</span>g++-14<span class="w"> </span><span class="nv">CXXFLAGS</span><span class="o">=</span>-D_Alignof<span class="o">=</span>alignof
-
-<span class="c1"># Run in the updated checkout.</span>
-./make<span class="w"> </span>compile<span class="w"> </span>tests/fairlyEasyMatmulOperationWithTensorMeta.cpp
+<p><strong>Testing command</strong></p>
+<div class="highlight"><pre><span></span><code><span class="nv">DEVELOPER_DIR</span><span class="o">=</span>/Library/Developer/CommandLineTools<span class="w"> </span><span class="nv">CXX</span><span class="o">=</span>clang++<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>make<span class="w"> </span>tests/fairlyEasyMatmulOperationWithTensorMeta.cpp<span class="w"> </span><span class="nv">CXX_STANDARD</span><span class="o">=</span><span class="m">20</span>
 </code></pre></div>
 <h2 id="shape-formatting">Shape formatting<a class="headerlink" href="#shape-formatting" title="Permanent link">&para;</a></h2>
 <p>The string formatter uses decimal integer conversion and leaves the existing direct-print helper on its original stream path. The duplicate declaration prevented the prior experiment from compiling, so there is no comparable runtime or memory baseline. The embedding experiment printed the expected shape in C++17 and C++20, and a standalone check covered empty vectors, negative values, and multi-digit values.</p>

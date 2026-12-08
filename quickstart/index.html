@@ -2167,8 +2167,8 @@
 </table>
 <p>For a guided introduction, start with the <a href="../tutorials/">runnable tutorials</a>.</p>
 <h2 id="compile-one-source-file">Compile one source file<a class="headerlink" href="#compile-one-source-file" title="Permanent link">&para;</a></h2>
-<p>Use the Makefile for a single C++ source. It finds OpenBLAS, adds the RASH include path, and writes the executable under <code>build/bin/</code>. On macOS, run the <a href="#macos">project launcher</a> as <code>./make</code>.</p>
-<div class="highlight"><pre><span></span><code>./make<span class="w"> </span>tests/aSimpleANNNetwork.cpp
+<p>Use the Makefile for a single C++ source. It finds OpenBLAS, adds the RASH include path, and writes the executable under <code>build/bin/</code>.</p>
+<div class="highlight"><pre><span></span><code>make<span class="w"> </span>tests/aSimpleANNNetwork.cpp
 <span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>./build/bin/aSimpleANNNetwork<span class="w"> </span><span class="m">20000</span>
 </code></pre></div>
 <p>Pass a different <code>.cpp</code> path as the first argument to compile it. Use <code>OUTPUT</code> to choose the executable path. Plain <code>make</code> builds the ANN. With a source argument, <code>make compile path/to/example.cpp</code> builds that source directly. The Makefile uses C++20 by default. To compile and train with C++17, change <code>CXX_STANDARD ?= 20</code> to <code>CXX_STANDARD ?= 17</code> in the root Makefile and run the same commands. You can also pass <code>CXX_STANDARD=17</code> for a single build. Use <code>CXX</code> or <code>CXXFLAGS</code> to reuse a compiler and extra flags across builds.</p>
@@ -2187,10 +2187,10 @@ make<span class="w"> </span>tests/aSimpleANNNetwork.cpp
 <span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>./build/bin/aSimpleANNNetwork<span class="w"> </span><span class="m">20000</span>
 </code></pre></div>
 <h3 id="macos">macOS<a class="headerlink" href="#macos" title="Permanent link">&para;</a></h3>
-<p>Install the Xcode Command Line Tools and the Homebrew packages <code>openblas</code> and <code>pkgconf</code>. From the repository root, run the launcher with the source path.</p>
-<div class="highlight"><pre><span></span><code>./make<span class="w"> </span>tests/aSimpleANNNetwork.cpp
+<p>Install the Xcode Command Line Tools and the Homebrew packages <code>openblas</code> and <code>pkgconf</code>. From the repository root, run <code>make</code> with the source path.</p>
+<div class="highlight"><pre><span></span><code>make<span class="w"> </span>tests/aSimpleANNNetwork.cpp
 </code></pre></div>
-<p><code>./make</code> starts GNU Make directly from the standalone tools when they are installed, so it can bypass a broken system <code>make</code> launcher. The Makefile uses Homebrew GCC 14 when available and falls back to Clang. It configures the macOS compatibility flags and finds Homebrew OpenBLAS. You can still select a compiler with <code>CXX</code>. Pass <code>compile</code> before a source path if you prefer that spelling.</p>
+<p>The Makefile uses Homebrew GCC 14 when available and falls back to Clang. It configures the macOS compatibility flags and finds Homebrew OpenBLAS. You can still select a compiler with <code>CXX</code>. Pass <code>compile</code> before a source path if you prefer that spelling.</p>
 <p>For CMake builds, set the compiler when configuring a fresh build directory. With Homebrew GCC 14, set <code>CXX=g++-14</code> and include <code>-D_Alignof=alignof</code> in <code>CXXFLAGS</code>. Export the OpenBLAS pkg-config path if Homebrew's package metadata is outside the search path.</p>
 <div class="highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">PKG_CONFIG_PATH</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>brew<span class="w"> </span>--prefix<span class="w"> </span>openblas<span class="k">)</span><span class="s2">/lib/pkgconfig</span><span class="si">${</span><span class="nv">PKG_CONFIG_PATH</span><span class="p">:+:</span><span class="nv">$PKG_CONFIG_PATH</span><span class="si">}</span><span class="s2">"</span>
 </code></pre></div>

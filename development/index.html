@@ -2255,7 +2255,7 @@ ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/cpp17<span 
 </code></pre></div>
 <p><code>tensorMetaTests</code> tests storage and numerical operations directly. <code>tensorTests</code> checks the public tensor API and compares analytical gradients with central finite differences for composed arithmetic, fractional powers, unary math, broadcasted <code>atan2()</code>, batched matmul, and Softmax. The numerical checks use fixed inputs and nonuniform output weights to exercise backward beyond the all-ones seed. <code>tensorRegression</code> preserves earlier named regressions, including graph lifetime, activation behavior, and in-place parameter updates.</p>
 <p>For a single-file build, use <a href="../quickstart/#compile-one-source-file">the Makefile</a>:</p>
-<div class="highlight"><pre><span></span><code>./make<span class="w"> </span>tests/tensorMetaTests.cpp<span class="w"> </span>tests/tensorTests.cpp
+<div class="highlight"><pre><span></span><code>make<span class="w"> </span>tests/tensorMetaTests.cpp<span class="w"> </span>tests/tensorTests.cpp
 <span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>./build/bin/tensorMetaTests
 <span class="nv">OPENBLAS_NUM_THREADS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>./build/bin/tensorTests
 </code></pre></div>
